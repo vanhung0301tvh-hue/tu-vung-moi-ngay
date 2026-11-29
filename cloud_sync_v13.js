@@ -280,9 +280,6 @@
       streak: Math.max(Number(a.streak || 0), Number(b.streak || 0)),
       coins: Math.max(Number(a.coins || 0), Number(b.coins || 0)),
       grindPts: Math.max(Number(a.grindPts || 0), Number(b.grindPts || 0)),
-      studySec: Math.max(Number(a.studySec || 0), Number(b.studySec || 0)),
-      tasksDone: Math.max(Number(a.tasksDone || 0), Number(b.tasksDone || 0)),
-      loginCount: Math.max(Number(a.loginCount || 0), Number(b.loginCount || 0)),
       updatedAt: Math.max(aTs, bTs)
     };
   }

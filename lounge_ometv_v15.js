@@ -1,46 +1,21 @@
 /* ============================================================================
- * TIẾNG ANH MỖI NGÀY v15.4 — PHÒNG GIAO LƯU 1-1 SIÊU MƯỢT CHUẨN OME.TV
- * 1. Kiến trúc Truyền Tải Kép Chống Lag Tuyệt Đối (Dual-Engine Zero-Lag):
- *    - Engine 1 (Ưu tiên P2P): WebRTC HD 720p@60fps (mặc định) hoặc Full HD 1080p@60fps
- *      + Bitrate động 3.5 Mbps (720p60) / 6 Mbps (1080p60), ưu tiên GIỮ 60 FPS
- *        (degradationPreference = maintain-framerate) + contentHint = motion.
- *      + iceCandidatePoolSize=10 bắt luồng cực nhanh.
- *    - Engine 2 (Chuyên trị mạng di động 5G CGNAT chặn UDP):
- *      Dual-Socket Binary WebSocket (WSS TLS 8084) tách riêng 2 luồng độc lập:
- *      + Luồng Thoại Thời Gian Thực: G.711 μ-law 12kHz nhị phân (~1KB / 85ms) +
- *        Bộ đệm liền mạch WebAudio Sample-Accurate (độ trễ ~0.15s, KHÔNG ĐỨT QUÃNG).
- *      + Luồng Hình Mượt: WebP nhị phân 12 FPS vẽ trực tiếp lên <canvas> bằng
- *        createImageBitmap (mượt gấp 12 lần, không nháy DOM, tự chống dồn khung).
+ * TIẾNG ANH MỖI NGÀY v15 — PHÒNG GIAO LƯU 1-1 CHUẨN OME.TV (DUAL-ENGINE WEBRTC + RELAY)
+ * 1. Hiển thị trực tiếp Camera & Micro 2 chiều thời gian thực (WebRTC P2P ưu tiên +
+ *    Tự động chuyển mạch HTTPS Live Relay nếu mạng 5G CGNAT chặn UDP).
  * 2. Luật ghép chuẩn 100% Ome.tv:
- *    - CHỈ ghép người dùng Gói ULTRA đang mở trực tiếp mục "Giao lưu" & bấm Ghép.
- *    - Người ở mục Game / Đọc / Nghe / Trang chủ TUYỆT ĐỐI không bị bắt ghép.
- * 3. Hai khung Bản thân & Đối phương CỠ LỚN & HÌNH VUÔNG 1:1 + Avatar vuông lớn.
+ *    - CHỈ ghép những người dùng Gói ULTRA đang trực tiếp mở mục "Giao lưu" (state.nav === 'lounge')
+ *      VÀ chủ động bấm nút "🎲 Bắt đầu Ghép Ngẫu Nhiên".
+ *    - Người dùng Ultra đang chơi Game, làm Đề, Học Nghe/Đọc/Viết/Ngữ pháp, ở Trang chủ
+ *      hoặc vừa thoát mục Giao lưu TUYỆT ĐỐI KHÔNG BAO GIỜ bị bắt ghép!
+ * 3. Khung hiển thị Bản thân (1/2) & Đối phương được ghép (2/2) CỠ LỚN & HÌNH VUÔNG 1:1
+ *    (aspect-square), kèm khung ảnh đại diện bên trong HÌNH VUÔNG CỠ LỚN khi tắt Cam.
  * ========================================================================== */
 
 (function () {
   const QUEUE_KEY = 'tamn-ometv-queue-v15-1939eb1958fd';
-  const NTFY_OMETV_TOPIC = 'tamn_ometv_live_v154_1939eb1958fd';
-  const WSS_BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
-  const WSS_LOBBY_TOPIC = 'tamn_ometv_lobby_v154_1939eb1958fd';
+  const NTFY_OMETV_TOPIC = 'tamn_ometv_live_v151_1939eb1958fd';
   const HEARTBEAT_MS = 3800;
-  const STALE_TTL_MS = 35000;
-
-  // Bảng giải mã âm thanh thoại ITU-T G.711 μ-law tốc độ cao (0.01ms CPU)
-  const MU = 255;
-  const LOG_1_MU = Math.log(1 + MU);
-  const MULAW_DECODE_LUT = new Float32Array(256);
-  for (let i = 0; i < 256; i++) {
-    const sign = (i & 0x80) ? -1 : 1;
-    const quant = (i & 0x7f) / 127;
-    MULAW_DECODE_LUT[i] = sign * ((Math.pow(1 + MU, quant) - 1) / MU);
-  }
-
-  function encodeMuLawSample(x) {
-    const c = x < -1 ? -1 : (x > 1 ? 1 : x);
-    const sign = c < 0 ? 0x80 : 0;
-    const comp = Math.log(1 + MU * Math.abs(c)) / LOG_1_MU;
-    return sign | (Math.min(127, Math.round(comp * 127)) & 0x7f);
-  }
+  const STALE_TTL_MS = 13000;
 
   const lg = {
     peer: null,
@@ -51,18 +26,14 @@
     dataConn: null,
     remoteStream: null,
     webrtcMediaActive: false,
-    webrtcCheckInterval: null,
-    wsVideoActive: false,
     searching: false,
     connected: false,
-    facingMode: 'user',
+    facingMode: 'user', // 'user' | 'environment'
     partnerCamOn: true,
     partnerMicOn: true,
     waitingCount: 0,
     hbTimer: null,
     sse: null,
-    lobbyMqtt: null,
-    liveSsePeers: {},
     roomSse: null,
     roomTopic: '',
     seenMsgIds: new Set(),
@@ -71,36 +42,22 @@
     audioCtx: null,
     micMeterRaf: null,
     synthFallbackStream: null,
-    // Engine 2: Dual-Socket Binary WSS Stream
     relayCheckTimer: null,
-    mqttAud: null,
-    mqttVid: null,
-    wsVidTimer: null,
-    wsVidEncoding: false,
-    txAudioCtx: null,
-    txScriptNode: null,
-    txMuteGain: null,
-    rxAudioCtx: null,
-    wsAudioNextTime: 0,
-    wsRxVideoFrames: 0,
-    wsRxAudioPkts: 0,
-    supportsWebp: false,
+    relayPushTimer: null,
+    relayPollTimer: null,
+    relayAudioTimer: null,
+    relayMediaRec: null,
+    lastRemoteAudioTs: 0,
+    lastRemoteFrameTs: 0,
     _autoPromptedOnce: false,
     _pollingBusy: false
   };
-
-  // Kiểm tra trình duyệt hỗ trợ nén ảnh siêu nhẹ WebP
-  try {
-    const tc = document.createElement('canvas');
-    tc.width = 2; tc.height = 2;
-    lg.supportsWebp = tc.toDataURL('image/webp').indexOf('data:image/webp') === 0;
-  } catch {}
 
   function getTextDbBase() {
     return (window.TAMN_CLOUD_CONFIG && window.TAMN_CLOUD_CONFIG.textDbBase) || 'https://textdb.dev/api/data';
   }
 
-  async function kvGetJson(key, timeoutMs = 4000) {
+  async function kvGetJson(key, timeoutMs = 4200) {
     const ctrl = new AbortController();
     const tm = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
@@ -119,7 +76,7 @@
     }
   }
 
-  async function kvPutJson(key, obj, timeoutMs = 4000) {
+  async function kvPutJson(key, obj, timeoutMs = 4200) {
     const ctrl = new AbortController();
     const tm = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
@@ -137,6 +94,35 @@
     }
   }
 
+  async function queueGet() {
+    const [parsed, ntfyLines] = await Promise.all([
+      kvGetJson(QUEUE_KEY, 4000),
+      fetch(`https://ntfy.sh/${NTFY_OMETV_TOPIC}/json?poll=1&since=14s`, { cache: 'no-store' })
+        .then(r => r.ok ? r.text() : '')
+        .catch(() => '')
+    ]);
+    const slots = (parsed && typeof parsed.slots === 'object' && parsed.slots !== null) ? Object.assign({}, parsed.slots) : {};
+    if (ntfyLines) {
+      ntfyLines.split('\n').forEach(line => {
+        if (!line.trim()) return;
+        try {
+          const outer = JSON.parse(line);
+          const msg = outer.message ? JSON.parse(outer.message) : outer;
+          if (!msg || !msg.p) return;
+          if ((msg.a === 'join' || msg.a === 'hb') && msg.prof && msg.prof.peerId) {
+            if (!slots[msg.p] || Number(msg.ts || 0) >= Number(slots[msg.p].ts || 0)) {
+              slots[msg.p] = msg.prof;
+            }
+          } else if (msg.a === 'leave' || msg.a === 'matched') {
+            delete slots[msg.p];
+            if (msg.to) delete slots[msg.to];
+          }
+        } catch {}
+      });
+    }
+    return { slots };
+  }
+
   async function queuePut(obj) {
     return kvPutJson(QUEUE_KEY, obj, 4000);
   }
@@ -152,11 +138,7 @@
   }
 
   function pingOmeWakeup(action, extra = {}) {
-    const pkt = Object.assign({ p: lg.peerId, a: action, ts: Date.now() }, extra);
-    postNtfyJson(NTFY_OMETV_TOPIC, pkt);
-    if (lg.lobbyMqtt && lg.lobbyMqtt.connected) {
-      try { lg.lobbyMqtt.publish(WSS_LOBBY_TOPIC, JSON.stringify(pkt), { qos: 0 }); } catch {}
-    }
+    postNtfyJson(NTFY_OMETV_TOPIC, Object.assign({ p: lg.peerId, a: action, ts: Date.now() }, extra));
   }
 
   // Khung ảnh đại diện HÌNH VUÔNG CỠ LỚN (192x192 trên ĐT, 256x256 trên Laptop) khi tắt Cam
@@ -184,7 +166,7 @@
       username: u.username || '',
       accountCode: u.accountCode || '',
       name: u.name || 'Học viên Ultra',
-      avatar: (u.avatar && u.avatar.length < 30000) ? u.avatar : '',
+      avatar: (u.avatar && u.avatar.length < 35000) ? u.avatar : '',
       color: u.color || '#0d9488',
       topRank: u.topRank || 0,
       camOn: Boolean(state.loungeCamOn),
@@ -194,15 +176,16 @@
     };
   }
 
+  // Tạo stream dự phòng nếu máy bàn không gắn Webcam để kết nối WebRTC 2 chiều vẫn thông suốt
   function getOrCreateFallbackMediaStream() {
     if (lg.synthFallbackStream) return lg.synthFallbackStream;
     try {
       const cvs = document.createElement('canvas');
-      cvs.width = 360;
-      cvs.height = 360;
+      cvs.width = 480;
+      cvs.height = 480;
       const ctx = cvs.getContext('2d');
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 0, 360, 360);
+      ctx.fillRect(0, 0, 480, 480);
       const vStream = cvs.captureStream ? cvs.captureStream(4) : new MediaStream();
       vStream.getVideoTracks().forEach(t => { t.enabled = false; });
       lg.synthFallbackStream = vStream;
@@ -236,45 +219,44 @@
     }
 
     const remVid = document.getElementById('ometv-remote-vid');
-    const remCanvas = document.getElementById('ometv-remote-ws-canvas');
+    const remRelayImg = document.getElementById('ometv-remote-relay-img');
     const remOverlay = document.getElementById('ometv-remote-overlay');
     if (remVid) {
-      const showWebRtcVid = Boolean(
+      const hasWebRtcRemoteVid = Boolean(
         lg.connected &&
-        lg.webrtcMediaActive &&
         lg.remoteStream &&
+        lg.remoteStream.getVideoTracks().some(t => t.readyState === 'live') &&
         lg.partnerCamOn !== false
       );
-      const showWssCanvas = Boolean(
+      const hasRelayRemoteImg = Boolean(
         lg.connected &&
-        !showWebRtcVid &&
-        lg.wsVideoActive &&
+        !hasWebRtcRemoteVid &&
         lg.partnerCamOn !== false &&
-        remCanvas
+        remRelayImg &&
+        remRelayImg.dataset.hasFrame === '1'
       );
 
       if (lg.connected && lg.remoteStream) {
         if (remVid.srcObject !== lg.remoteStream) {
           remVid.srcObject = lg.remoteStream;
         }
-        // Chỉ mở loa thẻ <video> khi luồng WebRTC P2P đã thực sự thông suốt (tránh trùng âm với luồng WSS)
-        remVid.muted = !lg.webrtcMediaActive;
+        remVid.muted = false;
         remVid.play().catch(() => {});
       } else {
         remVid.srcObject = null;
       }
 
-      if (showWebRtcVid) {
+      if (hasWebRtcRemoteVid) {
         remVid.classList.remove('hidden');
-        if (remCanvas) remCanvas.classList.add('hidden');
+        if (remRelayImg) remRelayImg.classList.add('hidden');
         if (remOverlay) remOverlay.classList.add('hidden');
-      } else if (showWssCanvas) {
+      } else if (hasRelayRemoteImg) {
         remVid.classList.add('hidden');
-        remCanvas.classList.remove('hidden');
+        remRelayImg.classList.remove('hidden');
         if (remOverlay) remOverlay.classList.add('hidden');
       } else {
         remVid.classList.add('hidden');
-        if (remCanvas) remCanvas.classList.add('hidden');
+        if (remRelayImg) remRelayImg.classList.add('hidden');
         if (remOverlay) remOverlay.classList.remove('hidden');
       }
     }
@@ -311,89 +293,7 @@
     } catch {}
   }
 
-  // ===== CHẤT LƯỢNG HÌNH HD 60 FPS (720p60 mặc định • 1080p60 tùy chọn) =====
-  const HD_RES_KEY = 'tamn_lounge_hd_res_v15';
-  const HD_PROFILES = {
-    '720': { width: 1280, height: 720, fps: 60, videoBitrate: 3500000, label: '720p • 60FPS' },
-    '1080': { width: 1920, height: 1080, fps: 60, videoBitrate: 6000000, label: '1080p • 60FPS' }
-  };
-  function getHdProfile() {
-    let k = '720';
-    try { k = localStorage.getItem(HD_RES_KEY) === '1080' ? '1080' : '720'; } catch {}
-    return HD_PROFILES[k];
-  }
-  function buildHdVideoConstraints() {
-    const prof = getHdProfile();
-    return {
-      facingMode: lg.facingMode,
-      width: { ideal: prof.width, max: 1920 },
-      height: { ideal: prof.height, max: 1080 },
-      frameRate: { ideal: prof.fps, max: 60 }
-    };
-  }
-  function markTrackForMotion(track) {
-    try { if (track && 'contentHint' in track) track.contentHint = 'motion'; } catch {}
-  }
-  function describeLocalVideoQuality() {
-    const vTrack = state.localStream && state.localStream.getVideoTracks()[0];
-    if (!vTrack || typeof vTrack.getSettings !== 'function') return getHdProfile().label;
-    const st = vTrack.getSettings() || {};
-    const h = Math.min(Number(st.width || 0), Number(st.height || 0)) || Number(st.height || 0);
-    const fps = Math.round(Number(st.frameRate || 0));
-    if (!h) return getHdProfile().label;
-    return `${h >= 1000 ? '1080p' : h >= 700 ? '720p' : h + 'p'} • ${fps || 60}FPS`;
-  }
-
-  // Người dùng chọn 720p60 hoặc 1080p60 — áp dụng ngay lên camera đang chạy, không cần cấp quyền lại
-  window.toggleLoungeHdResolution = async function () {
-    const next = getHdProfile().height === 1080 ? '720' : '1080';
-    try { localStorage.setItem(HD_RES_KEY, next); } catch {}
-    const vTrack = state.localStream && state.localStream.getVideoTracks()[0];
-    if (vTrack && typeof vTrack.applyConstraints === 'function') {
-      const c = buildHdVideoConstraints();
-      delete c.facingMode;
-      try { await vTrack.applyConstraints(c); } catch {}
-      markTrackForMotion(vTrack);
-    }
-    if (lg.activeCall && lg.activeCall.peerConnection) tuneWebRtcPeerConnectionBitrate(lg.activeCall.peerConnection);
-    updateQualityPillUi();
-    const resBtn = document.getElementById('ometv-res-btn');
-    if (resBtn) resBtn.textContent = `🎞️ ${getHdProfile().label}`;
-    notify(`🎞️ Đã chuyển chất lượng hình sang ${describeLocalVideoQuality()}`);
-  };
-
-  // Băng thông WebRTC cho HD 60 FPS: 3.5 Mbps (720p60) / 6 Mbps (1080p60), ưu tiên giữ khung hình mượt
-  function tuneWebRtcPeerConnectionBitrate(pc) {
-    if (!pc || typeof pc.getSenders !== 'function') return;
-    try {
-      pc.getSenders().forEach(sender => {
-        if (!sender.track || typeof sender.getParameters !== 'function') return;
-        const params = sender.getParameters();
-        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
-        if (sender.track.kind === 'video') {
-          const prof = getHdProfile();
-          markTrackForMotion(sender.track);
-          params.encodings[0].maxBitrate = prof.videoBitrate;
-          params.encodings[0].maxFramerate = 60;
-          params.encodings[0].scaleResolutionDownBy = 1;
-          params.degradationPreference = 'maintain-framerate';
-        } else if (sender.track.kind === 'audio') {
-          params.encodings[0].maxBitrate = 48000;
-          params.encodings[0].priority = 'high';
-          params.encodings[0].networkPriority = 'high';
-        }
-        sender.setParameters(params).catch(() => {
-          // Trình duyệt chưa hỗ trợ degradationPreference → vẫn giữ bitrate HD & 60FPS
-          if ('degradationPreference' in params) {
-            delete params.degradationPreference;
-            try { sender.setParameters(params).catch(() => {}); } catch {}
-          }
-        });
-      });
-    } catch {}
-  }
-
-  // Bật Camera & Micro chất lượng HD 720p@60fps (hoặc 1080p@60fps nếu người dùng chọn)
+  // Bật Camera & Micro thực tế (tự động thử linh hoạt từ khung vuông 720x720 xuống cấu hình cơ bản)
   window.ensureLoungeCamMicOn = async function (wantVideo = true, wantAudio = true) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       notify('⚠️ Trình duyệt yêu cầu mở qua HTTPS để bật Camera & Micro!');
@@ -408,13 +308,8 @@
       let stream = null;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: wantVideo ? buildHdVideoConstraints() : false,
-          audio: wantAudio ? {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-            channelCount: 1
-          } : false
+          video: wantVideo ? { facingMode: lg.facingMode, width: { ideal: 640 }, height: { ideal: 640 } } : false,
+          audio: wantAudio ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true } : false
         });
       } catch {
         try {
@@ -436,13 +331,13 @@
       }
 
       state.localStream = stream;
-      stream.getVideoTracks().forEach(markTrackForMotion);
       state.loungeCamOn = stream.getVideoTracks().some(t => t.enabled);
       state.loungeMicOn = stream.getAudioTracks().some(t => t.enabled);
       state.deviceCamOk = state.loungeCamOn || state.deviceCamOk;
       state.deviceMicOk = state.loungeMicOn || state.deviceMicOk;
       if (typeof updateDeviceGateUi === 'function') updateDeviceGateUi();
 
+      // Thay thế trực tiếp track trong cuộc gọi WebRTC đang diễn ra mà không làm rớt kết nối
       if (lg.activeCall && lg.activeCall.peerConnection) {
         const senders = lg.activeCall.peerConnection.getSenders();
         const vTrack = stream.getVideoTracks()[0];
@@ -451,12 +346,6 @@
           if (s.track && s.track.kind === 'video' && vTrack) s.replaceTrack(vTrack).catch(() => {});
           if (s.track && s.track.kind === 'audio' && aTrack) s.replaceTrack(aTrack).catch(() => {});
         });
-        tuneWebRtcPeerConnectionBitrate(lg.activeCall.peerConnection);
-      }
-
-      // Nếu đang chạy luồng thoại WSS trực tiếp, gắn lại nguồn Micro mới ngay lập tức
-      if (lg.connected && !lg.webrtcMediaActive && lg.mqttAud && lg.mqttAud.connected) {
-        startWssVoiceCapture();
       }
 
       sendDualSignal({ type: 'media_state', camOn: state.loungeCamOn, micOn: state.loungeMicOn });
@@ -469,6 +358,7 @@
     }
   };
 
+  // Đồng bộ các hàm cũ trong app.js sang hệ thống Ome.tv v15 mới
   window.setLoungeMedia = async function (wantVid, wantAud) {
     if (!wantVid && !wantAud) {
       window.stopOmeTvMatch(true);
@@ -480,6 +370,7 @@
     window.startOmeTvRandomMatch();
   };
 
+  // Nếu người dùng đang ở Phòng Giao Lưu mà bấm nút "🎥🎙️ Bật Cam/Mic" trên thanh Header trên cùng
   const origRequestWebCamMic = window.requestWebCamMic;
   window.requestWebCamMic = async function () {
     if (state.nav === 'lounge') {
@@ -519,16 +410,21 @@
     notify(lg.facingMode === 'user' ? '📱 Đã chuyển sang Camera trước' : '📷 Đã chuyển sang Camera sau');
   };
 
-  function loadScriptWithFallbacks(globalCheckFn, urls) {
-    if (globalCheckFn()) return Promise.resolve(true);
+  // Tự động tải dự phòng thư viện PeerJS từ jsDelivr / cdnjs nếu mạng nhà mạng chặn unpkg
+  function loadPeerJsScriptFallback() {
+    if (typeof Peer !== 'undefined') return Promise.resolve(true);
+    const urls = [
+      'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'
+    ];
     return new Promise((resolve) => {
       let idx = 0;
       const tryNext = () => {
-        if (globalCheckFn()) { resolve(true); return; }
+        if (typeof Peer !== 'undefined') { resolve(true); return; }
         if (idx >= urls.length) { resolve(false); return; }
         const s = document.createElement('script');
         s.src = urls[idx++];
-        s.onload = () => resolve(globalCheckFn());
+        s.onload = () => resolve(typeof Peer !== 'undefined');
         s.onerror = tryNext;
         document.head.appendChild(s);
       };
@@ -536,25 +432,13 @@
     });
   }
 
-  async function ensureLibsReady() {
-    await Promise.all([
-      loadScriptWithFallbacks(() => typeof Peer !== 'undefined', [
-        'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
-        'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'
-      ]),
-      loadScriptWithFallbacks(() => typeof mqtt !== 'undefined', [
-        'https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js',
-        'https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js'
-      ])
-    ]);
-  }
-
   async function ensurePeerReady() {
-    await ensureLibsReady();
     if (lg.peer && lg.peerReady && !lg.peer.destroyed && lg.peerId) {
       return lg.peerId;
     }
+    await loadPeerJsScriptFallback();
     if (typeof Peer === 'undefined') {
+      // Kể cả khi CDN PeerJS bị tường lửa chặn hoàn toàn, vẫn cấp mã phiên để chạy Engine 2 HTTPS Relay!
       if (!lg.peerId) {
         lg.peerId = 'tamnv15_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36).slice(-4);
       }
@@ -568,12 +452,11 @@
         const customId = 'tamnv15_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36).slice(-4);
         const p = new Peer(customId, {
           config: {
-            iceCandidatePoolSize: 10,
             iceServers: [
               { urls: 'stun:stun.cloudflare.com:3478' },
               { urls: 'stun:stun.l.google.com:19302' },
               { urls: 'stun:stun1.l.google.com:19302' },
-              { urls: 'stun:stun.relay.metered.ca:80' },
+              { urls: 'stun:stun2.l.google.com:19302' },
               { urls: 'stun:global.stun.twilio.com:3478' }
             ]
           }
@@ -583,7 +466,7 @@
           if (!lg.peerId) lg.peerId = customId;
           lg.peerReady = true;
           resolve(lg.peerId);
-        }, 4500);
+        }, 5000);
 
         p.on('open', (id) => {
           clearTimeout(timeout);
@@ -592,6 +475,7 @@
           resolve(id);
         });
 
+        // CHỈ nhận cuộc gọi khi người dùng ĐANG MỞ MỤC GIAO LƯU VÀ ĐANG GHÉP!
         p.on('call', (incomingCall) => {
           if (state.nav !== 'lounge' || (!lg.searching && !lg.connected)) {
             try { incomingCall.close(); } catch {}
@@ -601,6 +485,7 @@
             try { incomingCall.close(); } catch {}
             return;
           }
+          // Chống xung đột gọi kép (glare): nếu cả 2 gọi nhau cùng lúc, giữ 1 chiều thống nhất
           if (lg.activeCall && lg.activeCall.peer === incomingCall.peer) {
             if (lg.peerId > incomingCall.peer) {
               try { incomingCall.close(); } catch {}
@@ -612,7 +497,6 @@
           }
           const answerStream = state.localStream || getOrCreateFallbackMediaStream();
           incomingCall.answer(answerStream);
-          if (incomingCall.peerConnection) tuneWebRtcPeerConnectionBitrate(incomingCall.peerConnection);
           bindMediaCallEvents(incomingCall, incomingCall.metadata && incomingCall.metadata.callerProfile, incomingCall.peer);
         });
 
@@ -639,7 +523,7 @@
     });
   }
 
-  // Kênh tín hiệu đa luồng (<40ms qua WSS + DataChannel + SSE dự phòng)
+  // Kênh tín hiệu kép: Gửi đồng thời qua WebRTC DataChannel + HTTPS Room SSE (đảm bảo 100% xuyên mọi mạng 5G/Wi-Fi)
   function sendDualSignal(payload) {
     const msg = Object.assign({}, payload, {
       mid: Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4),
@@ -648,9 +532,6 @@
     lg.seenMsgIds.add(msg.mid);
     if (lg.dataConn && lg.dataConn.open) {
       try { lg.dataConn.send(msg); } catch {}
-    }
-    if (lg.mqttAud && lg.mqttAud.connected && lg.roomTopic) {
-      try { lg.mqttAud.publish(lg.roomTopic + '/sig', JSON.stringify(msg), { qos: 0 }); } catch {}
     }
     if (lg.roomTopic) {
       postNtfyJson(lg.roomTopic, msg);
@@ -693,7 +574,7 @@
   function openSharedRoomChannel(myPid, partnerPid) {
     if (!myPid || !partnerPid) return;
     const sorted = [myPid, partnerPid].sort().join('_').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 50);
-    const topic = 'tamn_rv154_' + sorted;
+    const topic = 'tamn_rv15_' + sorted;
     if (lg.roomTopic === topic && lg.roomSse) return;
     closeSharedRoomChannel();
     lg.roomTopic = topic;
@@ -712,7 +593,7 @@
     }
     setTimeout(() => {
       if (lg.connected) sendDualSignal({ type: 'hello_profile', profile: buildMyProfilePayload() });
-    }, 250);
+    }, 350);
   }
 
   function closeSharedRoomChannel() {
@@ -721,269 +602,110 @@
   }
 
   // =========================================================================
-  // ENGINE 2 SIÊU MƯỢT: DUAL-SOCKET BINARY WSS (12 FPS CANVAS + 12KHZ μ-LAW CONTINUOUS VOICE)
-  // Độ trễ âm thanh ~0.15s không đứt quãng, hình ảnh 12 khung/giây mượt mà trên mạng 5G!
+  // ENGINE 2: HTTPS LIVE VIDEO & AUDIO RELAY FALLBACK (CHO MẠNG 5G CGNAT CHẶN UDP)
+  // Chỉ tự động bật nếu sau 3.2 giây cuộc gọi WebRTC trực tiếp chưa nhận được luồng hình!
   // =========================================================================
-  function stopWssVoiceCapture() {
-    if (lg.txScriptNode) {
-      try { lg.txScriptNode.onaudioprocess = null; lg.txScriptNode.disconnect(); } catch {}
-      lg.txScriptNode = null;
-    }
-    if (lg.txMuteGain) {
-      try { lg.txMuteGain.disconnect(); } catch {}
-      lg.txMuteGain = null;
-    }
-  }
-
-  function startWssVoiceCapture() {
-    stopWssVoiceCapture();
-    if (!lg.connected || lg.webrtcMediaActive || !state.localStream || !state.localStream.getAudioTracks().length) return;
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!lg.txAudioCtx) lg.txAudioCtx = new AC();
-      if (lg.txAudioCtx.state === 'suspended') lg.txAudioCtx.resume().catch(() => {});
-
-      const inRate = lg.txAudioCtx.sampleRate || 48000;
-      const step = Math.max(1, Math.round(inRate / 12000));
-      const outRate = Math.round(inRate / step);
-      const rateHdr = Math.max(80, Math.min(240, Math.round(outRate / 100)));
-
-      const micSrc = lg.txAudioCtx.createMediaStreamSource(state.localStream);
-      const proc = lg.txAudioCtx.createScriptProcessor(4096, 1, 1);
-      const zeroGain = lg.txAudioCtx.createGain();
-      zeroGain.gain.value = 0;
-
-      proc.onaudioprocess = (ev) => {
-        if (!lg.connected || state.nav !== 'lounge' || lg.webrtcMediaActive) {
-          stopWssVoiceCapture();
-          return;
-        }
-        if (!state.loungeMicOn || !lg.mqttAud || !lg.mqttAud.connected || !lg.roomTopic) return;
-        const input = ev.inputBuffer.getChannelData(0);
-        const outLen = Math.floor(input.length / step);
-        if (outLen <= 0) return;
-
-        // Kiểm tra ngưỡng tiếng ồn siêu nhỏ để không phát gói tin rỗng khi im lặng hoàn toàn
-        let peak = 0;
-        for (let i = 0; i < input.length; i += 8) {
-          const a = Math.abs(input[i]);
-          if (a > peak) peak = a;
-        }
-        if (peak < 0.0018) return;
-
-        const pkt = new Uint8Array(2 + outLen);
-        pkt[0] = rateHdr & 0xff;
-        pkt[1] = (rateHdr >> 8) & 0xff;
-        for (let j = 0; j < outLen; j++) {
-          let acc = 0;
-          const base = j * step;
-          for (let k = 0; k < step; k++) acc += input[base + k];
-          pkt[2 + j] = encodeMuLawSample(acc / step);
-        }
-        try {
-          lg.mqttAud.publish(`${lg.roomTopic}/a/${lg.peerId}`, pkt, { qos: 0 });
-        } catch {}
-      };
-
-      micSrc.connect(proc);
-      proc.connect(zeroGain);
-      zeroGain.connect(lg.txAudioCtx.destination);
-      lg.txScriptNode = proc;
-      lg.txMuteGain = zeroGain;
-    } catch {}
-  }
-
-  function playIncomingWssVoicePacket(pkt) {
-    if (!lg.connected || lg.webrtcMediaActive || !lg.partnerMicOn || !pkt || pkt.byteLength <= 4) return;
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!lg.rxAudioCtx) lg.rxAudioCtx = new AC();
-      if (lg.rxAudioCtx.state === 'suspended') lg.rxAudioCtx.resume().catch(() => {});
-
-      const bytes = pkt instanceof Uint8Array ? pkt : new Uint8Array(pkt);
-      const rateHdr = bytes[0] | (bytes[1] << 8);
-      const sampleRate = Math.max(8000, Math.min(24000, (rateHdr || 120) * 100));
-      const samplesCount = bytes.length - 2;
-      const audioBuf = lg.rxAudioCtx.createBuffer(1, samplesCount, sampleRate);
-      const ch = audioBuf.getChannelData(0);
-
-      for (let i = 0; i < samplesCount; i++) {
-        ch[i] = MULAW_DECODE_LUT[bytes[2 + i]];
-      }
-
-      const now = lg.rxAudioCtx.currentTime;
-      // Nếu vừa bắt đầu nói hoặc trễ quá 0.26s do mạng 5G nhấp nhô -> Bám sát ngay lập tức (60ms cushion) để KHÔNG BAO GIỜ dồn độ trễ!
-      if (lg.wsAudioNextTime < now + 0.005 || lg.wsAudioNextTime > now + 0.26) {
-        lg.wsAudioNextTime = now + 0.06;
-        // Làm mượt 12 mẫu đầu tránh tiếng tách nhỏ khi bắt đầu câu
-        const fade = Math.min(12, samplesCount);
-        for (let f = 0; f < fade; f++) ch[f] *= (f / fade);
-      }
-
-      const src = lg.rxAudioCtx.createBufferSource();
-      src.buffer = audioBuf;
-      src.connect(lg.rxAudioCtx.destination);
-      src.start(lg.wsAudioNextTime);
-      lg.wsAudioNextTime += audioBuf.duration;
-      lg.wsRxAudioPkts++;
-    } catch {}
-  }
-
-  function renderIncomingWssVideoFrame(pkt) {
-    if (!lg.connected || lg.webrtcMediaActive || !lg.partnerCamOn || !pkt || pkt.byteLength < 40) return;
-    const remCanvas = document.getElementById('ometv-remote-ws-canvas');
-    if (!remCanvas) return;
-    const blob = new Blob([pkt], { type: lg.supportsWebp ? 'image/webp' : 'image/jpeg' });
-
-    const onDrawn = () => {
-      lg.wsRxVideoFrames++;
-      if (!lg.wsVideoActive) {
-        lg.wsVideoActive = true;
-        attachStreamsToVideoTags();
-        updateQualityPillUi();
-      }
-    };
-
-    if (typeof createImageBitmap === 'function') {
-      createImageBitmap(blob).then((bmp) => {
-        const ctx = remCanvas.getContext('2d');
-        if (ctx) ctx.drawImage(bmp, 0, 0, remCanvas.width, remCanvas.height);
-        if (bmp.close) bmp.close();
-        onDrawn();
-      }).catch(() => {});
-    } else {
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => {
-        const ctx = remCanvas.getContext('2d');
-        if (ctx) ctx.drawImage(img, 0, 0, remCanvas.width, remCanvas.height);
-        URL.revokeObjectURL(url);
-        onDrawn();
-      };
-      img.onerror = () => URL.revokeObjectURL(url);
-      img.src = url;
-    }
-  }
-
-  function stopWssRealtimeStreamEngine() {
+  function stopHttpsMediaRelayFallback() {
     clearTimeout(lg.relayCheckTimer);
-    clearInterval(lg.wsVidTimer);
-    lg.wsVidTimer = null;
-    lg.wsVidEncoding = false;
-    lg.wsVideoActive = false;
-    stopWssVoiceCapture();
-    if (lg.mqttAud) { try { lg.mqttAud.end(true); } catch {} lg.mqttAud = null; }
-    if (lg.mqttVid) { try { lg.mqttVid.end(true); } catch {} lg.mqttVid = null; }
+    clearInterval(lg.relayPushTimer);
+    clearInterval(lg.relayPollTimer);
+    clearInterval(lg.relayAudioTimer);
+    if (lg.relayMediaRec && lg.relayMediaRec.state !== 'inactive') {
+      try { lg.relayMediaRec.stop(); } catch {}
+    }
+    lg.relayMediaRec = null;
+    const remRelayImg = document.getElementById('ometv-remote-relay-img');
+    if (remRelayImg) {
+      remRelayImg.dataset.hasFrame = '0';
+      remRelayImg.classList.add('hidden');
+    }
   }
 
-  function startWssRealtimeStreamEngine() {
-    stopWssRealtimeStreamEngine();
-    if (!lg.connected || !lg.peerId || !lg.partnerPeerId || lg.webrtcMediaActive || typeof mqtt === 'undefined') return;
-    if (!lg.roomTopic) openSharedRoomChannel(lg.peerId, lg.partnerPeerId);
-    const baseTopic = lg.roomTopic;
+  function startHttpsMediaRelayFallback() {
+    stopHttpsMediaRelayFallback();
+    if (!lg.connected || !lg.peerId || !lg.partnerPeerId || lg.webrtcMediaActive) return;
 
-    // 1. Kênh WebSocket riêng số 1: Chuyên tải Âm Thanh Thoại 12kHz & Tín hiệu Tức thì (<40ms)
-    const ca = mqtt.connect(WSS_BROKER_URL, {
-      clientId: 'tamna_' + lg.peerId + '_' + Math.random().toString(36).slice(2, 6),
-      clean: true,
-      keepalive: 25,
-      reconnectPeriod: 1200
-    });
-    lg.mqttAud = ca;
+    const cvs = document.createElement('canvas');
+    cvs.width = 240;
+    cvs.height = 240;
+    const ctx = cvs.getContext('2d');
 
-    ca.on('connect', () => {
-      if (!lg.connected || lg.webrtcMediaActive) { try { ca.end(true); } catch {} return; }
-      ca.subscribe(`${baseTopic}/a/${lg.partnerPeerId}`, { qos: 0 });
-      ca.subscribe(`${baseTopic}/sig`, { qos: 0 });
-      startWssVoiceCapture();
-      sendDualSignal({ type: 'hello_profile', profile: buildMyProfilePayload() });
-    });
-
-    ca.on('message', (topic, payload) => {
-      if (topic.endsWith('/sig')) {
-        try { handleIncomingSignal(JSON.parse(new TextDecoder().decode(payload))); } catch {}
+    // Đẩy khung hình vuông Camera của mình lên kênh HTTPS riêng
+    lg.relayPushTimer = setInterval(() => {
+      if (!lg.connected || state.nav !== 'lounge' || lg.webrtcMediaActive) {
+        stopHttpsMediaRelayFallback();
         return;
       }
-      playIncomingWssVoicePacket(payload);
-    });
+      if (!state.loungeCamOn || !state.localStream) return;
+      const localVid = document.getElementById('ometv-local-vid');
+      if (!localVid || localVid.readyState < 2) return;
+      try {
+        const vw = localVid.videoWidth || 240;
+        const vh = localVid.videoHeight || 240;
+        const side = Math.min(vw, vh);
+        const sx = Math.floor((vw - side) / 2);
+        const sy = Math.floor((vh - side) / 2);
+        ctx.drawImage(localVid, sx, sy, side, side, 0, 0, 240, 240);
+        const jpg = cvs.toDataURL('image/jpeg', 0.42);
+        kvPutJson('tamn-vf15-' + lg.peerId, { f: jpg, ts: Date.now() }, 2500);
+      } catch {}
+    }, 1050);
 
-    // 2. Kênh WebSocket riêng số 2: Chuyên tải Hình Ảnh Camera 12 FPS Mượt Mà (Không bao giờ chặn đường tiếng!)
-    const cv = mqtt.connect(WSS_BROKER_URL, {
-      clientId: 'tamnv_' + lg.peerId + '_' + Math.random().toString(36).slice(2, 6),
-      clean: true,
-      keepalive: 25,
-      reconnectPeriod: 1200
-    });
-    lg.mqttVid = cv;
-
-    const txCvs = document.createElement('canvas');
-    txCvs.width = 224;
-    txCvs.height = 224;
-    const txCtx = txCvs.getContext('2d', { alpha: false });
-    const outMime = lg.supportsWebp ? 'image/webp' : 'image/jpeg';
-
-    cv.on('connect', () => {
-      if (!lg.connected || lg.webrtcMediaActive) { try { cv.end(true); } catch {} return; }
-      cv.subscribe(`${baseTopic}/v/${lg.partnerPeerId}`, { qos: 0 });
-
-      const sendVideoFrame = () => {
-        if (!lg.connected || state.nav !== 'lounge' || lg.webrtcMediaActive) {
-          stopWssRealtimeStreamEngine();
-          return;
+    // Đọc khung hình vuông Camera + âm thanh của đối phương
+    lg.relayPollTimer = setInterval(async () => {
+      if (!lg.connected || state.nav !== 'lounge' || lg.webrtcMediaActive || !lg.partnerPeerId) return;
+      if (lg.partnerCamOn) {
+        const vf = await kvGetJson('tamn-vf15-' + lg.partnerPeerId, 2500);
+        if (vf && vf.f && vf.ts && vf.ts > lg.lastRemoteFrameTs && (Date.now() - vf.ts) < 12000) {
+          lg.lastRemoteFrameTs = vf.ts;
+          const remRelayImg = document.getElementById('ometv-remote-relay-img');
+          if (remRelayImg) {
+            remRelayImg.src = vf.f;
+            remRelayImg.dataset.hasFrame = '1';
+            attachStreamsToVideoTags();
+          }
         }
-        if (lg.wsVidEncoding || !cv.connected || !state.loungeCamOn || !state.localStream) return;
-        // Chống dồn hàng đợi TCP trên mạng yếu: nếu buffer đang còn dữ liệu chưa đẩy hết thì bỏ qua nhịp này
-        if (cv.stream && cv.stream.bufferedAmount && cv.stream.bufferedAmount > 16384) return;
+      }
+      if (lg.partnerMicOn) {
+        const af = await kvGetJson('tamn-af15-' + lg.partnerPeerId, 2500);
+        if (af && af.a && af.ts && af.ts > lg.lastRemoteAudioTs && (Date.now() - af.ts) < 10000) {
+          lg.lastRemoteAudioTs = af.ts;
+          try {
+            const aud = new Audio(af.a);
+            aud.play().catch(() => {});
+          } catch {}
+        }
+      }
+    }, 1050);
 
-        const localVid = document.getElementById('ometv-local-vid');
-        if (!localVid || localVid.readyState < 2 || !localVid.videoWidth) return;
-
-        lg.wsVidEncoding = true;
+    // Đẩy các đoạn thu âm ngắn Opus từ Micro nếu đang bật Mic
+    if (typeof MediaRecorder !== 'undefined' && state.localStream && state.localStream.getAudioTracks().length) {
+      const recordSlice = () => {
+        if (!lg.connected || state.nav !== 'lounge' || lg.webrtcMediaActive || !state.loungeMicOn || !state.localStream) return;
         try {
-          const vw = localVid.videoWidth;
-          const vh = localVid.videoHeight;
-          const side = Math.min(vw, vh);
-          const sx = (vw - side) >> 1;
-          const sy = (vh - side) >> 1;
-          txCtx.drawImage(localVid, sx, sy, side, side, 0, 0, 224, 224);
-          txCvs.toBlob((blob) => {
-            if (!blob || !lg.connected || lg.webrtcMediaActive || !cv.connected) {
-              lg.wsVidEncoding = false;
-              return;
-            }
-            blob.arrayBuffer().then((ab) => {
-              try { cv.publish(`${baseTopic}/v/${lg.peerId}`, new Uint8Array(ab), { qos: 0 }); } catch {}
-              lg.wsVidEncoding = false;
-            }).catch(() => { lg.wsVidEncoding = false; });
-          }, outMime, 0.42);
-        } catch {
-          lg.wsVidEncoding = false;
-        }
+          const audOnly = new MediaStream(state.localStream.getAudioTracks());
+          const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+          const rec = new MediaRecorder(audOnly, mime ? { mimeType: mime, audioBitsPerSecond: 16000 } : { audioBitsPerSecond: 16000 });
+          lg.relayMediaRec = rec;
+          const chunks = [];
+          rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+          rec.onstop = () => {
+            if (!chunks.length || !lg.connected || lg.webrtcMediaActive) return;
+            const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+            if (blob.size > 28000) return;
+            const fr = new FileReader();
+            fr.onloadend = () => {
+              if (typeof fr.result === 'string') {
+                kvPutJson('tamn-af15-' + lg.peerId, { a: fr.result, ts: Date.now() }, 2500);
+              }
+            };
+            fr.readAsDataURL(blob);
+          };
+          rec.start();
+          setTimeout(() => { if (rec.state === 'recording') { try { rec.stop(); } catch {} } }, 1650);
+        } catch {}
       };
-
-      sendVideoFrame();
-      lg.wsVidTimer = setInterval(sendVideoFrame, 84); // ~12 FPS mượt liên tục!
-    });
-
-    cv.on('message', (topic, payload) => {
-      renderIncomingWssVideoFrame(payload);
-    });
-  }
-
-  function updateQualityPillUi() {
-    const qPill = document.getElementById('ometv-quality-pill');
-    if (!qPill) return;
-    if (lg.webrtcMediaActive) {
-      qPill.textContent = `⚡ HD P2P ${describeLocalVideoQuality()}`;
-      qPill.className = 'px-2.5 py-1.5 rounded-xl bg-emerald-500/40 backdrop-blur-md border border-emerald-300/50 text-emerald-100 text-[10px] font-black';
-    } else if (lg.wsVideoActive || (lg.mqttAud && lg.mqttAud.connected)) {
-      qPill.textContent = '🚀 5G Turbo WSS';
-      qPill.className = 'px-2.5 py-1.5 rounded-xl bg-amber-500/40 backdrop-blur-md border border-amber-300/50 text-amber-100 text-[10px] font-black';
-    } else {
-      qPill.textContent = `🎞️ ${describeLocalVideoQuality()}`;
-      qPill.className = 'px-2.5 py-1.5 rounded-xl bg-sky-500/35 backdrop-blur-md border border-sky-300/40 text-sky-100 text-[10px] font-black';
+      lg.relayAudioTimer = setInterval(recordSlice, 1800);
     }
   }
 
@@ -1010,10 +732,8 @@
     lg.connected = true;
     lg.partnerPeerId = pid;
     lg.webrtcMediaActive = false;
-    lg.wsVideoActive = false;
-    lg.wsRxVideoFrames = 0;
-    lg.wsRxAudioPkts = 0;
-    lg.wsAudioNextTime = 0;
+    lg.lastRemoteAudioTs = 0;
+    lg.lastRemoteFrameTs = 0;
 
     if (partnerProfile) {
       state.loungePartner = partnerProfile;
@@ -1040,55 +760,41 @@
       }
     }, 1000);
 
-    // Khởi động ngay luồng 5G Turbo WSS sau 550ms nếu WebRTC P2P chưa kịp giải mã hình (tự động nhường chỗ ngay khi P2P thông!)
+    // Nếu sau 3.2s mạng di động 5G CGNAT chặn UDP WebRTC, tự động bật Engine 2 HTTPS Relay
     clearTimeout(lg.relayCheckTimer);
     lg.relayCheckTimer = setTimeout(() => {
       if (lg.connected && !lg.webrtcMediaActive && state.nav === 'lounge') {
-        startWssRealtimeStreamEngine();
+        startHttpsMediaRelayFallback();
       }
-    }, 550);
+    }, 3200);
 
     state.loungeMsgs = [{
       from: 'Hệ thống Ome.tv',
-      text: `🎉 Đã ghép trực tiếp 1-1 thành công${state.loungePartner ? ' với ' + state.loungePartner.name : ''}! Chế độ truyền tải chống lag tốc độ cao đã kích hoạt.`,
+      text: `🎉 Đã ghép trực tiếp 1-1 thành công${state.loungePartner ? ' với ' + state.loungePartner.name : ''}! Hai bạn đang kết nối trực tiếp trong Phòng Giao Lưu.`,
       sys: true
     }];
     updateLoungeSurgicalUi();
-    updateQualityPillUi();
     renderChatMessagesOnly();
   }
 
   function bindMediaCallEvents(call, remoteProfile, partnerPid) {
     lg.activeCall = call;
-    if (call.peerConnection) tuneWebRtcPeerConnectionBitrate(call.peerConnection);
     establishMatchedSession(remoteProfile, partnerPid || call.peer);
 
     call.on('stream', (remStream) => {
       lg.remoteStream = remStream;
-      attachStreamsToVideoTags();
-
-      // Chỉ xác nhận WebRTC P2P thực sự thông suốt khi thẻ <video> giải mã được khung hình sống (tránh màn hình đen trên mạng 5G CGNAT!)
-      clearInterval(lg.webrtcCheckInterval);
-      let lastVidTime = -1;
-      lg.webrtcCheckInterval = setInterval(() => {
-        if (!lg.connected || lg.activeCall !== call) {
-          clearInterval(lg.webrtcCheckInterval);
-          return;
-        }
-        const rv = document.getElementById('ometv-remote-vid');
-        if (!rv) return;
-        if (rv.videoWidth > 0 && rv.readyState >= 2 && rv.currentTime > 0 && rv.currentTime !== lastVidTime) {
-          lastVidTime = rv.currentTime;
-          if (!lg.webrtcMediaActive) {
-            lg.webrtcMediaActive = true;
-            stopWssRealtimeStreamEngine();
-            // Áp lại bitrate HD 60FPS khi luồng P2P đã thực sự chạy (encodings lúc này đã sẵn sàng)
-            if (lg.activeCall && lg.activeCall.peerConnection) tuneWebRtcPeerConnectionBitrate(lg.activeCall.peerConnection);
-            attachStreamsToVideoTags();
-            updateQualityPillUi();
-          }
-        }
-      }, 300);
+      if (remStream.getVideoTracks().length > 0 || remStream.getAudioTracks().length > 0) {
+        lg.webrtcMediaActive = true;
+        stopHttpsMediaRelayFallback();
+      }
+      remStream.getTracks().forEach(t => {
+        t.onunmute = () => {
+          lg.webrtcMediaActive = true;
+          stopHttpsMediaRelayFallback();
+          updateLoungeSurgicalUi();
+        };
+      });
+      updateLoungeSurgicalUi();
     });
 
     call.on('close', () => {
@@ -1098,14 +804,12 @@
   }
 
   function handleRemoteDisconnected(reasonMsg) {
-    clearInterval(lg.webrtcCheckInterval);
-    stopWssRealtimeStreamEngine();
+    stopHttpsMediaRelayFallback();
     closeSharedRoomChannel();
     if (lg.activeCall) { try { lg.activeCall.close(); } catch {} lg.activeCall = null; }
     if (lg.dataConn) { try { lg.dataConn.close(); } catch {} lg.dataConn = null; }
     lg.remoteStream = null;
     lg.webrtcMediaActive = false;
-    lg.wsVideoActive = false;
     lg.connected = false;
     lg.searching = false;
     lg.partnerPeerId = '';
@@ -1113,63 +817,30 @@
     clearInterval(lg.callClockTimer);
     if (reasonMsg) notify(reasonMsg);
     updateLoungeSurgicalUi();
-    updateQualityPillUi();
   }
 
   async function removeSelfFromQueueAsync() {
     if (!lg.peerId) return;
-    delete lg.liveSsePeers[lg.peerId];
     pingOmeWakeup('leave');
     try {
-      const raw = await kvGetJson(QUEUE_KEY, 3500);
-      const slots = (raw && raw.slots) ? raw.slots : {};
-      const matched = (raw && raw.matched) ? raw.matched : {};
-      if (slots[lg.peerId] || matched[lg.peerId]) {
-        delete slots[lg.peerId];
-        delete matched[lg.peerId];
-        await queuePut({ slots, matched, updatedAt: Date.now() });
+      const qObj = await queueGet();
+      if (qObj.slots && qObj.slots[lg.peerId]) {
+        delete qObj.slots[lg.peerId];
+        await queuePut(qObj);
       }
     } catch {}
   }
 
+  // Vòng lặp hàng chờ chuẩn Ome.tv: CHỈ chạy khi state.nav === 'lounge' & lg.searching === true!
   async function pollAndHeartbeatOmeQueue() {
-    if (state.nav !== 'lounge' || !lg.searching || lg.connected || !lg.peerId) return;
-    if (lg._pollingBusy) {
-      lg._pendingRepoll = true;
-      return;
-    }
+    if (state.nav !== 'lounge' || !lg.searching || lg.connected || !lg.peerId || lg._pollingBusy) return;
     lg._pollingBusy = true;
     try {
       const now = Date.now();
-      const raw = await kvGetJson(QUEUE_KEY, 4000);
-      const slots = (raw && typeof raw.slots === 'object' && raw.slots !== null) ? Object.assign({}, raw.slots) : {};
-      const matched = (raw && typeof raw.matched === 'object' && raw.matched !== null) ? Object.assign({}, raw.matched) : {};
+      const qObj = await queueGet();
+      const slots = qObj.slots || {};
 
-      Object.keys(lg.liveSsePeers).forEach(pid => {
-        const p = lg.liveSsePeers[pid];
-        if (!p || (now - Number(p.ts || 0)) > STALE_TTL_MS) {
-          delete lg.liveSsePeers[pid];
-          return;
-        }
-        if (!slots[pid] || Number(p.ts || 0) >= Number(slots[pid].ts || 0)) {
-          slots[pid] = p;
-        }
-      });
-
-      Object.keys(matched).forEach(k => {
-        if (!matched[k] || (now - Number(matched[k].ts || 0)) > 25000) delete matched[k];
-      });
-
-      if (matched[lg.peerId] && !lg.connected) {
-        const callerProf = matched[lg.peerId];
-        delete matched[lg.peerId];
-        delete slots[lg.peerId];
-        await queuePut({ slots, matched, updatedAt: now });
-        establishMatchedSession(callerProf, callerProf.peerId);
-        notify(`🎲 Đã kết nối trực tiếp 1-1 với ${callerProf.name}!`);
-        return;
-      }
-
+      // Loại bỏ ngay các phiên hết hạn (>13s không gửi nhịp tim vì đã sang tab Game / thoát trang)
       Object.keys(slots).forEach(pid => {
         const s = slots[pid];
         if (!s || s.inLounge === false || (now - Number(s.ts || 0)) > STALE_TTL_MS) {
@@ -1179,36 +850,37 @@
 
       if (state.nav !== 'lounge' || !lg.searching || lg.connected) return;
 
+      // Tìm người dùng Ultra khác CŨNG ĐANG MỞ PHÒNG GIAO LƯU VÀ ĐANG CHỜ GHÉP
       const myUsername = state.currentUser ? String(state.currentUser.username || '').toLowerCase() : '';
-      const candidates = Object.values(slots).filter(s => s && s.peerId && s.peerId !== lg.peerId);
+      const candidates = Object.values(slots).filter(s => {
+        if (!s || !s.peerId || s.peerId === lg.peerId) return false;
+        if (myUsername && s.username && String(s.username).toLowerCase() === myUsername) return false;
+        return true;
+      });
       lg.waitingCount = candidates.length + 1;
 
       if (candidates.length > 0 && !lg.connected) {
-        candidates.sort((a, b) => {
-          const aDiff = (myUsername && String(a.username || '').toLowerCase() !== myUsername) ? 0 : 1;
-          const bDiff = (myUsername && String(b.username || '').toLowerCase() !== myUsername) ? 0 : 1;
-          if (aDiff !== bDiff) return aDiff - bDiff;
-          return Number(a.ts || 0) - Number(b.ts || 0);
-        });
+        candidates.sort((a, b) => Number(a.ts || 0) - Number(b.ts || 0));
         const target = candidates[0];
         const mySlotAlreadyInQueue = Boolean(slots[lg.peerId]);
 
+        // Nếu cả 2 vừa bấm cùng một mili-giây và đều đã nằm trong hàng chờ, chỉ 1 bên chủ động quay số để tránh xung đột!
         if (mySlotAlreadyInQueue && lg.peerId < target.peerId) {
           const myProfWait = buildMyProfilePayload();
           slots[lg.peerId] = myProfWait;
-          await queuePut({ slots, matched, updatedAt: now });
+          await queuePut({ slots, updatedAt: now });
           pingOmeWakeup('hb', { prof: myProfWait });
           updateLoungeSurgicalUi();
           return;
         }
 
-        const myProf = buildMyProfilePayload();
+        // Xóa cả 2 khỏi hàng chờ để không người thứ 3 nào chen vào cặp 1-1 này
         delete slots[target.peerId];
         delete slots[lg.peerId];
-        delete lg.liveSsePeers[target.peerId];
-        matched[target.peerId] = myProf;
-        await queuePut({ slots, matched, updatedAt: now });
+        await queuePut({ slots, updatedAt: now });
 
+        const myProf = buildMyProfilePayload();
+        // Đánh thức đối phương tức thì qua cả SSE lẫn WebRTC P2P
         pingOmeWakeup('matched', { to: target.peerId, callerProfile: myProf });
         establishMatchedSession(target, target.peerId);
 
@@ -1227,77 +899,43 @@
         return;
       }
 
+      // Chưa có đối phương nào khác đang bấm Ghép trong Phòng Giao Lưu -> ghi nhịp tim chờ của mình
       const myProf = buildMyProfilePayload();
       slots[lg.peerId] = myProf;
-      await queuePut({ slots, matched, updatedAt: now });
+      await queuePut({ slots, updatedAt: now });
       pingOmeWakeup('hb', { prof: myProf });
       updateLoungeSurgicalUi();
     } finally {
       lg._pollingBusy = false;
-      if (lg._pendingRepoll && state.nav === 'lounge' && lg.searching && !lg.connected) {
-        lg._pendingRepoll = false;
-        setTimeout(() => pollAndHeartbeatOmeQueue(), 80);
-      }
     }
   }
 
-  function handleLobbyRealtimePacket(msg) {
-    if (!msg || msg.p === lg.peerId) return;
-    if ((msg.a === 'hb' || msg.a === 'join') && msg.prof && msg.prof.peerId) {
-      lg.liveSsePeers[msg.prof.peerId] = msg.prof;
-    } else if (msg.a === 'leave' || msg.a === 'matched') {
-      delete lg.liveSsePeers[msg.p];
-      if (msg.to) delete lg.liveSsePeers[msg.to];
-    }
-    if (state.nav !== 'lounge') return;
+  function startOmeSseListener() {
+    if (lg.sse || typeof EventSource === 'undefined') return;
+    try {
+      const es = new EventSource(`https://ntfy.sh/${NTFY_OMETV_TOPIC}/sse`);
+      es.onmessage = (ev) => {
+        try {
+          const d = JSON.parse(ev.data);
+          const msg = d.message ? JSON.parse(d.message) : d;
+          if (!msg || msg.p === lg.peerId) return;
+          if (state.nav !== 'lounge') return;
 
-    if (msg.a === 'matched' && msg.to === lg.peerId && lg.searching && !lg.connected && msg.callerProfile) {
-      establishMatchedSession(msg.callerProfile, msg.callerProfile.peerId || msg.p);
-      return;
-    }
-    if (lg.searching && !lg.connected) {
-      pollAndHeartbeatOmeQueue();
-    }
-  }
-
-  function startOmeRealtimeLobbyListeners() {
-    if (!lg.lobbyMqtt && typeof mqtt !== 'undefined') {
-      try {
-        const mc = mqtt.connect(WSS_BROKER_URL, {
-          clientId: 'tamnlob_' + Math.random().toString(36).slice(2, 10),
-          clean: true,
-          keepalive: 30,
-          reconnectPeriod: 2000
-        });
-        mc.on('connect', () => {
-          mc.subscribe(WSS_LOBBY_TOPIC, { qos: 0 });
-          if (lg.searching && !lg.connected && state.nav === 'lounge') {
-            pingOmeWakeup('hb', { prof: buildMyProfilePayload() });
+          // Nếu đối phương đã chọn ghép đích danh mình qua hàng chờ
+          if (msg.a === 'matched' && msg.to === lg.peerId && lg.searching && !lg.connected && msg.callerProfile) {
+            establishMatchedSession(msg.callerProfile, msg.callerProfile.peerId || msg.p);
+            return;
           }
-        });
-        mc.on('message', (_t, payload) => {
-          try { handleLobbyRealtimePacket(JSON.parse(new TextDecoder().decode(payload))); } catch {}
-        });
-        lg.lobbyMqtt = mc;
-      } catch {}
-    }
-
-    if (!lg.sse && typeof EventSource !== 'undefined') {
-      try {
-        const es = new EventSource(`https://ntfy.sh/${NTFY_OMETV_TOPIC}/sse?since=25s`);
-        es.onmessage = (ev) => {
-          try {
-            const d = JSON.parse(ev.data);
-            const msg = d.message ? JSON.parse(d.message) : d;
-            handleLobbyRealtimePacket(msg);
-          } catch {}
-        };
-        lg.sse = es;
-      } catch {}
-    }
+          if (lg.searching && !lg.connected) {
+            pollAndHeartbeatOmeQueue();
+          }
+        } catch {}
+      };
+      lg.sse = es;
+    } catch {}
   }
 
-  // BẮT ĐẦU GHÉP NGẪU NHIÊN 1-1 (Chỉ hoạt động khi đang ở trực tiếp trong Phòng Giao Lưu!)
+  // BẮT ĐẦU GHÉP NGẪU NHIÊN 1-1 (Giống nút Start trên Ome.tv — chỉ hoạt động trong Phòng Giao Lưu!)
   window.startOmeTvRandomMatch = async function () {
     if (state.nav !== 'lounge') {
       notify('⚠️ Bạn chỉ có thể bấm Ghép ngẫu nhiên khi đang ở trực tiếp trong Phòng Giao Lưu!');
@@ -1308,22 +946,22 @@
       return;
     }
 
-    // Mở khóa bộ giải mã âm thanh WebAudio trên trình duyệt di động ngay khi bấm nút!
+    // Mở khóa âm thanh trình duyệt di động ngay trên thao tác chạm nút của người dùng
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
-        if (!lg.rxAudioCtx) lg.rxAudioCtx = new AC();
-        if (lg.rxAudioCtx.state === 'suspended') lg.rxAudioCtx.resume().catch(() => {});
-        if (!lg.txAudioCtx) lg.txAudioCtx = new AC();
-        if (lg.txAudioCtx.state === 'suspended') lg.txAudioCtx.resume().catch(() => {});
+        if (!lg.audioCtx) lg.audioCtx = new AC();
+        if (lg.audioCtx.state === 'suspended') lg.audioCtx.resume().catch(() => {});
       }
     } catch {}
 
+    // Nếu đang nói chuyện với 1 người -> bấm nút này sẽ chuyển sang người tiếp theo (Next) giống Ome.tv!
     if (lg.connected) {
       sendDualSignal({ type: 'bye' });
       handleRemoteDisconnected('');
     }
 
+    // Tự động bật Camera & Micro trước khi vào hàng chờ để 2 bên thấy mặt & nghe tiếng nhau!
     if (!state.localStream || (!state.loungeCamOn && !state.loungeMicOn)) {
       await window.ensureLoungeCamMicOn(true, true);
     }
@@ -1337,13 +975,12 @@
     state.loungePartner = null;
     state.loungeMsgs = [];
     updateLoungeSurgicalUi();
-    updateQualityPillUi();
     renderChatMessagesOnly();
 
-    startOmeRealtimeLobbyListeners();
+    startOmeSseListener();
     clearInterval(lg.hbTimer);
     await pollAndHeartbeatOmeQueue();
-    pingOmeWakeup('join', { prof: buildMyProfilePayload() });
+    pingOmeWakeup('join');
     lg.hbTimer = setInterval(() => {
       if (state.nav !== 'lounge' || !lg.searching || lg.connected) {
         clearInterval(lg.hbTimer);
@@ -1353,18 +990,17 @@
     }, HEARTBEAT_MS);
   };
 
+  // DỪNG GHÉP / TẮT CAM MIC (Giống nút Stop trên Ome.tv)
   window.stopOmeTvMatch = function (alsoTurnOffCam = false) {
     clearInterval(lg.hbTimer);
     clearInterval(lg.callClockTimer);
-    clearInterval(lg.webrtcCheckInterval);
     if (lg.connected) sendDualSignal({ type: 'bye' });
-    stopWssRealtimeStreamEngine();
+    stopHttpsMediaRelayFallback();
     closeSharedRoomChannel();
     if (lg.activeCall) { try { lg.activeCall.close(); } catch {} lg.activeCall = null; }
     if (lg.dataConn) { try { lg.dataConn.close(); } catch {} lg.dataConn = null; }
     lg.remoteStream = null;
     lg.webrtcMediaActive = false;
-    lg.wsVideoActive = false;
     lg.searching = false;
     lg.connected = false;
     lg.partnerPeerId = '';
@@ -1379,14 +1015,13 @@
       cancelAnimationFrame(lg.micMeterRaf);
     }
     updateLoungeSurgicalUi();
-    updateQualityPillUi();
   };
 
+  // Được gọi tự động từ cleanup() ngay khoảnh khắc người dùng chuyển sang Game / Nghe / Đọc / Trang chủ!
   window.leaveLoungeAndCleanupV15 = function () {
     lg._autoPromptedOnce = false;
     window.stopOmeTvMatch(true);
     if (lg.sse) { try { lg.sse.close(); } catch {} lg.sse = null; }
-    if (lg.lobbyMqtt) { try { lg.lobbyMqtt.end(true); } catch {} lg.lobbyMqtt = null; }
   };
 
   window.addEventListener('beforeunload', () => {
@@ -1426,6 +1061,7 @@
     box.scrollTop = box.scrollHeight;
   }
 
+  // Cập nhật giao diện mượt mà KHÔNG phá hủy thẻ <video>
   function updateLoungeSurgicalUi() {
     if (state.nav !== 'lounge') return;
     attachStreamsToVideoTags();
@@ -1444,7 +1080,7 @@
         remOverlay.innerHTML = largeSquareAvatarHtml(
           state.loungePartner,
           lg.partnerCamOn
-            ? '⚡ Đang thiết lập luồng hình siêu mượt...'
+            ? '📡 Đang đồng bộ hình ảnh trực tiếp từ đối phương...'
             : (lg.partnerMicOn ? '🎙️ Đang nói chuyện trực tiếp (Đối phương tắt Cam)' : '🔇 Đối phương đang tắt Cam & Mic')
         );
       } else if (lg.searching) {
@@ -1465,7 +1101,7 @@
             <div class="w-44 h-44 sm:w-56 sm:h-56 aspect-square rounded-3xl bg-white/10 border-4 border-dashed border-sky-400/60 flex items-center justify-center text-6xl sm:text-7xl shadow-inner">🌍</div>
             <div class="space-y-1 max-w-sm">
               <div class="font-black text-base sm:text-xl text-white">Khung Đối Phương (Chưa Bắt Đầu Ghép)</div>
-              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">Bấm nút vàng <strong class="text-amber-300">"🎲 Bắt đầu Ghép Ngẫu Nhiên"</strong> để kết nối Cam & Mic 1-1 siêu mượt với học viên Ultra đang trực tuyến trong phòng.</p>
+              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">Bấm nút vàng <strong class="text-amber-300">"🎲 Bắt đầu Ghép Ngẫu Nhiên"</strong> để kết nối Cam & Mic 1-1 với học viên Ultra đang trực tuyến trong phòng.</p>
             </div>
           </div>`;
       }
@@ -1512,6 +1148,9 @@
     }
   }
 
+  // =========================================================================
+  // GIAO DIỆN PHÒNG GIAO LƯU 1-1: 2 KHUNG HÌNH VUÔNG (1:1) CỠ LỚN BẰNG NHAU
+  // =========================================================================
   window.renderLounge = function (v) {
     if (!getPlanLimits().canLoungeCamMic && !isAdmin()) {
       v.innerHTML = `
@@ -1526,6 +1165,7 @@
       return;
     }
 
+    // Giữ nguyên cây DOM <video> nếu đang ở trong Phòng Giao Lưu để Camera không bao giờ bị tắt/nháy!
     if (document.getElementById('ometv-stage-root')) {
       updateLoungeSurgicalUi();
       renderChatMessagesOnly();
@@ -1536,13 +1176,14 @@
 
     v.innerHTML = `
       <div id="ometv-stage-root" class="max-w-6xl mx-auto space-y-4">
+        <!-- Thanh điều khiển Ome.tv gọn đẹp trên cả Điện thoại & Laptop -->
         <div class="bg-white rounded-3xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div class="space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black text-white bg-rose-600">⚡ OME.TV 1-1 TURBO • CHỐNG LAG MẠNG 5G & WI-FI</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black text-white bg-rose-600">🎥 OME.TV 1-1 • CHỈ GHÉP KHI CẢ 2 ĐANG Ở PHÒNG GIAO LƯU</span>
               <span id="ometv-status-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-800 text-slate-200">⏸️ Sẵn sàng</span>
             </div>
-            <h1 class="text-base sm:text-xl font-black text-slate-900">Phòng Giao Lưu Cam & Mic 1 – 1 Siêu Mượt (Gói Ultra)</h1>
+            <h1 class="text-base sm:text-xl font-black text-slate-900">Phòng Giao Lưu Cam & Mic 1 – 1 (Gói Ultra)</h1>
           </div>
 
           <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
@@ -1555,9 +1196,6 @@
             <button id="ometv-mic-btn" type="button" onclick="toggleLoungeMicTrack()" class="px-3.5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer transition">
               🎙️ Mic: Bật
             </button>
-            <button id="ometv-res-btn" type="button" onclick="toggleLoungeHdResolution()" title="Chọn chất lượng hình 720p 60FPS hoặc 1080p 60FPS" class="px-3 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer">
-              🎞️ ${getHdProfile().label}
-            </button>
             <button type="button" onclick="switchLoungeCameraFacing()" title="Đổi Camera Trước / Sau" class="px-3 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer">
               🔄 Đổi Cam
             </button>
@@ -1569,11 +1207,12 @@
 
         <!-- HAI KHUNG HÌNH VUÔNG (1:1) CỠ LỚN BẰNG NHAU CHO BẢN THÂN & ĐỐI PHƯƠNG ĐƯỢC GHÉP -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
-          <!-- KHUNG VUÔNG 1: BẢN THÂN -->
+          <!-- KHUNG VUÔNG 1: BẢN THÂN (1:1 SQUARE CỠ LỚN) -->
           <div id="ometv-self-box" class="relative w-full aspect-square rounded-3xl overflow-hidden bg-slate-950 border-4 border-teal-500 shadow-2xl flex items-center justify-center">
             <video id="ometv-local-vid" autoplay muted playsinline webkit-playsinline class="w-full h-full object-cover mirror-vid hidden"></video>
             <div id="ometv-local-placeholder" class="w-full h-full flex items-center justify-center"></div>
 
+            <!-- Nhãn tên + Thanh sóng âm Micro trực tiếp -->
             <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
               <span class="px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 text-white text-xs font-extrabold shadow">
                 🙋 ${escapeHtml(myName)} (1/2 • Bản thân)
@@ -1587,23 +1226,24 @@
             </div>
           </div>
 
-          <!-- KHUNG VUÔNG 2: ĐỐI PHƯƠNG ĐƯỢC GHÉP -->
+          <!-- KHUNG VUÔNG 2: ĐỐI PHƯƠNG ĐƯỢC GHÉP (1:1 SQUARE CỠ LỚN) -->
           <div id="ometv-partner-box" class="relative w-full aspect-square rounded-3xl overflow-hidden border-4 border-sky-500 shadow-2xl flex items-center justify-center" style="background:linear-gradient(145deg,#0f172a 0%,#0f766e 100%);">
             <video id="ometv-remote-vid" autoplay playsinline webkit-playsinline class="w-full h-full object-cover hidden"></video>
-            <canvas id="ometv-remote-ws-canvas" width="256" height="256" class="w-full h-full object-cover hidden"></canvas>
+            <img id="ometv-remote-relay-img" alt="Live Partner Video" data-has-frame="0" class="w-full h-full object-cover hidden" />
             <div id="ometv-remote-overlay" class="w-full h-full flex items-center justify-center"></div>
 
             <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
               <span id="ometv-partner-tag" class="px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 text-white text-xs font-extrabold shadow">
                 👤 Đối phương được ghép (2/2)
               </span>
-              <span id="ometv-quality-pill" class="px-2.5 py-1.5 rounded-xl bg-sky-500/35 backdrop-blur-md border border-sky-300/40 text-sky-100 text-[10px] font-black">
-                🎞️ HD 60FPS
+              <span class="px-2.5 py-1.5 rounded-xl bg-sky-500/35 backdrop-blur-md border border-sky-300/40 text-sky-100 text-[10px] font-black">
+                1:1 VUÔNG
               </span>
             </div>
           </div>
         </div>
 
+        <!-- Khung Chat trực tiếp thời gian thực bên dưới 2 khung vuông lớn -->
         <div class="bg-white rounded-3xl border border-slate-200 p-4 shadow-sm space-y-3 text-xs">
           <div id="ometv-chat-list" class="max-h-48 min-h-20 overflow-y-auto space-y-2 p-3 rounded-2xl bg-slate-50 border border-slate-100"></div>
           <form onsubmit="sendOmeTvChatMsg(event)" class="flex gap-2">
@@ -1614,9 +1254,10 @@
       </div>`;
 
     updateLoungeSurgicalUi();
-    updateQualityPillUi();
     renderChatMessagesOnly();
 
+    // Khi vừa mở Phòng Giao Lưu: tự động bật sẵn Cam & Mic xem trước của bản thân giống Ome.tv,
+    // NHƯNG tuyệt đối chưa vào hàng chờ ghép cho tới khi người dùng bấm "🎲 Bắt đầu Ghép Ngẫu Nhiên"!
     if (!state.localStream && !lg._autoPromptedOnce) {
       lg._autoPromptedOnce = true;
       setTimeout(() => {

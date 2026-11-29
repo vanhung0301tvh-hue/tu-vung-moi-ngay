@@ -368,6 +368,7 @@ const state = {
   loungeMicOn: false,
   localStream: null,
   loungeMsgs: [],
+  duelSimulateDay1: false,
   duelOpponent: null,
   // Certificate & Admin & Hippo AI
   activeCert: null,
@@ -721,9 +722,6 @@ function compactUserForAutoCloud(u) {
     st: Number(u.streak || 0),
     co: Number(u.coins || 0),
     gp: Number(u.grindPts || 0),
-    sm: Math.floor(Number(u.studySec || 0) / 60),
-    td: Number(u.tasksDone || 0),
-    lc: Number(u.loginCount || 0),
     em: String(u.email || '').slice(0, 45),
     ph: String(u.phone || '').slice(0, 18),
     pv: String(u.provider || 'Web').slice(0, 20),
@@ -763,9 +761,6 @@ function expandUserFromAutoCloud(d) {
     coins: Number(d.co || 0),
     elo: 1000,
     grindPts: Number(d.gp || 0),
-    studySec: Number(d.sm || 0) * 60,
-    tasksDone: Number(d.td || 0),
-    loginCount: Number(d.lc || 0),
     color: '#0d9488',
     avatar: '',
     status: d.s || 'active',
@@ -1109,9 +1104,6 @@ async function syncCloudAll(showToast = false) {
           streak: Math.max(Number(lu.streak || 0), Number(existingSameUser.streak || 0)),
           coins: Math.max(Number(lu.coins || 0), Number(existingSameUser.coins || 0)),
           grindPts: Math.max(Number(lu.grindPts || 0), Number(existingSameUser.grindPts || 0)),
-          studySec: Math.max(Number(lu.studySec || 0), Number(existingSameUser.studySec || 0)),
-          tasksDone: Math.max(Number(lu.tasksDone || 0), Number(existingSameUser.tasksDone || 0)),
-          loginCount: Math.max(Number(lu.loginCount || 0), Number(existingSameUser.loginCount || 0)),
           updatedAt: Math.max(lTs, cTs)
         };
 
@@ -1750,9 +1742,6 @@ function createRealUserRecord({ name, username, email = '', phone = '', pass, pr
     coins: 0,
     elo: 1000,
     grindPts: 0,
-    studySec: 0,
-    tasksDone: 0,
-    loginCount: 0,
     color: colors[state.users.length % colors.length],
     avatar: '',
     status: 'active',
@@ -7418,8 +7407,47 @@ function renderLounge(v) {
     </div>`;
 }
 
-// Đối kháng 1 vs 1: HỆ THỐNG TỰ GHÉP 100% (không ai được chọn đối thủ, kể cả Admin)
-// → Toàn bộ logic ghép trận & giao diện nằm trong duel_automatch_v15.js
+function getDuelDayInfo() {
+  const now = new Date();
+  const isDay1 = state.duelSimulateDay1 || now.getDate() === 1;
+  const nextFirst = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const diffDays = isDay1 ? 0 : Math.ceil((nextFirst - now) / 86400000);
+  const nextDateStr = `01/${String(nextFirst.getMonth()+1).padStart(2,'0')}/${nextFirst.getFullYear()}`;
+  return { isDay1, diffDays, nextDateStr };
+}
+
+function matchDuelDay1() {
+  const info = getDuelDayInfo();
+  if (!info.isDay1) { notify(`🔒 Chỉ được ghép trận mới vào ngày 01 hằng tháng (${info.nextDateStr}).`); return; }
+  const pool = state.users.filter(u => u.status === 'active' && (!state.currentUser || u.id !== state.currentUser.id));
+  if (!pool.length) { notify('⏳ Chưa có tài khoản học viên thật thứ 2 để ghép trận 1v1.'); return; }
+  state.duelOpponent = pool[Math.floor(Math.random() * pool.length)];
+  notify(`⚔️ Đã ghép đối thủ ngày 01: ${state.duelOpponent.name}!`);
+  render();
+}
+
+function renderDuel(v) {
+  const info = getDuelDayInfo();
+  const me = state.currentUser, op = state.duelOpponent;
+  v.innerHTML = `
+    <div class="max-w-3xl mx-auto space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700">📅 CHỈ GHÉP TRẬN MỚI NGÀY 01 HẰNG THÁNG</span>
+          <h1 class="text-xl font-black mt-1">⚔️ Đối Kháng 1 vs 1</h1>
+        </div>
+        <div class="flex gap-2 text-xs">
+          <button onclick="matchDuelDay1()" ${info.isDay1?'':'disabled'} class="px-4 py-2 rounded-xl text-white font-extrabold cursor-pointer disabled:opacity-45" style="background:${info.isDay1?'#059669':'#64748b'};">${info.isDay1?'🎲 Ghép Ngay':`🔒 Mở ${info.nextDateStr} (${info.diffDays} ngày)`}</button>
+          <button onclick="state.duelSimulateDay1=!state.duelSimulateDay1;render()" class="px-3 py-2 rounded-xl bg-white border border-[var(--border)] font-bold cursor-pointer">${state.duelSimulateDay1?'📅 Về ngày thật':'🧪 Test Ngày 01'}</button>
+        </div>
+      </div>
+      <div class="travel-card p-6 grid md:grid-cols-3 gap-4 items-center text-center">
+        <div class="p-4 rounded-2xl bg-[var(--content)] border-2 border-teal-500 flex flex-col items-center gap-1.5">${avatarHtml(me, 52)}<div class="font-bold text-sm">${me ? nameWithBadge(me) : 'Chưa đăng nhập'}</div><div class="text-lg font-mono font-black text-teal-700">${me?(me.grindPts||0):0} đ</div></div>
+        <div class="flex flex-col items-center"><div class="w-12 h-12 rounded-full flex items-center justify-center font-black text-amber-200 border-2 border-amber-400" style="background:linear-gradient(135deg,#0f172a,#ea580c);">VS</div></div>
+        <div class="p-4 rounded-2xl bg-[var(--content)] border border-[var(--border)] flex flex-col items-center gap-1.5">${op?`${avatarHtml(op,52)}<div class="font-bold text-sm">${nameWithBadge(op)}</div><div class="text-lg font-mono font-black text-orange-600">${op.grindPts||0} đ</div>`:`<div class="text-3xl">⏳</div><div class="text-xs text-[var(--muted-foreground)]">Chờ ghép ngày 01</div>`}</div>
+      </div>
+    </div>`;
+}
 
 function renderLeaderboard(v) {
   syncTopRankRewards();
