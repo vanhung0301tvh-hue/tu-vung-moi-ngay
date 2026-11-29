@@ -3,9 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      var h = location.hostname;
+      if (location.protocol === 'http:' && h && h !== 'localhost' && h !== '127.0.0.1' && !/^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[01])\./.test(h)) {
+        fetch('https://' + location.host + '/', { method: 'HEAD', mode: 'no-cors', cache: 'no-store' })
+          .then(function () { location.replace('https://' + location.host + location.pathname + location.search + location.hash); })
+          .catch(function () {});
+      }
+    })();
+  </script>
   <title>Tiếng Anh Mỗi Ngày — Học 5 Kỹ Năng AI Chấm • IELTS • TOEIC • THPT</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=13.2" />
 </head>
 <body class="antialiased m-0 p-0">
   <!-- Hidden Background Audio & YouTube Music Engine -->
@@ -106,7 +116,7 @@
       <div class="space-y-1">
         <div class="px-2.5 pt-1 text-[10px] font-extrabold uppercase tracking-widest text-teal-700">📖 Học (Chuẩn Luyện Ngữ Pháp + Hydrogen AI)</div>
         <button data-nav="listening" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
-          <span>🎧 Luyện Nghe (250+ Video)</span><span class="text-[10px] opacity-75">3 cấp độ</span>
+          <span>🎬 Luyện Nghe (1.630+ Phim & Video)</span><span class="text-[10px] opacity-75">77 phim</span>
         </button>
         <button data-nav="speaking" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
           <span>🗣️ Luyện Nói (408 CĐ • Gia Sư AI)</span><span class="text-[10px] opacity-75">Mic</span>
@@ -334,8 +344,9 @@
 
       <div id="auth-msg-box" class="hidden p-3 rounded-xl text-xs font-bold border"></div>
 
-      <div class="p-3 rounded-xl bg-teal-50 border border-teal-200 text-[11px] text-teal-900 leading-relaxed">
-        Tài khoản mới mặc định là <strong>Gói Thường (Free)</strong> — lưu bền vững cả khi thoát web để đăng nhập lại bất cứ lúc nào (chỉ <strong>Admin</strong> mới có quyền cấp gói Pro/Ultra). Không bắt buộc Email/SĐT.
+      <div class="p-3 rounded-xl bg-teal-50 border border-teal-200 text-[11px] text-teal-900 leading-relaxed flex items-center justify-between gap-2">
+        <span>☁️ <strong>Đồng bộ Đám mây Đa thiết bị:</strong> Tạo tài khoản trên Laptop hay Điện thoại đều đăng nhập được ngay trên mọi thiết bị khác!</span>
+        <button type="button" onclick="syncCloudAll(true)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-teal-600 text-white font-extrabold text-[10px] cursor-pointer">🔄 Đồng bộ</button>
       </div>
 
       <!-- Primary Web Account Login / Register (Put first for instant access!) -->
@@ -348,17 +359,17 @@
         <!-- Form Đăng ký: CHỈ Tên hiển thị + Tên đăng nhập + Mật khẩu (KHÔNG yêu cầu SĐT/Email) -->
         <form id="web-register-form" onsubmit="webAccountRegister(event)" novalidate class="space-y-2">
           <input id="wr-name" type="text" placeholder="Họ và tên hiển thị (VD: Minh Anh)" class="w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
-          <input id="wr-user" type="text" placeholder="Tên đăng nhập bất kỳ (không cần email/SĐT)" class="w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
-          <input id="wr-pass" type="password" placeholder="Mật khẩu (tối thiểu 4 ký tự)" class="w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
-          <input id="wr-pass2" type="password" placeholder="Nhập lại mật khẩu" class="w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-extrabold cursor-pointer shadow">✨ Tạo Tài Khoản Ngay (Không cần SĐT/Email)</button>
+          <input id="wr-user" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="Tên đăng nhập viết liền (không cần email/SĐT)" class="w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+          <input id="wr-pass" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password" placeholder="Mật khẩu (tối thiểu 4 ký tự)" class="w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+          <input id="wr-pass2" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password" placeholder="Nhập lại mật khẩu" class="w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-extrabold cursor-pointer shadow">✨ Tạo Tài Khoản & Đồng Bộ Đa Thiết Bị</button>
         </form>
 
         <!-- Form Đăng nhập -->
         <form id="web-login-form" onsubmit="webAccountLogin(event)" novalidate class="hidden space-y-2">
-          <input id="wl-user" type="text" placeholder="Tên đăng nhập, Mã ID (TAMN-...) hoặc Admin" class="w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
-          <input id="wl-pass" type="password" placeholder="Mật khẩu" class="w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-extrabold cursor-pointer shadow">🔐 Đăng nhập ngay</button>
+          <input id="wl-user" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="Tên đăng nhập, Mã ID (TAMN-...) hoặc Admin" class="w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+          <input id="wl-pass" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password" placeholder="Mật khẩu" class="w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-extrabold cursor-pointer shadow">🔐 Đăng nhập ngay (Tự tải từ Đám mây)</button>
         </form>
       </div>
 
@@ -381,7 +392,7 @@
           </div>
           <input id="sq-provider" type="hidden" value="Gmail (Google)" />
           <input id="sq-name" type="text" placeholder="Tên hiển thị của bạn" class="w-full px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs" />
-          <input id="sq-email" type="text" placeholder="Tên tài khoản hoặc Email (không bắt buộc @)" class="w-full px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs" />
+          <input id="sq-email" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Tên tài khoản hoặc Email (không bắt buộc @)" class="w-full px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs" />
           <button type="submit" class="w-full py-2 rounded-lg bg-[var(--primary)] text-white text-xs font-bold cursor-pointer">✅ Xác nhận & Vào học</button>
         </form>
       </div>
@@ -443,17 +454,20 @@
     </div>
   </div>
 
-  <!-- Scripts at root for clean GitHub Pages deployment -->
-  <script src="config.js"></script>
-  <script src="data.js"></script>
-  <script src="listening_lnp.js"></script>
-  <script src="grammar_lnp.js"></script>
-  <script src="seed_quizzes_lnp.js"></script>
-  <script src="app.js"></script>
-  <script src="ai_hydrogen_v13.js"></script>
-  <script src="reading_lnp_v13.js"></script>
-  <script src="games_arcade_v13.js"></script>
-  <script src="grammar_home_v13.js"></script>
-  <script src="writing_v13.js"></script>
+  <!-- Scripts at root with ?v=14.0 cache-busting for Vercel & GitHub Pages -->
+  <script src="config.js?v=14.0"></script>
+  <script src="data.js?v=14.0"></script>
+  <script src="listening_lnp.js?v=14.0"></script>
+  <script src="movies_listening_v14.js?v=14.0"></script>
+  <script src="grammar_lnp.js?v=14.0"></script>
+  <script src="seed_quizzes_lnp.js?v=14.0"></script>
+  <script src="app.js?v=14.0"></script>
+  <script src="cloud_sync_v13.js?v=14.0"></script>
+  <script src="ai_hydrogen_v13.js?v=14.0"></script>
+  <script src="reading_lnp_v13.js?v=14.0"></script>
+  <script src="games_arcade_v13.js?v=14.0"></script>
+  <script src="grammar_home_v13.js?v=14.0"></script>
+  <script src="writing_v13.js?v=14.0"></script>
+  <script src="listening_admin_v14.js?v=14.0"></script>
 </body>
 </html>
