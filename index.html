@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <!-- TAMN_BUILD:15.4 -->
   <script>
     (function () {
       var h = location.hostname;
@@ -11,11 +15,22 @@
           .then(function () { location.replace('https://' + location.host + location.pathname + location.search + location.hash); })
           .catch(function () {});
       }
+      var curBuild = '15.4';
+      fetch(location.pathname + '?_vchk=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.text() : ''; })
+        .then(function (txt) {
+          var m = txt && txt.match(/TAMN_BUILD:([0-9.]+)/);
+          if (m && m[1] && m[1] !== curBuild && sessionStorage.getItem('tamn_reloaded_v') !== m[1]) {
+            sessionStorage.setItem('tamn_reloaded_v', m[1]);
+            location.replace(location.pathname + '?v=' + m[1] + location.hash);
+          }
+        })
+        .catch(function () {});
     })();
   </script>
   <title>Tiếng Anh Mỗi Ngày — Học 5 Kỹ Năng AI Chấm • IELTS • TOEIC • THPT</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="style.css?v=13.2" />
+  <link rel="stylesheet" href="style.css?v=15.3" />
 </head>
 <body class="antialiased m-0 p-0">
   <!-- Hidden Background Audio & YouTube Music Engine -->
@@ -454,22 +469,23 @@
     </div>
   </div>
 
-  <!-- Scripts at root with ?v=15.0 cache-busting for Vercel & GitHub Pages -->
+  <!-- Scripts at root with ?v=15.4 cache-busting for Vercel & GitHub Pages -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="config.js?v=15.2"></script>
-  <script src="data.js?v=15.2"></script>
-  <script src="listening_lnp.js?v=15.2"></script>
-  <script src="movies_listening_v14.js?v=15.2"></script>
-  <script src="grammar_lnp.js?v=15.2"></script>
-  <script src="seed_quizzes_lnp.js?v=15.2"></script>
-  <script src="app.js?v=15.2"></script>
-  <script src="cloud_sync_v13.js?v=15.2"></script>
-  <script src="ai_hydrogen_v13.js?v=15.2"></script>
-  <script src="reading_lnp_v13.js?v=15.2"></script>
-  <script src="games_arcade_v13.js?v=15.2"></script>
-  <script src="grammar_home_v13.js?v=15.2"></script>
-  <script src="writing_v13.js?v=15.2"></script>
-  <script src="listening_admin_v14.js?v=15.2"></script>
-  <script src="lounge_ometv_v15.js?v=15.2"></script>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script src="config.js?v=15.4"></script>
+  <script src="data.js?v=15.4"></script>
+  <script src="listening_lnp.js?v=15.4"></script>
+  <script src="movies_listening_v14.js?v=15.4"></script>
+  <script src="grammar_lnp.js?v=15.4"></script>
+  <script src="seed_quizzes_lnp.js?v=15.4"></script>
+  <script src="app.js?v=15.4"></script>
+  <script src="cloud_sync_v13.js?v=15.4"></script>
+  <script src="ai_hydrogen_v13.js?v=15.4"></script>
+  <script src="reading_lnp_v13.js?v=15.4"></script>
+  <script src="games_arcade_v13.js?v=15.4"></script>
+  <script src="grammar_home_v13.js?v=15.4"></script>
+  <script src="writing_v13.js?v=15.4"></script>
+  <script src="listening_admin_v14.js?v=15.4"></script>
+  <script src="lounge_ometv_v15.js?v=15.4"></script>
 </body>
 </html>
