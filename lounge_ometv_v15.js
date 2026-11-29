@@ -1,7 +1,9 @@
 /* ============================================================================
  * TIẾNG ANH MỖI NGÀY v15.4 — PHÒNG GIAO LƯU 1-1 SIÊU MƯỢT CHUẨN OME.TV
  * 1. Kiến trúc Truyền Tải Kép Chống Lag Tuyệt Đối (Dual-Engine Zero-Lag):
- *    - Engine 1 (Ưu tiên P2P): WebRTC 480x480@24fps chống nghẽn băng thông (550kbps)
+ *    - Engine 1 (Ưu tiên P2P): WebRTC HD 720p@60fps (mặc định) hoặc Full HD 1080p@60fps
+ *      + Bitrate động 3.5 Mbps (720p60) / 6 Mbps (1080p60), ưu tiên GIỮ 60 FPS
+ *        (degradationPreference = maintain-framerate) + contentHint = motion.
  *      + iceCandidatePoolSize=10 bắt luồng cực nhanh.
  *    - Engine 2 (Chuyên trị mạng di động 5G CGNAT chặn UDP):
  *      Dual-Socket Binary WebSocket (WSS TLS 8084) tách riêng 2 luồng độc lập:
@@ -309,7 +311,58 @@
     } catch {}
   }
 
-  // Giới hạn băng thông WebRTC hợp lý (550kbps) để mạng 5G yếu không bao giờ bị dồn gói hay giật tiếng!
+  // ===== CHẤT LƯỢNG HÌNH HD 60 FPS (720p60 mặc định • 1080p60 tùy chọn) =====
+  const HD_RES_KEY = 'tamn_lounge_hd_res_v15';
+  const HD_PROFILES = {
+    '720': { width: 1280, height: 720, fps: 60, videoBitrate: 3500000, label: '720p • 60FPS' },
+    '1080': { width: 1920, height: 1080, fps: 60, videoBitrate: 6000000, label: '1080p • 60FPS' }
+  };
+  function getHdProfile() {
+    let k = '720';
+    try { k = localStorage.getItem(HD_RES_KEY) === '1080' ? '1080' : '720'; } catch {}
+    return HD_PROFILES[k];
+  }
+  function buildHdVideoConstraints() {
+    const prof = getHdProfile();
+    return {
+      facingMode: lg.facingMode,
+      width: { ideal: prof.width, max: 1920 },
+      height: { ideal: prof.height, max: 1080 },
+      frameRate: { ideal: prof.fps, max: 60 }
+    };
+  }
+  function markTrackForMotion(track) {
+    try { if (track && 'contentHint' in track) track.contentHint = 'motion'; } catch {}
+  }
+  function describeLocalVideoQuality() {
+    const vTrack = state.localStream && state.localStream.getVideoTracks()[0];
+    if (!vTrack || typeof vTrack.getSettings !== 'function') return getHdProfile().label;
+    const st = vTrack.getSettings() || {};
+    const h = Math.min(Number(st.width || 0), Number(st.height || 0)) || Number(st.height || 0);
+    const fps = Math.round(Number(st.frameRate || 0));
+    if (!h) return getHdProfile().label;
+    return `${h >= 1000 ? '1080p' : h >= 700 ? '720p' : h + 'p'} • ${fps || 60}FPS`;
+  }
+
+  // Người dùng chọn 720p60 hoặc 1080p60 — áp dụng ngay lên camera đang chạy, không cần cấp quyền lại
+  window.toggleLoungeHdResolution = async function () {
+    const next = getHdProfile().height === 1080 ? '720' : '1080';
+    try { localStorage.setItem(HD_RES_KEY, next); } catch {}
+    const vTrack = state.localStream && state.localStream.getVideoTracks()[0];
+    if (vTrack && typeof vTrack.applyConstraints === 'function') {
+      const c = buildHdVideoConstraints();
+      delete c.facingMode;
+      try { await vTrack.applyConstraints(c); } catch {}
+      markTrackForMotion(vTrack);
+    }
+    if (lg.activeCall && lg.activeCall.peerConnection) tuneWebRtcPeerConnectionBitrate(lg.activeCall.peerConnection);
+    updateQualityPillUi();
+    const resBtn = document.getElementById('ometv-res-btn');
+    if (resBtn) resBtn.textContent = `🎞️ ${getHdProfile().label}`;
+    notify(`🎞️ Đã chuyển chất lượng hình sang ${describeLocalVideoQuality()}`);
+  };
+
+  // Băng thông WebRTC cho HD 60 FPS: 3.5 Mbps (720p60) / 6 Mbps (1080p60), ưu tiên giữ khung hình mượt
   function tuneWebRtcPeerConnectionBitrate(pc) {
     if (!pc || typeof pc.getSenders !== 'function') return;
     try {
@@ -318,19 +371,29 @@
         const params = sender.getParameters();
         if (!params.encodings || !params.encodings.length) params.encodings = [{}];
         if (sender.track.kind === 'video') {
-          params.encodings[0].maxBitrate = 550000;
-          params.encodings[0].maxFramerate = 24;
+          const prof = getHdProfile();
+          markTrackForMotion(sender.track);
+          params.encodings[0].maxBitrate = prof.videoBitrate;
+          params.encodings[0].maxFramerate = 60;
+          params.encodings[0].scaleResolutionDownBy = 1;
+          params.degradationPreference = 'maintain-framerate';
         } else if (sender.track.kind === 'audio') {
           params.encodings[0].maxBitrate = 48000;
           params.encodings[0].priority = 'high';
           params.encodings[0].networkPriority = 'high';
         }
-        sender.setParameters(params).catch(() => {});
+        sender.setParameters(params).catch(() => {
+          // Trình duyệt chưa hỗ trợ degradationPreference → vẫn giữ bitrate HD & 60FPS
+          if ('degradationPreference' in params) {
+            delete params.degradationPreference;
+            try { sender.setParameters(params).catch(() => {}); } catch {}
+          }
+        });
       });
     } catch {}
   }
 
-  // Bật Camera & Micro tối ưu độ phân giải khung vuông 480x480@24fps siêu mượt
+  // Bật Camera & Micro chất lượng HD 720p@60fps (hoặc 1080p@60fps nếu người dùng chọn)
   window.ensureLoungeCamMicOn = async function (wantVideo = true, wantAudio = true) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       notify('⚠️ Trình duyệt yêu cầu mở qua HTTPS để bật Camera & Micro!');
@@ -345,12 +408,7 @@
       let stream = null;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: wantVideo ? {
-            facingMode: lg.facingMode,
-            width: { ideal: 480, max: 640 },
-            height: { ideal: 480, max: 640 },
-            frameRate: { ideal: 24, max: 30 }
-          } : false,
+          video: wantVideo ? buildHdVideoConstraints() : false,
           audio: wantAudio ? {
             echoCancellation: true,
             noiseSuppression: true,
@@ -378,6 +436,7 @@
       }
 
       state.localStream = stream;
+      stream.getVideoTracks().forEach(markTrackForMotion);
       state.loungeCamOn = stream.getVideoTracks().some(t => t.enabled);
       state.loungeMicOn = stream.getAudioTracks().some(t => t.enabled);
       state.deviceCamOk = state.loungeCamOn || state.deviceCamOk;
@@ -917,13 +976,13 @@
     const qPill = document.getElementById('ometv-quality-pill');
     if (!qPill) return;
     if (lg.webrtcMediaActive) {
-      qPill.textContent = '⚡ HD P2P 30FPS';
+      qPill.textContent = `⚡ HD P2P ${describeLocalVideoQuality()}`;
       qPill.className = 'px-2.5 py-1.5 rounded-xl bg-emerald-500/40 backdrop-blur-md border border-emerald-300/50 text-emerald-100 text-[10px] font-black';
     } else if (lg.wsVideoActive || (lg.mqttAud && lg.mqttAud.connected)) {
       qPill.textContent = '🚀 5G Turbo WSS';
       qPill.className = 'px-2.5 py-1.5 rounded-xl bg-amber-500/40 backdrop-blur-md border border-amber-300/50 text-amber-100 text-[10px] font-black';
     } else {
-      qPill.textContent = '1:1 VUÔNG';
+      qPill.textContent = `🎞️ ${describeLocalVideoQuality()}`;
       qPill.className = 'px-2.5 py-1.5 rounded-xl bg-sky-500/35 backdrop-blur-md border border-sky-300/40 text-sky-100 text-[10px] font-black';
     }
   }
@@ -1023,6 +1082,8 @@
           if (!lg.webrtcMediaActive) {
             lg.webrtcMediaActive = true;
             stopWssRealtimeStreamEngine();
+            // Áp lại bitrate HD 60FPS khi luồng P2P đã thực sự chạy (encodings lúc này đã sẵn sàng)
+            if (lg.activeCall && lg.activeCall.peerConnection) tuneWebRtcPeerConnectionBitrate(lg.activeCall.peerConnection);
             attachStreamsToVideoTags();
             updateQualityPillUi();
           }
@@ -1494,6 +1555,9 @@
             <button id="ometv-mic-btn" type="button" onclick="toggleLoungeMicTrack()" class="px-3.5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer transition">
               🎙️ Mic: Bật
             </button>
+            <button id="ometv-res-btn" type="button" onclick="toggleLoungeHdResolution()" title="Chọn chất lượng hình 720p 60FPS hoặc 1080p 60FPS" class="px-3 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer">
+              🎞️ ${getHdProfile().label}
+            </button>
             <button type="button" onclick="switchLoungeCameraFacing()" title="Đổi Camera Trước / Sau" class="px-3 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer">
               🔄 Đổi Cam
             </button>
@@ -1534,7 +1598,7 @@
                 👤 Đối phương được ghép (2/2)
               </span>
               <span id="ometv-quality-pill" class="px-2.5 py-1.5 rounded-xl bg-sky-500/35 backdrop-blur-md border border-sky-300/40 text-sky-100 text-[10px] font-black">
-                1:1 VUÔNG
+                🎞️ HD 60FPS
               </span>
             </div>
           </div>

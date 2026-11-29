@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <!-- TAMN_BUILD:15.4 -->
+  <!-- TAMN_BUILD:15.6 -->
   <script>
     (function () {
       var h = location.hostname;
@@ -15,7 +15,7 @@
           .then(function () { location.replace('https://' + location.host + location.pathname + location.search + location.hash); })
           .catch(function () {});
       }
-      var curBuild = '15.4';
+      var curBuild = '15.6';
       fetch(location.pathname + '?_vchk=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.text() : ''; })
         .then(function (txt) {
@@ -30,7 +30,7 @@
   </script>
   <title>Tiếng Anh Mỗi Ngày — Học 5 Kỹ Năng AI Chấm • IELTS • TOEIC • THPT</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="style.css?v=15.3" />
+  <link rel="stylesheet" href="style.css?v=15.6" />
 </head>
 <body class="antialiased m-0 p-0">
   <!-- Hidden Background Audio & YouTube Music Engine -->
@@ -85,6 +85,11 @@
           class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-[11px] font-bold cursor-pointer transition">
           <span>🎥🎙️</span><span>Bật Cam/Mic</span>
         </button>
+
+        <a id="top-download-zip" href="/tieng-anh-moi-ngay.zip" download="tieng-anh-moi-ngay-v15.6.zip" title="Tải toàn bộ mã nguồn web (file ZIP) về máy"
+          class="inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-300 hover:border-teal-500 text-teal-800 text-[10px] sm:text-xs font-bold cursor-pointer transition">
+          <span>⬇️</span><span class="hidden sm:inline">Tải ZIP</span>
+        </a>
 
         <button onclick="go('music')" title="Âm Nhạc chạy nền • Tìm bài hát bất kỳ + AI dịch lời"
           class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--content)] border border-[var(--border)] hover:border-teal-400 text-xs font-bold cursor-pointer transition">
@@ -183,7 +188,7 @@
       <div class="space-y-1">
         <div class="px-2.5 pt-1 text-[10px] font-extrabold uppercase tracking-widest text-orange-700">🏆 Rank</div>
         <button data-nav="duel" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
-          <span>⚔️ Đối kháng 1 vs 1</span><span class="text-[10px] opacity-75">Ngày 01</span>
+          <span>⚔️ Đối kháng 1 vs 1</span><span class="text-[10px] opacity-75">Tự ghép</span>
         </button>
         <button data-nav="leaderboard" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
           <span>🥇 Bảng xếp hạng Hoàng Gia</span><span class="text-[10px] opacity-75">Top ULTRA</span>
@@ -469,23 +474,24 @@
     </div>
   </div>
 
-  <!-- Scripts at root with ?v=15.4 cache-busting for Vercel & GitHub Pages -->
+  <!-- Scripts at root with ?v=15.6 cache-busting for Vercel & GitHub Pages -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="config.js?v=15.4"></script>
-  <script src="data.js?v=15.4"></script>
-  <script src="listening_lnp.js?v=15.4"></script>
-  <script src="movies_listening_v14.js?v=15.4"></script>
-  <script src="grammar_lnp.js?v=15.4"></script>
-  <script src="seed_quizzes_lnp.js?v=15.4"></script>
-  <script src="app.js?v=15.4"></script>
-  <script src="cloud_sync_v13.js?v=15.4"></script>
-  <script src="ai_hydrogen_v13.js?v=15.4"></script>
-  <script src="reading_lnp_v13.js?v=15.4"></script>
-  <script src="games_arcade_v13.js?v=15.4"></script>
-  <script src="grammar_home_v13.js?v=15.4"></script>
-  <script src="writing_v13.js?v=15.4"></script>
-  <script src="listening_admin_v14.js?v=15.4"></script>
-  <script src="lounge_ometv_v15.js?v=15.4"></script>
+  <script src="config.js?v=15.6"></script>
+  <script src="data.js?v=15.6"></script>
+  <script src="listening_lnp.js?v=15.6"></script>
+  <script src="movies_listening_v14.js?v=15.6"></script>
+  <script src="grammar_lnp.js?v=15.6"></script>
+  <script src="seed_quizzes_lnp.js?v=15.6"></script>
+  <script src="app.js?v=15.6"></script>
+  <script src="cloud_sync_v13.js?v=15.6"></script>
+  <script src="ai_hydrogen_v13.js?v=15.6"></script>
+  <script src="reading_lnp_v13.js?v=15.6"></script>
+  <script src="games_arcade_v13.js?v=15.6"></script>
+  <script src="grammar_home_v13.js?v=15.6"></script>
+  <script src="writing_v13.js?v=15.6"></script>
+  <script src="listening_admin_v14.js?v=15.6"></script>
+  <script src="lounge_ometv_v15.js?v=15.6"></script>
+  <script src="duel_automatch_v15.js?v=15.6"></script>
 </body>
 </html>

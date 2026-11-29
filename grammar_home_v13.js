@@ -827,7 +827,7 @@
       if (tab === 'streak') return u.streak || 0;
       if (tab === 'coins') return u.coins || 0;
       if (tab === 'games') return (u.grindPts || 0) * 12 + Math.round((u.coins || 0) * 0.4);
-      if (tab === 'duel') return 1000 + (u.grindPts || 0) * 8 + (u.streak || 0) * 15;
+      if (tab === 'duel') return typeof getDuelMatchRating === 'function' ? getDuelMatchRating(u) : 1000 + (u.grindPts || 0) * 8 + (u.streak || 0) * 15;
       // overall composite score matching getRankedRealUsers priority
       return (u.streak || 0) * 1000 + (u.coins || 0) + (u.grindPts || 0) * 25;
     };
@@ -852,7 +852,7 @@
       if (state.lbTab === 'streak') return `🔥 ${u.streak || 0} ngày liên tiếp`;
       if (state.lbTab === 'coins') return `🪙 ${(u.coins || 0).toLocaleString('vi-VN')} xu`;
       if (state.lbTab === 'games') return `🕹️ ${scoreOf(u, 'games').toLocaleString('vi-VN')} điểm Arcade`;
-      if (state.lbTab === 'duel') return `⚔️ ${scoreOf(u, 'duel').toLocaleString('vi-VN')} Elo`;
+      if (state.lbTab === 'duel') return `⚔️ ${scoreOf(u, 'duel').toLocaleString('vi-VN')} điểm ghép trận`;
       return `🔥 ${u.streak || 0} ngày • 🪙 ${(u.coins || 0).toLocaleString('vi-VN')} xu`;
     };
 
