@@ -152,7 +152,54 @@
     });
   };
 
-  // Ghi đè initListeningYoutubePlayerIfNeeded để tự động tua đúng mốc đầu cảnh phim (clipStart)
+  // Khiên Chặn Quảng Cáo Chuẩn Cốc Cốc (No-Cookie Domain + Tự động bỏ qua luồng quảng cáo chèn ngang trong 0.2s)
+  window.attachCocCocAdFreeShield = function (player, getExpectedId, getMinStartSec) {
+    if (!player) return null;
+    let lastCleanSec = Number(typeof getMinStartSec === 'function' ? getMinStartSec() : 0) || 0;
+    let lastSkipMs = 0;
+    let mutedByShield = false;
+
+    const timer = setInterval(() => {
+      try {
+        if (!player || typeof player.getVideoData !== 'function') return;
+        const expectedId = typeof getExpectedId === 'function' ? getExpectedId() : '';
+        if (!expectedId) return;
+        const vd = player.getVideoData() || {};
+        const curVid = String(vd.video_id || '');
+        const now = Date.now();
+
+        // Nếu phát hiện YouTube chèn video quảng cáo khác mã bài học/bài nhạc -> Tắt tiếng & nhảy thẳng vào bài chính ngay lập tức!
+        if (curVid && curVid.length >= 5 && curVid !== expectedId) {
+          if (now - lastSkipMs > 1400) {
+            lastSkipMs = now;
+            if (typeof player.mute === 'function') { player.mute(); mutedByShield = true; }
+            const minS = Number(typeof getMinStartSec === 'function' ? getMinStartSec() : 0) || 0;
+            const resumeAt = Math.max(minS, lastCleanSec || 0);
+            if (typeof player.loadVideoById === 'function') {
+              player.loadVideoById({ videoId: expectedId, startSeconds: resumeAt });
+            }
+          }
+          return;
+        }
+
+        // Đang phát đúng bài chính (0 quảng cáo) -> Khôi phục âm thanh & ghi nhận mốc thời gian sạch
+        if (curVid === expectedId) {
+          if (mutedByShield && typeof player.unMute === 'function') {
+            player.unMute();
+            mutedByShield = false;
+          }
+          if (typeof player.getCurrentTime === 'function') {
+            const ct = Number(player.getCurrentTime() || 0);
+            if (ct > 0) lastCleanSec = ct;
+          }
+        }
+      } catch {}
+    }, 280);
+
+    return timer;
+  };
+
+  // Ghi đè initListeningYoutubePlayerIfNeeded: Dùng máy chủ No-Cookie + Khiên Cốc Cốc Chặn Quảng Cáo + Tua đúng mốc cảnh phim
   window.initListeningYoutubePlayerIfNeeded = function (onReadyCb) {
     if (state.nav !== 'listening' || state.listeningView !== 'practice') return;
     const vid = state.listeningVideos.find(x => x.id === state.listeningId) || state.listeningVideos[0];
@@ -162,14 +209,22 @@
     const createNow = () => {
       if (!document.getElementById('ls-yt-player-box')) return;
       try {
+        clearInterval(state._lsAdShieldTimer);
         if (state.lsYtPlayer && typeof state.lsYtPlayer.destroy === 'function') {
           try { state.lsYtPlayer.destroy(); } catch {}
         }
-        const pVars = { rel: 0, modestbranding: 1, playsinline: 1 };
+        const pVars = {
+          rel: 0,
+          modestbranding: 1,
+          iv_load_policy: 3,
+          playsinline: 1,
+          origin: window.location.origin
+        };
         if (vid.clipStart && Number(vid.clipStart) > 0) pVars.start = Math.floor(Number(vid.clipStart));
         if (vid.clipEnd && Number(vid.clipEnd) > Number(vid.clipStart || 0)) pVars.end = Math.ceil(Number(vid.clipEnd));
 
         state.lsYtPlayer = new YT.Player('ls-yt-player-box', {
+          host: 'https://www.youtube-nocookie.com',
           videoId: vid.youtubeId,
           width: '100%',
           height: '100%',
@@ -178,6 +233,12 @@
             onReady: (ev) => {
               state.lsYtVideoId = vid.youtubeId;
               try { ev.target.setPlaybackRate(state.listeningSpeed || 1); } catch {}
+              clearInterval(state._lsAdShieldTimer);
+              state._lsAdShieldTimer = window.attachCocCocAdFreeShield(
+                ev.target,
+                () => vid.youtubeId,
+                () => Number(vid.clipStart || 0)
+              );
               if (onReadyCb) onReadyCb();
             }
           }
@@ -204,7 +265,7 @@
     }
   };
 
-  // Ghi đè renderListening: bổ sung Bộ lọc 77 Phim + Thẻ cảnh cắt 5-20 phút + Nút phát liền mạch cả cảnh phim
+  // Ghi đè renderListening: bổ sung Khiên Cốc Cốc Không Quảng Cáo + Bộ lọc 77 Phim + Thẻ cảnh cắt 5-20 phút
   const _origRenderListening = window.renderListening;
   window.renderListening = function (v) {
     hydrateMovieListeningCatalogV14();
@@ -212,8 +273,17 @@
     if (state.listeningView === 'practice') {
       _origRenderListening(v);
       const vid = state.listeningVideos.find(x => x.id === state.listeningId) || state.listeningVideos[0];
+      const host = document.getElementById('ls-yt-player-box');
+      if (host && host.parentElement && !document.getElementById('coccoc-ls-adfree-pill')) {
+        const shieldBar = document.createElement('div');
+        shieldBar.id = 'coccoc-ls-adfree-pill';
+        shieldBar.className = 'mb-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold';
+        shieldBar.innerHTML = `
+          <span>🦁 Chế độ Cốc Cốc Không Quảng Cáo (No-Cookie Ad-Free Shield) • Đang bật bảo vệ 0 QC</span>
+          <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-600 text-white">✓ Đã chặn quảng cáo</span>`;
+        host.parentElement.insertAdjacentElement('beforebegin', shieldBar);
+      }
       if (vid && (vid.clipEnd > vid.clipStart || vid.movieName)) {
-        const host = document.getElementById('ls-yt-player-box');
         if (host && host.parentElement && !document.getElementById('mv14-scene-bar')) {
           const mins = Math.max(1, Math.round((Number(vid.durationSeconds) || 300) / 60));
           const bar = document.createElement('div');

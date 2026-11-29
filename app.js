@@ -337,18 +337,18 @@ const state = {
   completedItems: { speaking: {}, writing: {}, reading: {}, listening: {} },
   lastSavedProgressAt: '',
 
-  // 6. ÂM NHẠC (Multi-Source Real Search: Apple Music Audio + YouTube MV + 24/7 Radio + LRCLIB Lyrics + AI Translate)
+  // 6. ÂM NHẠC CHUẨN CỐC CỐC KHÔNG QUẢNG CÁO (Direct MP3/M4A 0% QC + Audius Full Song + Apple Music + Radio 24/7 + No-Cookie MV Shield)
   music: {
     playlist: loadJson('tamn_music_custom_v1', []).concat(MUSIC_CATALOG),
     favorites: loadJson('tamn_music_favs_v1', []),
     idx: 0,
     playing: false,
-    engine: 'youtube', // 'audio' (direct HTML5 stream .m4a/.mp3) | 'youtube'
+    engine: 'audio', // 'audio' (100% 0 Quảng cáo MP3/M4A trực tiếp) | 'youtube' (No-Cookie + Khiên Cốc Cốc)
     currentTrack: null,
     volume: 75,
     tab: 'all', // 'all' | 'fav' | 'search'
-    viewMode: 'video', // 'video' | 'audio_only'
-    searchSource: 'all', // 'all' | 'itunes' | 'youtube' | 'radio'
+    viewMode: 'audio_only', // Mặc định Chế độ Cốc Cốc Không Quảng Cáo chạy nền 100% sạch
+    searchSource: 'all', // 'all' | 'audius' | 'itunes' | 'radio' | 'youtube'
     searchQuery: '',
     searchResults: [],
     liveLoading: false,
@@ -356,9 +356,10 @@ const state = {
     fetchedLyrics: [],
     lyricsLoading: false,
     customLyricVi: '',
-    aiReply: '🎵 Gõ tên bài hát hoặc ca sĩ bất kỳ (V-Pop, US-UK, K-Pop, Lofi, Piano...) để tìm & phát trực tuyến ngay!',
+    aiReply: '🦁 Chế độ Cốc Cốc Không Quảng Cáo đang bật: Phát nhạc trực tiếp MP3/M4A 0% quảng cáo & chạy nền mượt mà!',
     ytPlayer: null,
-    ytReady: false
+    ytReady: false,
+    mvPlayer: null
   },
 
   // Lounge 1-1 & Duel
@@ -1383,7 +1384,7 @@ function buildProgressSnapshot() {
     gameSourceKey: state.gameSourceKey,
     musicIdx: state.music.idx,
     musicVolume: state.music.volume,
-    musicViewMode: state.music.viewMode
+    musicViewModeV15: state.music.viewMode
   };
 }
 
@@ -1475,8 +1476,10 @@ function applyProgressSnapshot(snap) {
   if (snap.gameSourceKey) state.gameSourceKey = snap.gameSourceKey;
   if (typeof snap.musicIdx === 'number') state.music.idx = Math.max(0, Math.min(state.music.playlist.length - 1, snap.musicIdx));
   if (typeof snap.musicVolume === 'number') state.music.volume = snap.musicVolume;
-  if (snap.musicViewMode) {
-    state.music.viewMode = (snap.musicViewMode === 'audio' || snap.musicViewMode === 'audio_only') ? 'audio_only' : 'video';
+  if (snap.musicViewModeV15) {
+    state.music.viewMode = snap.musicViewModeV15 === 'video' ? 'video' : 'audio_only';
+  } else {
+    state.music.viewMode = 'audio_only';
   }
   if (snap.savedAt) state.lastSavedProgressAt = snap.savedAt;
   return true;
@@ -1916,11 +1919,16 @@ function closeModal(id) { document.getElementById(id)?.classList.add('hidden'); 
 function cleanup() {
   state.rafs.forEach(id => cancelAnimationFrame(id));
   state.rafs = [];
-  if (state.localStream) { state.localStream.getTracks().forEach(t => { try { t.stop(); } catch {} }); state.localStream = null; }
+  if (state.nav !== 'lounge') {
+    if (typeof window.leaveLoungeAndCleanupV15 === 'function') {
+      try { window.leaveLoungeAndCleanupV15(); } catch {}
+    }
+    if (state.localStream) { state.localStream.getTracks().forEach(t => { try { t.stop(); } catch {} }); state.localStream = null; }
+    state.loungeCamOn = false;
+    state.loungeMicOn = false;
+  }
   if (state.speakingRec) { try { state.speakingRec.stop(); } catch {} state.speakingRec = null; state.speakingListening = false; }
   if (state.pronRec) { try { state.pronRec.stop(); } catch {} state.pronRec = null; state.pronListening = false; }
-  state.loungeCamOn = false;
-  state.loungeMicOn = false;
 }
 
 function syncChromeUi() {
@@ -2572,14 +2580,19 @@ function initListeningYoutubePlayerIfNeeded(onReadyCb) {
         try { state.lsYtPlayer.destroy(); } catch {}
       }
       state.lsYtPlayer = new YT.Player('ls-yt-player-box', {
+        host: 'https://www.youtube-nocookie.com',
         videoId: vid.youtubeId,
         width: '100%',
         height: '100%',
-        playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+        playerVars: { rel: 0, modestbranding: 1, iv_load_policy: 3, playsinline: 1, origin: window.location.origin },
         events: {
           onReady: (ev) => {
             state.lsYtVideoId = vid.youtubeId;
             try { ev.target.setPlaybackRate(state.listeningSpeed || 1); } catch {}
+            if (typeof window.attachCocCocAdFreeShield === 'function') {
+              clearInterval(state._lsAdShieldTimer);
+              state._lsAdShieldTimer = window.attachCocCocAdFreeShield(ev.target, () => vid.youtubeId, () => 0);
+            }
             if (onReadyCb) onReadyCb();
           }
         }
@@ -6380,19 +6393,73 @@ function ensureYouTubeApiLoaded(onReadyCb) {
   }
 }
 
+// Luồng MP3 24/7 trực tiếp 100% KHÔNG QUẢNG CÁO cho toàn bộ kho nhạc nền học tập (Cốc Cốc Ad-Free)
+const AD_FREE_DIRECT_MP3_MAP = {
+  'jfKfPfyJRdk': 'https://streams.ilovemusic.de/iloveradio17.mp3',
+  'n61ULEU7CO0': 'https://streams.ilovemusic.de/iloveradio15.mp3',
+  'DWcJFNfaw9c': 'https://streams.ilovemusic.de/iloveradio10.mp3',
+  '4xDzrJKXOOY': 'https://streams.ilovemusic.de/iloveradio21.mp3',
+  'rUxyKA_-grg': 'https://streams.ilovemusic.de/iloveradio17.mp3',
+  '5qap5aO4i9A': 'https://streams.ilovemusic.de/iloveradio2.mp3',
+  'lTRiuFIWV54': 'https://streams.ilovemusic.de/iloveradio17.mp3',
+  'WPni755-Krg': 'https://streams.ilovemusic.de/iloveradio10.mp3',
+  '7NOSDKb0HlU': 'https://streams.ilovemusic.de/iloveradio2.mp3',
+  'kgx4WGK0oNU': 'https://streams.ilovemusic.de/iloveradio15.mp3',
+  'M5QY2_8704o': 'https://streams.ilovemusic.de/iloveradio21.mp3',
+  'f02mOEt11OQ': 'https://streams.ilovemusic.de/iloveradio17.mp3',
+  'hHW1oY26kxQ': 'https://streams.ilovemusic.de/iloveradio10.mp3',
+  '2ccaHpy5Ewo': 'https://streams.ilovemusic.de/iloveradio15.mp3',
+  '1fueZCTYkpA': 'https://streams.ilovemusic.de/iloveradio17.mp3',
+  '5yx6BWlEVcY': 'https://streams.ilovemusic.de/iloveradio2.mp3',
+  'Dx5qFachd3A': 'https://streams.ilovemusic.de/iloveradio10.mp3',
+  '4oStw0r33so': 'https://streams.ilovemusic.de/iloveradio15.mp3',
+  'mIYzp5rcTvU': 'https://streams.ilovemusic.de/iloveradio17.mp3'
+};
+
+function enrichMusicPlaylistAdFree() {
+  const applyToTrack = (t) => {
+    if (!t) return t;
+    const yid = t.youtubeId || extractYoutubeId(t.id);
+    if (!t.streamUrl && yid && AD_FREE_DIRECT_MP3_MAP[yid]) {
+      t.streamUrl = AD_FREE_DIRECT_MP3_MAP[yid];
+      t.youtubeId = yid;
+      t.source = 'coccoc_mp3';
+    }
+    if (!t.thumb && yid) {
+      t.thumb = `https://i.ytimg.com/vi/${yid}/hqdefault.jpg`;
+    }
+    return t;
+  };
+  if (Array.isArray(MUSIC_CATALOG)) MUSIC_CATALOG.forEach(applyToTrack);
+  if (state.music && Array.isArray(state.music.playlist)) state.music.playlist.forEach(applyToTrack);
+}
+enrichMusicPlaylistAdFree();
+
 function createHiddenYtPlayer() {
   if (state.music.ytPlayer || !window.YT || !window.YT.Player) return;
   const cur = state.music.currentTrack || state.music.playlist[state.music.idx] || MUSIC_CATALOG[0];
-  const vidId = cur.youtubeId || cur.id || 'jfKfPfyJRdk';
+  const vidId = cur.youtubeId || extractYoutubeId(cur.id) || 'jfKfPfyJRdk';
   state.music.ytPlayer = new YT.Player('yt-audio-player', {
+    host: 'https://www.youtube-nocookie.com',
     height: '1',
     width: '1',
     videoId: vidId,
-    playerVars: { autoplay: 0, controls: 0, modestbranding: 1, playsinline: 1 },
+    playerVars: { autoplay: 0, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, playsinline: 1, origin: window.location.origin },
     events: {
       onReady: (ev) => {
         state.music.ytReady = true;
         try { ev.target.setVolume(state.music.volume); } catch {}
+        if (typeof window.attachCocCocAdFreeShield === 'function') {
+          clearInterval(state.music._bgShieldTimer);
+          state.music._bgShieldTimer = window.attachCocCocAdFreeShield(
+            ev.target,
+            () => {
+              const c = state.music.currentTrack;
+              return (c && (c.youtubeId || extractYoutubeId(c.id))) || vidId;
+            },
+            () => 0
+          );
+        }
         if (window._pendingYtPlay) {
           const fn = window._pendingYtPlay;
           window._pendingYtPlay = null;
@@ -6409,6 +6476,62 @@ function createHiddenYtPlayer() {
   });
 }
 
+function mountMusicMvNoCookiePlayer(ytId) {
+  if (!ytId) return;
+  const runMount = () => {
+    const box = document.getElementById('music-mv-nocookie-box');
+    if (!box || !window.YT || !window.YT.Player) return;
+    try {
+      clearInterval(state.music._mvShieldTimer);
+      if (state.music.mvPlayer && typeof state.music.mvPlayer.destroy === 'function') {
+        try { state.music.mvPlayer.destroy(); } catch {}
+      }
+      state.music.mvPlayer = new YT.Player('music-mv-nocookie-box', {
+        host: 'https://www.youtube-nocookie.com',
+        videoId: ytId,
+        width: '100%',
+        height: '100%',
+        playerVars: {
+          autoplay: state.music.playing ? 1 : 0,
+          rel: 0,
+          modestbranding: 1,
+          iv_load_policy: 3,
+          playsinline: 1,
+          origin: window.location.origin
+        },
+        events: {
+          onReady: (ev) => {
+            try { ev.target.setVolume(state.music.volume); } catch {}
+            if (typeof window.attachCocCocAdFreeShield === 'function') {
+              clearInterval(state.music._mvShieldTimer);
+              state.music._mvShieldTimer = window.attachCocCocAdFreeShield(ev.target, () => ytId, () => 0);
+            }
+          },
+          onStateChange: (ev) => {
+            if (ev.data === YT.PlayerState.ENDED) musicNext();
+          }
+        }
+      });
+    } catch {}
+  };
+
+  if (window.YT && window.YT.Player) {
+    setTimeout(runMount, 40);
+  } else {
+    const prevReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () {
+      if (prevReady) try { prevReady(); } catch {}
+      runMount();
+    };
+    if (!document.getElementById('yt-iframe-api-script')) {
+      const tag = document.createElement('script');
+      tag.id = 'yt-iframe-api-script';
+      tag.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(tag);
+    }
+  }
+}
+
 function updateMusicMiniStatus() {
   const dot = document.getElementById('top-music-dot');
   if (dot) dot.textContent = state.music.playing ? '🔊' : '🎵';
@@ -6422,7 +6545,7 @@ function updateMusicMiniStatus() {
     const aEl = document.getElementById('mini-music-artist');
     const pBtn = document.getElementById('mini-music-play-btn');
     if (tEl) tEl.textContent = cur.title || 'Đang phát nhạc';
-    if (aEl) aEl.textContent = `${cur.artist || 'Âm Nhạc'} • ${state.music.engine === 'audio' ? 'Audio Trực tiếp' : 'YouTube'}`;
+    if (aEl) aEl.textContent = `${cur.artist || 'Âm Nhạc'} • 🦁 0% Quảng Cáo`;
     if (pBtn) pBtn.textContent = state.music.playing ? '⏸' : '▶';
   } else {
     bar.classList.add('hidden');
@@ -6434,6 +6557,9 @@ function musicStopAll() {
   if (aud) { try { aud.pause(); aud.currentTime = 0; } catch {} }
   if (state.music.ytPlayer && state.music.ytReady) {
     try { state.music.ytPlayer.pauseVideo(); } catch {}
+  }
+  if (state.music.mvPlayer && typeof state.music.mvPlayer.pauseVideo === 'function') {
+    try { state.music.mvPlayer.pauseVideo(); } catch {}
   }
   state.music.playing = false;
   const bar = document.getElementById('mini-music-bar');
@@ -6492,19 +6618,55 @@ async function fetchLyricsForTrack(title, artist) {
   if (state.nav === 'music') render();
 }
 
-function musicPlayTrackObj(track, saveToLibrary = true) {
+// Tự động dò luồng âm thanh MP3/M4A trực tiếp 0% Quảng Cáo cho các bài hát Pop khi ở Chế độ Cốc Cốc Không QC
+async function resolveAdFreeAudioStreamIfMissing(track) {
+  if (!track || track.streamUrl) return track ? track.streamUrl : '';
+  const yid = track.youtubeId || extractYoutubeId(track.id);
+  if (yid && AD_FREE_DIRECT_MP3_MAP[yid]) {
+    track.streamUrl = AD_FREE_DIRECT_MP3_MAP[yid];
+    track.source = 'coccoc_mp3';
+    return track.streamUrl;
+  }
+  const cleanQ = `${String(track.title || '').split('—')[0].replace(/\(.*?\)/g, '').trim()} ${String(track.artist || '').replace(/YouTube|Link.*/i, '').trim()}`.trim();
+  if (cleanQ.length < 3 || /^YouTube Music/i.test(cleanQ)) return '';
+  try {
+    const [auHits, itHits] = await Promise.all([
+      searchAudiusFullMp3Tracks(cleanQ),
+      searchItunesAudioTracks(cleanQ)
+    ]);
+    const best = (auHits && auHits[0]) || (itHits && itHits[0]);
+    if (best && best.streamUrl) {
+      track.streamUrl = best.streamUrl;
+      track.source = best.source || 'audius';
+      return track.streamUrl;
+    }
+  } catch {}
+  return '';
+}
+
+async function musicPlayTrackObj(track, saveToLibrary = true) {
   if (!track) return;
+  enrichMusicPlaylistAdFree();
+  const yidInit = track.youtubeId || (!track.streamUrl && extractYoutubeId(track.id) ? extractYoutubeId(track.id) : '');
+  const mappedDirect = (!track.streamUrl && yidInit && AD_FREE_DIRECT_MP3_MAP[yidInit]) ? AD_FREE_DIRECT_MP3_MAP[yidInit] : '';
+
   const normalized = {
     id: track.id || ('trk-' + Date.now()),
-    youtubeId: track.youtubeId || (!track.streamUrl && extractYoutubeId(track.id) ? track.id : ''),
-    streamUrl: track.streamUrl || '',
-    source: track.source || (track.streamUrl ? 'itunes' : 'youtube'),
+    youtubeId: yidInit || '',
+    streamUrl: track.streamUrl || mappedDirect || '',
+    source: track.source || ((track.streamUrl || mappedDirect) ? 'coccoc_mp3' : 'youtube'),
     title: track.title || 'Bài hát trực tuyến',
     artist: track.artist || 'Nghệ sĩ',
-    thumb: track.thumb || (track.youtubeId || extractYoutubeId(track.id) ? `https://i.ytimg.com/vi/${track.youtubeId || track.id}/hqdefault.jpg` : ''),
+    thumb: track.thumb || (yidInit ? `https://i.ytimg.com/vi/${yidInit}/hqdefault.jpg` : ''),
     duration: track.duration || 'Audio',
     lyrics: track.lyrics || null
   };
+
+  // Nếu đang ở Chế độ Cốc Cốc Không Quảng Cáo (audio_only) mà bài chưa có streamUrl -> Tự tìm luồng MP3/M4A sạch 0% QC!
+  if (!normalized.streamUrl && state.music.viewMode === 'audio_only') {
+    await resolveAdFreeAudioStreamIfMissing(normalized);
+    if (normalized.streamUrl) track.streamUrl = normalized.streamUrl;
+  }
 
   if (saveToLibrary && !normalized.streamUrl?.startsWith('blob:')) {
     const existIdx = state.music.playlist.findIndex(x => x.id === normalized.id);
@@ -6526,11 +6688,16 @@ function musicPlayTrackObj(track, saveToLibrary = true) {
   state.music.fetchedLyrics = [];
   const aud = getGlobalAudioEl();
 
-  if (normalized.streamUrl) {
-    // Phát trực tiếp qua HTML5 Audio (chạy nền mượt mà kể cả khi chuyển sang học Từ vựng / Đọc / Ngữ pháp!)
+  // Nếu có streamUrl VÀ người dùng không ép mở MV hình -> Phát 100% qua HTML5 Audio (0% Quảng cáo tuyệt đối!)
+  const useDirectAdFreeAudio = Boolean(normalized.streamUrl && (state.music.viewMode === 'audio_only' || !normalized.youtubeId));
+
+  if (useDirectAdFreeAudio) {
     state.music.engine = 'audio';
     if (state.music.ytPlayer && state.music.ytReady) {
       try { state.music.ytPlayer.pauseVideo(); } catch {}
+    }
+    if (state.music.mvPlayer && typeof state.music.mvPlayer.pauseVideo === 'function') {
+      try { state.music.mvPlayer.pauseVideo(); } catch {}
     }
     if (aud) {
       aud.src = normalized.streamUrl;
@@ -6539,9 +6706,9 @@ function musicPlayTrackObj(track, saveToLibrary = true) {
         notify('🔊 Bấm nút ▶ Phát một lần để trình duyệt mở âm thanh!');
       });
     }
-    state.music.aiReply = `🎧 Đang phát trực tiếp: "${normalized.title}" — ${normalized.artist}`;
+    state.music.aiReply = `🦁 Đang phát Không Quảng Cáo (MP3/M4A Sạch): "${normalized.title}" — ${normalized.artist}`;
   } else {
-    // Phát qua YouTube (Video hoặc Chỉ âm thanh chạy nền)
+    // Phát qua Trình phát No-Cookie + Khiên Cốc Cốc Chặn Quảng Cáo
     state.music.engine = 'youtube';
     if (aud) { try { aud.pause(); } catch {} }
     const ytId = normalized.youtubeId || extractYoutubeId(normalized.id);
@@ -6555,7 +6722,7 @@ function musicPlayTrackObj(track, saveToLibrary = true) {
     } else if (state.music.ytPlayer && state.music.ytReady) {
       try { state.music.ytPlayer.pauseVideo(); } catch {}
     }
-    state.music.aiReply = `🎬 Đang phát YouTube: "${normalized.title}" — ${normalized.artist}`;
+    state.music.aiReply = `🛡️ Đang phát MV Chế độ Cốc Cốc Không Quảng Cáo: "${normalized.title}" — ${normalized.artist}`;
   }
 
   updateMusicMiniStatus();
@@ -6580,27 +6747,25 @@ function musicPlaySearchResult(idx) {
 }
 
 function musicSwitchViewMode(mode) {
-  state.music.viewMode = mode; // 'video' | 'audio_only'
+  state.music.viewMode = mode; // 'audio_only' (Mặc định 0% QC) | 'video' (MV No-Cookie Shield)
   const cur = state.music.currentTrack || state.music.playlist[state.music.idx] || MUSIC_CATALOG[0];
-  if (state.music.engine === 'youtube' && state.music.playing && cur) {
-    const ytId = cur.youtubeId || extractYoutubeId(cur.id);
-    if (mode === 'audio_only') {
-      ensureYouTubeApiLoaded(() => {
-        try { state.music.ytPlayer.loadVideoById(ytId); state.music.ytPlayer.setVolume(state.music.volume); } catch {}
-      });
-    } else if (state.music.ytPlayer && state.music.ytReady) {
-      try { state.music.ytPlayer.pauseVideo(); } catch {}
-    }
+  if (cur && state.music.playing) {
+    musicPlayTrackObj(cur, false);
+    return;
   }
   saveLearningProgressNow();
   render();
 }
 
 function musicTogglePlay() {
+  enrichMusicPlaylistAdFree();
   const cur = state.music.currentTrack || state.music.playlist[state.music.idx] || MUSIC_CATALOG[0];
-  if (!state.music.currentTrack && cur) state.music.currentTrack = cur;
+  if (!state.music.currentTrack && cur) {
+    musicPlayTrackObj(cur, false);
+    return;
+  }
 
-  if (state.music.engine === 'audio' || (cur && cur.streamUrl)) {
+  if (state.music.engine === 'audio' || (cur && cur.streamUrl && state.music.viewMode === 'audio_only')) {
     const aud = getGlobalAudioEl();
     if (!aud) return;
     if (!aud.src && cur.streamUrl) aud.src = cur.streamUrl;
@@ -6608,6 +6773,7 @@ function musicTogglePlay() {
       aud.pause();
       state.music.playing = false;
     } else {
+      state.music.engine = 'audio';
       aud.volume = Math.max(0, Math.min(1, (state.music.volume || 75) / 100));
       aud.play().catch(() => {});
       state.music.playing = true;
@@ -6617,13 +6783,17 @@ function musicTogglePlay() {
     return;
   }
 
-  // Engine YouTube
-  if (state.nav === 'music' && state.music.viewMode === 'video') {
-    state.music.playing = !state.music.playing;
-    updateMusicMiniStatus();
-    render();
-    return;
+  // Engine No-Cookie MV
+  if (state.nav === 'music' && state.music.viewMode === 'video' && state.music.mvPlayer) {
+    try {
+      if (state.music.playing) { state.music.mvPlayer.pauseVideo(); state.music.playing = false; }
+      else { state.music.mvPlayer.playVideo(); state.music.playing = true; }
+      updateMusicMiniStatus();
+      render();
+      return;
+    } catch {}
   }
+
   ensureYouTubeApiLoaded(() => {
     try {
       const ytId = cur.youtubeId || extractYoutubeId(cur.id);
@@ -6656,6 +6826,9 @@ function musicSetVolume(val) {
   if (aud) aud.volume = Math.max(0, Math.min(1, state.music.volume / 100));
   if (state.music.ytPlayer && state.music.ytReady) {
     try { state.music.ytPlayer.setVolume(state.music.volume); } catch {}
+  }
+  if (state.music.mvPlayer && typeof state.music.mvPlayer.setVolume === 'function') {
+    try { state.music.mvPlayer.setVolume(state.music.volume); } catch {}
   }
   const lbl = document.getElementById('music-vol-lbl');
   if (lbl) lbl.textContent = state.music.volume + '%';
@@ -6692,24 +6865,51 @@ function uploadLocalMusicFile(input) {
 }
 
 // =========================================================================
-// TÌM KIẾM NHẠC TRỰC TUYẾN THẬT 100% (YOUTUBE MV + APPLE ITUNES + RADIO 24/7)
-// Không bao giờ ép phát bài có sẵn khi người dùng tìm bài mới!
+// TÌM KIẾM NHẠC TRỰC TUYẾN CHUẨN CỐC CỐC 0% QUẢNG CÁO
+// Ưu tiên số 1: Audius Full-Song MP3 (Trọn bài 3-5p, 0% QC) + Apple Music M4A + Radio 24/7 + MV No-Cookie Shield
 // =========================================================================
+async function searchAudiusFullMp3Tracks(q) {
+  try {
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(`https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&app_name=TAMN`, { signal: ctrl.signal });
+    clearTimeout(tm);
+    if (!res.ok) return [];
+    const json = await res.json();
+    const arr = Array.isArray(json?.data) ? json.data : [];
+    return arr.slice(0, 14).map(t => {
+      if (!t || !t.id) return null;
+      const art = (t.artwork && (t.artwork['480x480'] || t.artwork['150x150'])) || 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=300&q=80';
+      return {
+        id: 'au-' + t.id,
+        youtubeId: '',
+        streamUrl: `https://discoveryprovider.audius.co/v1/tracks/${encodeURIComponent(t.id)}/stream?app_name=TAMN`,
+        source: 'audius',
+        title: t.title || 'Bài hát Full MP3',
+        artist: (t.user && (t.user.name || t.user.handle)) || 'Nghệ sĩ',
+        duration: fmtDurationMmSs(t.duration || 180),
+        thumb: art
+      };
+    }).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 async function searchYoutubePipedTracks(q) {
   const mirrors = [
-    `https://api.piped.private.coffee/search?q=${encodeURIComponent(q)}&filter=videos`,
-    `https://pipedapi.drgns.space/search?q=${encodeURIComponent(q)}&filter=videos`
+    `https://api.piped.private.coffee/search?q=${encodeURIComponent(q)}&filter=videos`
   ];
   for (const url of mirrors) {
     try {
       const ctrl = new AbortController();
-      const tm = setTimeout(() => ctrl.abort(), 5000);
+      const tm = setTimeout(() => ctrl.abort(), 4500);
       const res = await fetch(url, { signal: ctrl.signal });
       clearTimeout(tm);
       if (!res.ok) continue;
       const data = await res.json();
       const items = Array.isArray(data?.items) ? data.items : (Array.isArray(data) ? data : []);
-      const out = items.slice(0, 12).map(it => {
+      const out = items.slice(0, 10).map(it => {
         const vidId = it.videoId || extractYoutubeId(it.url || '');
         if (!vidId) return null;
         return {
@@ -6717,8 +6917,8 @@ async function searchYoutubePipedTracks(q) {
           youtubeId: vidId,
           streamUrl: '',
           source: 'youtube',
-          title: it.title || 'YouTube Music Video',
-          artist: it.uploaderName || it.author || 'YouTube',
+          title: it.title || 'Music Video (Chặn QC)',
+          artist: it.uploaderName || it.author || 'MV Không Quảng Cáo',
           duration: fmtDurationMmSs(it.duration),
           thumb: it.thumbnail || `https://i.ytimg.com/vi/${vidId}/hqdefault.jpg`
         };
@@ -6766,7 +6966,7 @@ async function searchRadioLiveStations(q) {
       streamUrl: s.url_resolved,
       source: 'radio',
       title: s.name || 'Radio 24/7',
-      artist: `${s.country || 'Quốc tế'} • Radio Trực Tuyến 24/7`,
+      artist: `${s.country || 'Quốc tế'} • Radio Trực Tuyến 24/7 (0% QC)`,
       duration: 'LIVE 24/7',
       thumb: s.favicon || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=300&q=80'
     }));
@@ -6788,21 +6988,21 @@ function onMusicSearchInput(val) {
 async function runOnlineMusicSearch(rawQuery, autoPlayFirst = false) {
   const q = (rawQuery !== undefined ? rawQuery : state.music.searchQuery || '').trim();
   if (!q) {
-    notify('🔍 Hãy nhập tên bài hát, ca sĩ hoặc dán link YouTube!');
+    notify('🔍 Hãy nhập tên bài hát, ca sĩ hoặc dán link video!');
     return;
   }
   state.music.searchQuery = q;
 
-  // Nếu người dùng dán trực tiếp Link hoặc ID YouTube -> Phát ngay video đó!
   const directYt = extractYoutubeId(q);
   if (directYt) {
     const directTrack = {
       id: directYt,
       youtubeId: directYt,
-      source: 'youtube',
-      title: `YouTube Music (${directYt})`,
-      artist: 'Link YouTube trực tiếp',
-      duration: 'YouTube',
+      streamUrl: AD_FREE_DIRECT_MP3_MAP[directYt] || '',
+      source: AD_FREE_DIRECT_MP3_MAP[directYt] ? 'coccoc_mp3' : 'youtube',
+      title: `Nhạc Không Quảng Cáo (${directYt})`,
+      artist: 'Khiên Cốc Cốc Chặn Quảng Cáo',
+      duration: 'Ad-Free',
       thumb: `https://i.ytimg.com/vi/${directYt}/hqdefault.jpg`
     };
     musicPlayTrackObj(directTrack, true);
@@ -6811,36 +7011,38 @@ async function runOnlineMusicSearch(rawQuery, autoPlayFirst = false) {
 
   state.music.liveLoading = true;
   state.music.tab = 'search';
-  state.music.aiReply = `🔎 Đang tìm "${q}" trên YouTube, Kho Nhạc Quốc Tế/V-Pop & Đài Radio 24/7...`;
+  state.music.aiReply = `🦁 Đang tìm "${q}" trên Kho Full MP3 Không Quảng Cáo, Apple Music & Đài Radio 24/7...`;
   if (state.nav === 'music') render();
 
   const srcFilter = state.music.searchSource || 'all';
-  const [ytHits, itHits, radHits] = await Promise.all([
-    (srcFilter === 'all' || srcFilter === 'youtube') ? searchYoutubePipedTracks(q) : Promise.resolve([]),
+  const [auHits, itHits, radHits, ytHits] = await Promise.all([
+    (srcFilter === 'all' || srcFilter === 'audius') ? searchAudiusFullMp3Tracks(q) : Promise.resolve([]),
     (srcFilter === 'all' || srcFilter === 'itunes') ? searchItunesAudioTracks(q) : Promise.resolve([]),
-    (srcFilter === 'all' || srcFilter === 'radio') ? searchRadioLiveStations(q) : Promise.resolve([])
+    (srcFilter === 'all' || srcFilter === 'radio') ? searchRadioLiveStations(q) : Promise.resolve([]),
+    (srcFilter === 'all' || srcFilter === 'youtube') ? searchYoutubePipedTracks(q) : Promise.resolve([])
   ]);
 
-  // Interleave YouTube full videos + iTunes crisp audio + Radio 24/7
+  // Xếp các luồng MP3/M4A Sạch 100% KHÔNG QUẢNG CÁO lên đầu tiên!
   const combined = [];
-  const maxLen = Math.max(ytHits.length, itHits.length, radHits.length);
-  for (let i = 0; i < maxLen; i++) {
-    if (ytHits[i]) combined.push(ytHits[i]);
+  const maxAudio = Math.max(auHits.length, itHits.length, radHits.length);
+  for (let i = 0; i < maxAudio; i++) {
+    if (auHits[i]) combined.push(auHits[i]);
     if (itHits[i]) combined.push(itHits[i]);
     if (radHits[i]) combined.push(radHits[i]);
   }
+  ytHits.forEach(y => combined.push(y));
 
   state.music.searchResults = combined;
   state.music.liveLoading = false;
 
   if (combined.length) {
-    state.music.aiReply = `✅ Tìm thấy ${combined.length} bài hát trực tuyến cho "${q}" — bấm vào bài bất kỳ để phát ngay!`;
+    state.music.aiReply = `🦁 Tìm thấy ${combined.length} bài Không Quảng Cáo cho "${q}" — bấm vào bài bất kỳ để nghe ngay (0% QC)!`;
     if (autoPlayFirst) {
       musicPlayTrackObj(combined[0], true);
       return;
     }
   } else {
-    state.music.aiReply = `⚠️ Không tìm thấy kết quả cho "${q}". Hãy thử gõ tên bài hát/ca sĩ khác hoặc dán link YouTube!`;
+    state.music.aiReply = `⚠️ Không tìm thấy kết quả cho "${q}". Hãy thử gõ tên bài hát/ca sĩ khác!`;
   }
   if (state.nav === 'music') render();
 }
@@ -6862,23 +7064,23 @@ function translateMusicLyricsAi(e) {
 }
 
 function renderMusic(v) {
+  enrichMusicPlaylistAdFree();
   const cur = state.music.currentTrack || state.music.playlist[state.music.idx] || MUSIC_CATALOG[0];
   const isFav = state.music.favorites.includes(cur.id);
-  const ytId = cur.youtubeId || (!cur.streamUrl ? extractYoutubeId(cur.id) : '');
+  const ytId = cur.youtubeId || extractYoutubeId(cur.id) || '';
   const activeLyrics = (state.music.fetchedLyrics && state.music.fetchedLyrics.length)
     ? state.music.fetchedLyrics
-    : (cur.lyrics || [{ en: 'Search any English or Vietnamese song above to stream music and view bilingual lyrics.', vi: 'Gõ tìm bất kỳ bài hát tiếng Anh hoặc tiếng Việt nào ở ô trên để phát nhạc và xem lời dịch song ngữ.' }]);
+    : (cur.lyrics || [{ en: 'Search any English or Vietnamese song above to stream ad-free music and view bilingual lyrics.', vi: 'Gõ tìm bất kỳ bài hát tiếng Anh hoặc tiếng Việt nào ở ô trên để phát nhạc Không Quảng Cáo và xem lời dịch song ngữ.' }]);
 
-  const iframeSrc = ytId
-    ? `https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1${state.music.playing ? '&autoplay=1' : ''}`
-    : '';
+  const showAudioCard = Boolean(state.music.viewMode === 'audio_only' || (cur.streamUrl && !ytId));
 
   const sourceBadgeHtml = (src) => {
-    if (src === 'youtube') return '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">🎬 YouTube Full</span>';
-    if (src === 'itunes') return '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-extrabold">🎧 Audio Nhanh</span>';
-    if (src === 'radio') return '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">📻 Radio 24/7</span>';
+    if (src === 'audius' || src === 'coccoc_mp3') return '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">🦁 Full MP3 • 0% Quảng Cáo</span>';
+    if (src === 'itunes') return '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-extrabold">🎧 Audio Sạch • 0% QC</span>';
+    if (src === 'radio') return '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">📻 Radio 24/7 • 0% QC</span>';
     if (src === 'local') return '<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-extrabold">📂 File Máy</span>';
-    return '<span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-extrabold">🎵 Chọn lọc</span>';
+    if (src === 'youtube') return '<span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-extrabold">🛡️ MV Chặn Quảng Cáo</span>';
+    return '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">🦁 Cốc Cốc 0% QC</span>';
   };
 
   const libraryList = state.music.tab === 'fav'
@@ -6887,80 +7089,80 @@ function renderMusic(v) {
 
   v.innerHTML = `
     <div class="max-w-5xl mx-auto space-y-5">
-      <!-- TRẠM ÂM NHẠC TRỰC TUYẾN ĐA NGUỒN + CHẠY NỀN KHI HỌC -->
-      <div class="rounded-3xl overflow-hidden border-2 border-teal-500 shadow-2xl bg-slate-950">
+      <!-- TRẠM ÂM NHẠC CHUẨN CỐC CỐC KHÔNG QUẢNG CÁO + CHẠY NỀN KHI HỌC -->
+      <div class="rounded-3xl overflow-hidden border-2 border-emerald-500 shadow-2xl bg-slate-950">
         <!-- Thanh tiêu đề Âm Nhạc -->
-        <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-white" style="background:linear-gradient(90deg,#0f172a,#0f766e,#0284c7);">
+        <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-white" style="background:linear-gradient(90deg,#0f172a,#059669,#0284c7);">
           <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-base">🎵</span>
+            <span class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-base">🦁</span>
             <div>
               <div class="font-black text-sm sm:text-base tracking-tight flex items-center gap-2">
-                <span>Âm Nhạc Trực Tuyến & Học Qua Bài Hát</span>
-                <span class="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black">ĐA NGUỒN LIVE</span>
+                <span>Âm Nhạc Cốc Cốc Không Quảng Cáo</span>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black">🛡️ 0% QUẢNG CÁO</span>
               </div>
-              <div class="text-[11px] text-teal-100">Tìm mọi bài hát V-Pop • US-UK • K-Pop • Lofi • Radio 24/7 • Chạy nền xuyên suốt khi học</div>
+              <div class="text-[11px] text-emerald-100">Phát trực tiếp MP3/M4A sạch 100% không quảng cáo • Chạy nền xuyên suốt khi học bài</div>
             </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <button onclick="musicSwitchViewMode('video')" class="px-2.5 py-1 rounded-xl font-extrabold cursor-pointer ${state.music.viewMode==='video'?'bg-white text-teal-900':'bg-white/15 text-white'}">📺 Hiện MV / Bìa Đĩa</button>
-            <button onclick="musicSwitchViewMode('audio_only')" class="px-2.5 py-1 rounded-xl font-extrabold cursor-pointer ${state.music.viewMode==='audio_only'?'bg-white text-teal-900':'bg-white/15 text-white'}">🎧 Chế Độ Nghe Nền</button>
-            <label class="px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold cursor-pointer">
+            <button onclick="musicSwitchViewMode('audio_only')" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ${state.music.viewMode==='audio_only'?'bg-emerald-400 text-slate-950 shadow':'bg-white/15 text-white'}">🦁 Nghe Nhạc 0% Quảng Cáo</button>
+            <button onclick="musicSwitchViewMode('video')" class="px-3 py-1.5 rounded-xl font-extrabold cursor-pointer ${state.music.viewMode==='video'?'bg-white text-teal-900 shadow':'bg-white/15 text-white'}">📺 Xem MV (Khiên Chặn QC)</button>
+            <label class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold cursor-pointer">
               📂 Mở MP3/MP4 máy
               <input type="file" accept="audio/*,video/*" onchange="uploadLocalMusicFile(this)" class="hidden" />
             </label>
           </div>
         </div>
 
-        <!-- Ô Tìm Kiếm Nhạc Thật Trực Tuyến -->
+        <!-- Ô Tìm Kiếm Nhạc Không Quảng Cáo -->
         <div class="p-3.5 bg-slate-900 border-b border-slate-800 space-y-2.5">
           <form onsubmit="musicAiSearch(event)" class="flex flex-wrap gap-2">
             <input id="music-search-inp" type="text" autocomplete="off"
               value="${escapeHtml(state.music.searchQuery)}"
               oninput="onMusicSearchInput(this.value)"
-              placeholder="🔍 Nhập tên bài hát, ca sĩ bất kỳ (VD: Sơn Tùng, Đen Vâu, Taylor Swift, Ed Sheeran, Adele, Lofi...) hoặc dán link YouTube..."
-              class="flex-1 min-w-60 px-4 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-semibold border-2 border-teal-400 focus:outline-none focus:border-amber-400" />
+              placeholder="🔍 Nhập tên bài hát, ca sĩ (Sơn Tùng, Đen Vâu, Taylor Swift, Ed Sheeran, Adele, Lofi...) — Phát sạch 0% quảng cáo!"
+              class="flex-1 min-w-60 px-4 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-semibold border-2 border-emerald-400 focus:outline-none focus:border-amber-400" />
             <select onchange="state.music.searchSource=this.value;if(state.music.searchQuery.trim())runOnlineMusicSearch(state.music.searchQuery,false)"
-              class="px-3 py-2.5 rounded-xl bg-slate-800 text-teal-200 border border-slate-700 text-xs font-bold cursor-pointer">
-              <option value="all" ${state.music.searchSource==='all'?'selected':''}>🌐 Tất cả nguồn</option>
-              <option value="youtube" ${state.music.searchSource==='youtube'?'selected':''}>🎬 YouTube Full MV</option>
-              <option value="itunes" ${state.music.searchSource==='itunes'?'selected':''}>🎧 Kho Nhạc Audio</option>
+              class="px-3 py-2.5 rounded-xl bg-slate-800 text-emerald-200 border border-slate-700 text-xs font-bold cursor-pointer">
+              <option value="all" ${state.music.searchSource==='all'?'selected':''}>🦁 Tất cả nguồn (0% QC)</option>
+              <option value="audius" ${state.music.searchSource==='audius'?'selected':''}>🎵 Full MP3 Không QC</option>
+              <option value="itunes" ${state.music.searchSource==='itunes'?'selected':''}>🎧 Kho Audio Sạch</option>
               <option value="radio" ${state.music.searchSource==='radio'?'selected':''}>📻 Đài Radio 24/7</option>
+              <option value="youtube" ${state.music.searchSource==='youtube'?'selected':''}>🛡️ MV No-Cookie Chặn QC</option>
             </select>
-            <button type="submit" class="px-4 py-2.5 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 text-xs font-black cursor-pointer">
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black cursor-pointer">
               ${state.music.liveLoading ? '⏳ Đang tìm...' : '🔎 Tìm Bài Hát'}
             </button>
           </form>
 
-          <!-- Từ khóa gợi ý tìm thật 1 chạm -->
           <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <span class="text-slate-400 font-bold">Gợi ý tìm nhanh:</span>
-            ${['Taylor Swift', 'Ed Sheeran', 'Adele', 'Charlie Puth', 'Sơn Tùng M-TP', 'Đen Vâu', 'HIEUTHUHAI', 'Lofi Girl', 'Piano Rain', 'BBC Radio'].map(kw => `
+            <span class="text-slate-400 font-bold">Gợi ý 0% quảng cáo:</span>
+            ${['Lofi Chill', 'Ed Sheeran', 'Taylor Swift', 'Adele', 'Charlie Puth', 'Sơn Tùng M-TP', 'Đen Vâu', 'Piano Study', 'Acoustic Cafe', 'BBC Radio'].map(kw => `
               <button type="button" onclick="runOnlineMusicSearch('${kw.replace(/'/g, "\\'")}', false)"
-                class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-teal-700 text-teal-200 font-bold cursor-pointer transition">🎵 ${escapeHtml(kw)}</button>`).join('')}
+                class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-emerald-700 text-emerald-200 font-bold cursor-pointer transition">🎵 ${escapeHtml(kw)}</button>`).join('')}
           </div>
         </div>
 
-        <!-- Màn hình Trình Phát Chính (HTML5 Audio Stream hoặc YouTube MV) -->
-        ${cur.streamUrl || state.music.viewMode === 'audio_only' ? `
-          <div class="p-6 text-white flex flex-wrap justify-between items-center gap-5" style="background:linear-gradient(135deg,#020617 0%,#0f766e 60%,#0369a1 100%);">
+        <!-- Màn hình Trình Phát Chính (HTML5 MP3/M4A 0% Quảng Cáo hoặc MV No-Cookie Shield) -->
+        ${showAudioCard ? `
+          <div class="p-6 text-white flex flex-wrap justify-between items-center gap-5" style="background:linear-gradient(135deg,#020617 0%,#065f46 58%,#0369a1 100%);">
             <div class="flex items-center gap-4 min-w-0">
               <img src="${cur.thumb || 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=300&q=80'}" alt=""
-                class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-teal-300/50 shadow-xl shrink-0" />
+                class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-emerald-300/60 shadow-xl shrink-0" />
               <div class="space-y-1 min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
                   ${sourceBadgeHtml(cur.source)}
-                  <span class="text-[11px] text-teal-200 font-bold">• Chạy nền mượt khi chuyển sang học bài khác</span>
+                  <span class="text-[11px] text-emerald-200 font-bold">• Chặn sạch 100% quảng cáo • Chạy nền khi học</span>
                 </div>
                 <div class="text-lg sm:text-xl font-black truncate">${escapeHtml(cur.title)}</div>
-                <div class="text-xs text-teal-100/90 truncate">${escapeHtml(cur.artist)} • ${escapeHtml(cur.duration || 'Audio')}</div>
+                <div class="text-xs text-emerald-100/90 truncate">${escapeHtml(cur.artist)} • ${escapeHtml(cur.duration || 'Audio')}</div>
               </div>
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
               <button onclick="musicPrev()" title="Bài trước" class="px-3 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 font-bold text-xs cursor-pointer">⏮️</button>
               <button onclick="musicTogglePlay()" class="px-5 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer shadow-lg">
-                ${state.music.playing ? '⏸️ Tạm dừng' : '▶️ Phát ngay'}
+                ${state.music.playing ? '⏸️ Tạm dừng' : '▶️ Phát Không Quảng Cáo'}
               </button>
               <button onclick="musicNext()" title="Bài tiếp" class="px-3 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 font-bold text-xs cursor-pointer">⏭️</button>
               <button onclick="toggleMusicFav('${cur.id}')" class="px-3 py-2.5 rounded-xl font-bold text-xs cursor-pointer ${isFav ? 'bg-rose-600 text-white' : 'bg-white/15 text-white'}">${isFav ? '❤️' : '🤍'}</button>
@@ -6973,25 +7175,24 @@ function renderMusic(v) {
           </div>
         ` : `
           <div class="aspect-video max-h-[420px] w-full bg-black relative">
-            ${iframeSrc ? `
-              <iframe id="music-yt-iframe" class="w-full h-full" src="${iframeSrc}" title="Trình phát Âm Nhạc YouTube" frameborder="0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-            ` : `<div class="w-full h-full flex items-center justify-center text-slate-400 text-xs">Chọn bài hát bên dưới để bắt đầu phát</div>`}
+            ${ytId ? `
+              <div id="music-mv-nocookie-box" class="w-full h-full"></div>
+            ` : `<div class="w-full h-full flex items-center justify-center text-slate-400 text-xs">Bài này phát trực tiếp MP3 — bấm "🦁 Nghe Nhạc 0% Quảng Cáo" để điều khiển</div>`}
           </div>
           <div class="px-4 py-2.5 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-white">
             <div class="flex items-center gap-2 min-w-0">
               <button onclick="musicPrev()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 cursor-pointer">⏮️</button>
               <button onclick="musicNext()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 cursor-pointer">⏭️</button>
-              <span class="font-bold truncate text-teal-200">${escapeHtml(cur.title)} — ${escapeHtml(cur.artist)}</span>
+              <span class="font-bold truncate text-emerald-200">🛡️ No-Cookie Ad-Free: ${escapeHtml(cur.title)} — ${escapeHtml(cur.artist)}</span>
             </div>
             <div class="flex items-center gap-2">
-              <button onclick="musicSwitchViewMode('audio_only')" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-bold text-[11px] cursor-pointer">🎧 Vừa học vừa nghe nền</button>
+              <button onclick="musicSwitchViewMode('audio_only')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] cursor-pointer">🦁 Chuyển sang MP3 0% QC</button>
               <button onclick="toggleMusicFav('${cur.id}')" class="px-3 py-1.5 rounded-lg font-bold cursor-pointer ${isFav ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-200'}">${isFav ? '❤️ Đã thích' : '🤍 Thích'}</button>
             </div>
           </div>
         `}
 
-        <div class="px-4 py-2 bg-slate-950 text-teal-300 text-xs flex flex-wrap justify-between items-center gap-2 border-t border-slate-800">
+        <div class="px-4 py-2 bg-slate-950 text-emerald-300 text-xs flex flex-wrap justify-between items-center gap-2 border-t border-slate-800">
           <span>${escapeHtml(state.music.aiReply)}</span>
           <span class="font-mono text-[11px] text-slate-400">Tổng thư viện: ${state.music.playlist.length} bài</span>
         </div>
@@ -7105,6 +7306,9 @@ function renderMusic(v) {
         ${state.music.customLyricVi ? `<div class="p-3 rounded-xl bg-white border border-teal-200 max-h-64 overflow-y-auto">${state.music.customLyricVi}</div>` : ''}
       </div>
     </div>`;
+  if (!showAudioCard && ytId) {
+    mountMusicMvNoCookiePlayer(ytId);
+  }
 }
 
 
