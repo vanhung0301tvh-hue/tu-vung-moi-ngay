@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <!-- TAMN_BUILD:15.7 -->
+  <!-- TAMN_BUILD:15.9 -->
   <script>
     (function () {
       var h = location.hostname;
@@ -15,7 +15,7 @@
           .then(function () { location.replace('https://' + location.host + location.pathname + location.search + location.hash); })
           .catch(function () {});
       }
-      var curBuild = '15.7';
+      var curBuild = '15.9';
       fetch(location.pathname + '?_vchk=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.text() : ''; })
         .then(function (txt) {
@@ -27,6 +27,29 @@
         })
         .catch(function () {});
     })();
+  </script>
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Tiếng Anh Mỗi Ngày" />
+  <link rel="manifest" href="manifest.json?v=15.9" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%230f766e'/%3E%3Ccircle cx='96' cy='98' r='64' fill='%23ffffff'/%3E%3Cellipse cx='62' cy='50' rx='14' ry='18' fill='%23bae6fd' stroke='%230f172a' stroke-width='5'/%3E%3Cellipse cx='130' cy='50' rx='14' ry='18' fill='%23bae6fd' stroke='%230f172a' stroke-width='5'/%3E%3Cellipse cx='96' cy='116' rx='46' ry='32' fill='%23e0f2fe' stroke='%230f172a' stroke-width='5'/%3E%3Ccircle cx='76' cy='82' r='7' fill='%230f172a'/%3E%3Ccircle cx='116' cy='82' r='7' fill='%230f172a'/%3E%3Ccircle cx='80' cy='115' r='5' fill='%230f766e'/%3E%3Ccircle cx='112' cy='115' r='5' fill='%230f766e'/%3E%3C/svg%3E" />
+  <script>
+    window._deferredPwaPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window._deferredPwaPrompt = e;
+      if (typeof window.refreshPwaInstallBannersV19 === 'function') window.refreshPwaInstallBannersV19();
+    });
+    window.addEventListener('appinstalled', function () {
+      window._deferredPwaPrompt = null;
+      try { localStorage.setItem('tamn_pwa_installed_v19', '1'); } catch (e) {}
+      if (typeof window.refreshPwaInstallBannersV19 === 'function') window.refreshPwaInstallBannersV19();
+    });
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('sw.js?v=15.9').catch(function () {});
+    }
   </script>
   <title>Tiếng Anh Mỗi Ngày — Học 5 Kỹ Năng AI Chấm • IELTS • TOEIC • THPT</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -201,10 +224,13 @@
         </button>
       </div>
 
-      <!-- 6. CÀI ĐẶT -->
-      <div class="space-y-1 pt-1 border-t border-[var(--border)]">
+      <!-- 6. CÀI ĐẶT & MÀN HÌNH CHÍNH -->
+      <div class="space-y-1.5 pt-1 border-t border-[var(--border)]">
+        <button id="drawer-add-home-btn" type="button" onclick="closeDrawer();if(typeof triggerAddToHomeScreenV19==='function')triggerAddToHomeScreenV19()" class="w-full text-left px-3 py-2 rounded-xl font-extrabold flex items-center justify-between cursor-pointer bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300">
+          <span>📲 Thêm vào màn hình chính</span><span class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-teal-600 text-white">App</span>
+        </button>
         <button data-nav="settings" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
-          <span>⚙️ Cài đặt & Đăng xuất</span><span class="text-[10px] opacity-75">Gmail/SĐT</span>
+          <span>⚙️ Cài đặt & Đăng xuất</span><span class="text-[10px] opacity-75">Avatar/ID</span>
         </button>
       </div>
 
@@ -469,23 +495,23 @@
     </div>
   </div>
 
-  <!-- Scripts at root with ?v=15.7 cache-busting for Vercel & GitHub Pages -->
+  <!-- Scripts at root with ?v=15.9 cache-busting for Vercel & GitHub Pages -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="config.js?v=15.7"></script>
-  <script src="data.js?v=15.7"></script>
-  <script src="listening_lnp.js?v=15.7"></script>
-  <script src="movies_listening_v14.js?v=15.7"></script>
-  <script src="grammar_lnp.js?v=15.7"></script>
-  <script src="seed_quizzes_lnp.js?v=15.7"></script>
-  <script src="app.js?v=15.7"></script>
-  <script src="cloud_sync_v13.js?v=15.7"></script>
-  <script src="ai_hydrogen_v13.js?v=15.7"></script>
-  <script src="reading_lnp_v13.js?v=15.7"></script>
-  <script src="games_arcade_v13.js?v=15.7"></script>
-  <script src="grammar_home_v13.js?v=15.7"></script>
-  <script src="writing_v13.js?v=15.7"></script>
-  <script src="listening_admin_v14.js?v=15.7"></script>
-  <script src="lounge_ometv_v15.js?v=15.7"></script>
+  <script src="config.js?v=15.9"></script>
+  <script src="data.js?v=15.9"></script>
+  <script src="listening_lnp.js?v=15.9"></script>
+  <script src="movies_listening_v14.js?v=15.9"></script>
+  <script src="grammar_lnp.js?v=15.9"></script>
+  <script src="seed_quizzes_lnp.js?v=15.9"></script>
+  <script src="app.js?v=15.9"></script>
+  <script src="cloud_sync_v13.js?v=15.9"></script>
+  <script src="ai_hydrogen_v13.js?v=15.9"></script>
+  <script src="reading_lnp_v13.js?v=15.9"></script>
+  <script src="games_arcade_v13.js?v=15.9"></script>
+  <script src="grammar_home_v13.js?v=15.9"></script>
+  <script src="writing_v13.js?v=15.9"></script>
+  <script src="listening_admin_v14.js?v=15.9"></script>
+  <script src="lounge_ometv_v15.js?v=15.9"></script>
 </body>
 </html>

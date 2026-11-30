@@ -161,20 +161,42 @@
 
   function pingOmeWakeup(action, extra = {}) {
     const pkt = Object.assign({ p: lg.peerId, a: action, ts: Date.now() }, extra);
-    postNtfyJson(NTFY_OMETV_TOPIC, pkt);
     if (lg.lobbyMqtt && lg.lobbyMqtt.connected) {
       try { lg.lobbyMqtt.publish(WSS_LOBBY_TOPIC, JSON.stringify(pkt), { qos: 0 }); } catch {}
     }
+    const rawStr = JSON.stringify(pkt);
+    if (rawStr.length <= 3600) {
+      postNtfyJson(NTFY_OMETV_TOPIC, pkt);
+    } else {
+      const slim = JSON.parse(rawStr);
+      if (slim.prof && slim.prof.avatar) slim.prof.avatar = '';
+      if (slim.callerProfile && slim.callerProfile.avatar) slim.callerProfile.avatar = '';
+      postNtfyJson(NTFY_OMETV_TOPIC, slim);
+    }
+  }
+
+  function resolveLoungeAvatarV19(u) {
+    if (!u) return '';
+    if (u.avatar && u.avatar.length < 30000) return u.avatar;
+    if (typeof window.resolveUserAvatarUrlV19 === 'function') return window.resolveUserAvatarUrlV19(u) || '';
+    return u.avatar || '';
+  }
+
+  function smallBadgeAvatarHtmlV19(u, fallbackEmoji = '👤') {
+    const av = resolveLoungeAvatarV19(u);
+    if (av) return `<img src="${av}" alt="" class="w-6 h-6 rounded-full object-cover border border-white/70 shrink-0" />`;
+    return `<span>${fallbackEmoji}</span>`;
   }
 
   function largeSquareAvatarHtml(u, labelSub = '') {
     const name = u ? (u.name || u.username || 'Học viên Ultra') : 'Bạn';
     const initial = String(name).trim().slice(0, 1).toUpperCase() || 'U';
     const bg = (u && u.color) || '#0d9488';
+    const avUrl = resolveLoungeAvatarV19(u);
     return `
       <div class="flex flex-col items-center justify-center text-center gap-4 p-5 select-none w-full h-full">
         <div class="w-48 h-48 sm:w-64 sm:h-64 aspect-square rounded-3xl border-4 border-teal-400/90 shadow-2xl overflow-hidden flex items-center justify-center font-black text-6xl sm:text-7xl text-white shrink-0" style="background:${bg};">
-          ${u && u.avatar ? `<img src="${u.avatar}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" />` : escapeHtml(initial)}
+          ${avUrl ? `<img src="${avUrl}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" />` : escapeHtml(initial)}
         </div>
         <div class="space-y-1 max-w-xs">
           <div class="font-black text-lg sm:text-xl text-white drop-shadow">${u ? nameWithBadge(u) : escapeHtml(name)}</div>
@@ -191,7 +213,7 @@
       username: u.username || '',
       accountCode: u.accountCode || '',
       name: u.name || 'Học viên Ultra',
-      avatar: (u.avatar && u.avatar.length < 30000) ? u.avatar : '',
+      avatar: resolveLoungeAvatarV19(u),
       color: u.color || '#0d9488',
       topRank: u.topRank || 0,
       camOn: Boolean(state.loungeCamOn),
@@ -1628,11 +1650,16 @@
       micBtn.textContent = state.loungeMicOn ? '🎙️ Mic: Bật' : '🔇 Mic: Tắt';
     }
 
+    const selfTopTag = document.getElementById('ometv-self-tag');
+    if (selfTopTag && state.currentUser) {
+      selfTopTag.innerHTML = `${smallBadgeAvatarHtmlV19(state.currentUser, '🙋')} <span>${escapeHtml(state.currentUser.name || 'Bạn')} (1/2 • Bản thân)</span>`;
+    }
     const partnerTopTag = document.getElementById('ometv-partner-tag');
     if (partnerTopTag) {
+      partnerTopTag.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 text-white text-xs font-extrabold shadow';
       partnerTopTag.innerHTML = lg.connected && state.loungePartner
-        ? `👤 ${escapeHtml(state.loungePartner.name)} (2/2) • ${lg.partnerMicOn ? '🎙️ Mic Bật' : '🔇 Mic Tắt'}`
-        : '👤 Đối phương được ghép (2/2)';
+        ? `${smallBadgeAvatarHtmlV19(state.loungePartner, '👤')} <span>${escapeHtml(state.loungePartner.name)} (2/2) • ${lg.partnerMicOn ? '🎙️ Mic Bật' : '🔇 Mic Tắt'}</span>`
+        : '<span>👤 Đối phương được ghép (2/2)</span>';
     }
     updateSelfResolutionPill();
   }
@@ -1700,8 +1727,8 @@
             <div id="ometv-local-placeholder" class="w-full h-full flex items-center justify-center"></div>
 
             <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
-              <span class="px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 text-white text-xs font-extrabold shadow">
-                🙋 ${escapeHtml(myName)} (1/2 • Bản thân)
+              <span id="ometv-self-tag" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 text-white text-xs font-extrabold shadow">
+                ${smallBadgeAvatarHtmlV19(state.currentUser, '🙋')} <span>${escapeHtml(myName)} (1/2 • Bản thân)</span>
               </span>
               <span id="ometv-self-res-pill" class="hidden px-2.5 py-1.5 rounded-xl bg-indigo-600/70 backdrop-blur-md border border-indigo-300/50 text-white text-[10px] font-black shadow"></span>
               <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 shadow">

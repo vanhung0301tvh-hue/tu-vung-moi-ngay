@@ -660,6 +660,7 @@
 
     v.innerHTML = `
       <div class="space-y-6">
+        ${typeof renderAddHomeScreenCardV19 === 'function' ? renderAddHomeScreenCardV19(false) : ''}
         <!-- BENTO ROYAL HERO -->
         <div class="relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white shadow-2xl" style="background:linear-gradient(135deg,#042f2e 0%,#0f766e 48%,#0369a1 100%);">
           <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full opacity-20 pointer-events-none" style="background:radial-gradient(circle,#fde047,transparent 70%);"></div>
@@ -687,7 +688,7 @@
               <div class="flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                   <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 to-teal-400 text-slate-950 font-black text-lg flex items-center justify-center shrink-0 overflow-hidden shadow-lg">
-                    ${u ? (u.avatar ? `<img src="${u.avatar}" class="w-full h-full object-cover"/>` : escapeHtml(u.name.slice(0, 1).toUpperCase())) : '✈️'}
+                    ${u ? ((typeof resolveUserAvatarUrlV19 === 'function' ? resolveUserAvatarUrlV19(u) : u.avatar) ? `<img src="${typeof resolveUserAvatarUrlV19 === 'function' ? resolveUserAvatarUrlV19(u) : u.avatar}" class="w-full h-full object-cover"/>` : escapeHtml(u.name.slice(0, 1).toUpperCase())) : '✈️'}
                   </div>
                   <div class="min-w-0">
                     <div class="font-black text-sm sm:text-base truncate">${u ? nameWithBadge(u) : 'Khách Du Lịch Học Tập'}</div>
@@ -821,6 +822,10 @@
   // ===========================================================================
   window.renderLeaderboardV13 = function (v) {
     syncTopRankRewards();
+    if (typeof window.syncAvatarsWithCloudV19 === 'function' && !window._lbAvPulledOnce) {
+      window._lbAvPulledOnce = true;
+      window.syncAvatarsWithCloudV19().finally(() => { setTimeout(() => { window._lbAvPulledOnce = false; }, 8000); });
+    }
     if (!state.lbTab) state.lbTab = 'overall';
     const realUsers = (state.users || []).filter(u => u.status === 'active' && !u.isAdmin);
 

@@ -573,9 +573,17 @@ function hydrateVaultAsync() {
           localStorage.setItem('tamn_session_user_v1', sessFromVault);
         }
         rO.onsuccess = () => {
-          if (Array.isArray(rO.result) && rO.result.length && !state.orders.length) {
-            state.orders = rO.result;
+          const delOrdArr = loadJson('tamn_deleted_orders_v1', []);
+          const delOrdSet = new Set(Array.isArray(delOrdArr) ? delOrdArr.map(x => String(x).toUpperCase()) : []);
+          if (state.orders && state.orders.length && delOrdSet.size) {
+            state.orders = state.orders.filter(o => o && o.code && !delOrdSet.has(String(o.code).toUpperCase()));
             saveJson('tamn_orders_v1', state.orders);
+          } else if (Array.isArray(rO.result) && rO.result.length && !state.orders.length) {
+            const cleanVaultOrds = rO.result.filter(o => o && o.code && !delOrdSet.has(String(o.code).toUpperCase()));
+            if (cleanVaultOrds.length) {
+              state.orders = cleanVaultOrds;
+              saveJson('tamn_orders_v1', state.orders);
+            }
           }
           restoreSession();
           deduplicateExistingUserIds();
@@ -731,6 +739,7 @@ function compactUserForAutoCloud(u) {
     sp: Number(u.studyParts || 0),
     dm: Number(u.duelMatches || 0),
     dw: Number(u.duelWins || 0),
+    avt: Number(u.avatarUpdatedAt || 0),
     dt: String(u.createdAt || '26/11/2026'),
     ts: Number(u.updatedAt || Date.now())
   };
@@ -767,7 +776,8 @@ function expandUserFromAutoCloud(d) {
     elo: 1000,
     grindPts: Number(d.gp || 0),
     color: '#0d9488',
-    avatar: '',
+    avatar: (typeof window.resolveUserAvatarUrlV19 === 'function' ? window.resolveUserAvatarUrlV19(String(d.u).trim().toLowerCase()) : ''),
+    avatarUpdatedAt: Number(d.avt || 0),
     status: d.s || 'active',
     selectedExam: 'IELTS',
     gmailVerified: Boolean(d.em),
@@ -998,7 +1008,9 @@ async function fetchAutoCloudDataset() {
             if (ev.event !== 'message' || !ev.message) return;
             const snap = JSON.parse(ev.message);
             if (Array.isArray(snap.del)) snap.del.forEach(c => { outDel[String(c).toUpperCase()] = true; });
-            if (Array.isArray(snap.orders)) snap.orders.forEach(o => { if (o && o.code) outOrders[o.code] = o; });
+            const snapDelOrd = new Set((loadJson('tamn_deleted_orders_v1', []) || []).map(x => String(x).toUpperCase()));
+            if (Array.isArray(snap.delOrders)) snap.delOrders.forEach(c => snapDelOrd.add(String(c).toUpperCase()));
+            if (Array.isArray(snap.orders)) snap.orders.forEach(o => { if (o && o.code && !snapDelOrd.has(String(o.code).toUpperCase())) outOrders[o.code] = o; });
             if (Array.isArray(snap.users)) {
               snap.users.forEach(cuRaw => {
                 const u = expandUserFromAutoCloud(cuRaw);
@@ -1643,7 +1655,8 @@ function escapeHtml(s) {
 }
 
 function avatarHtml(u, px = 34) {
-  if (u && u.avatar) return `<img src="${u.avatar}" class="rounded-full object-cover shrink-0 border border-white/60" style="width:${px}px;height:${px}px;" />`;
+  const avUrl = (typeof window.resolveUserAvatarUrlV19 === 'function') ? window.resolveUserAvatarUrlV19(u) : (u && u.avatar);
+  if (avUrl) return `<img src="${avUrl}" alt="" class="rounded-full object-cover shrink-0 border border-white/60" style="width:${px}px;height:${px}px;" />`;
   const letter = (u && u.name ? u.name.slice(0, 1) : '?').toUpperCase();
   const bg = u && u.isAdmin ? '#dc2626' : (u && u.color ? u.color : '#0d9488');
   return `<span class="rounded-full inline-flex items-center justify-center font-bold text-xs text-white shrink-0" style="width:${px}px;height:${px}px;background:${bg};">${letter}</span>`;
@@ -1801,6 +1814,9 @@ function loginAsUserObj(u) {
   const restored = restoreLearningProgress();
   bumpLoginCountV16(true);
   backupVaultAsync();
+  if (typeof window.syncAvatarsWithCloudV19 === 'function') {
+    window.syncAvatarsWithCloudV19(u.username).catch(() => {});
+  }
   notify(`🎉 Chào mừng ${u.name}! Mã ID riêng: ${u.accountCode} • Gói: ${u.planTier === 'free' ? 'Thường (Free)' : u.planTier.toUpperCase()}${restored ? ' • 💾 Đã khôi phục tiến độ học!' : ''}`);
   render();
 }
@@ -1986,7 +2002,8 @@ function syncChromeUi() {
   if (sndLbl) sndLbl.textContent = state.settings.typingSound ? 'Bật' : 'Tắt';
 
   if (u) {
-    if (u.avatar) topAv.innerHTML = `<img src="${u.avatar}" class="w-full h-full object-cover" />`;
+    const resolvedAv = (typeof window.resolveUserAvatarUrlV19 === 'function') ? window.resolveUserAvatarUrlV19(u) : u.avatar;
+    if (resolvedAv) topAv.innerHTML = `<img src="${resolvedAv}" alt="" class="w-full h-full object-cover" />`;
     else topAv.textContent = u.name.slice(0, 1).toUpperCase();
     topName.innerHTML = nameWithBadge(u);
     topPlan.textContent = isAdmin()
@@ -2374,23 +2391,67 @@ function renderHome(v) {
 // 2. EXAM-AWARE AI GRADING ENGINE
 // =========================================================================
 function evaluateWithExamAi({ text, skill, keywords = [], minWords = 40, targetBand = '' }) {
-  const clean = (text || '').trim();
+  const clean = String(text || '').trim();
   const words = clean ? clean.split(/\s+/).filter(Boolean) : [];
   const wc = words.length;
   const sentences = clean.split(/[.!?]+/).map(s => s.trim()).filter(Boolean);
   const lower = clean.toLowerCase();
 
-  const matchedKw = keywords.filter(k => lower.includes(k.toLowerCase()));
-  const connectors = ['however','moreover','furthermore','therefore','although','because','firstly','secondly','in conclusion','overall','for example','in addition','whereas','consequently','nevertheless','ultimately'];
-  const usedConn = connectors.filter(c => lower.includes(c));
-  const uniqueRatio = wc ? (new Set(words.map(w => w.toLowerCase().replace(/[^a-z]/g,''))).size / wc) : 0;
+  // Kiểm tra tính hợp lệ của từ vựng tiếng Anh (phát hiện gõ phím ngẫu nhiên / ký tự có dấu không phải tiếng Anh)
+  const viDiacritics = (clean.match(/[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/gi) || []).length;
+  const validEnWords = words.filter(w => {
+    const a = w.toLowerCase().replace(/[^a-z]/g, '');
+    if (!a) return false;
+    if (a.length > 22) return false;
+    if (/[bcdfghjklmnpqrstvwxz]{6,}/.test(a)) return false;
+    return /[aeiouy]/.test(a);
+  });
+  const enRatio = wc ? (validEnWords.length / wc) : 0;
+  const isGibberish = wc === 0 || enRatio < 0.45 || (viDiacritics > Math.max(2, clean.length * 0.08));
 
-  // 4 official IELTS criteria (converted to Band 0.0–9.0)
-  const formScore = Math.min(100, Math.round((Math.min(wc, minWords) / Math.max(1, minWords)) * 65 + Math.min(35, sentences.length * 7)));
-  const contentScore = Math.min(100, Math.round(35 + (matchedKw.length / Math.max(1, keywords.length)) * 50 + (wc >= minWords ? 15 : 0)));
-  const vocabScore = Math.min(100, Math.round(30 + uniqueRatio * 48 + Math.min(22, matchedKw.length * 5)));
-  const grammarScore = Math.min(100, Math.round(40 + Math.min(28, usedConn.length * 8) + (sentences.length >= 3 ? 22 : 8) + (/^[A-Z]/.test(clean) ? 10 : 0)));
-  const avg = Math.round((formScore + contentScore + vocabScore + grammarScore) / 4);
+  const examLabel = skill === 'speaking'
+    ? `Thang điểm IELTS Speaking${targetBand ? ' • Mục tiêu ' + targetBand : ''}`
+    : `Thang điểm IELTS Writing${targetBand ? ' • Mục tiêu ' + targetBand : ''}`;
+
+  if (isGibberish) {
+    const bLow = '1.0';
+    const criteriaLabels = skill === 'speaking'
+      ? [['Fluency & Coherence', bLow, 12, '#0d9488'], ['Topic & Pronunciation', bLow, 12, '#0284c7'], ['Lexical Resource', bLow, 10, '#d97706'], ['Grammatical Range', bLow, 10, '#e11d48']]
+      : [['Task Response', bLow, 12, '#0284c7'], ['Coherence & Cohesion', bLow, 12, '#0d9488'], ['Lexical Resource', bLow, 10, '#d97706'], ['Grammatical Range', bLow, 10, '#e11d48']];
+    return {
+      headlineScore: 'IELTS Band 1.0 / 9.0',
+      overallBand: '1.0',
+      examLabel,
+      wc,
+      sentences: sentences.length,
+      formScore: 12,
+      contentScore: 12,
+      vocabScore: 10,
+      grammarScore: 10,
+      criteriaLabels,
+      matchedKw: [],
+      tips: [
+        'Nội dung hiện chứa các ký tự ngẫu nhiên hoặc chưa phải câu tiếng Anh có nghĩa nên hệ thống chấm mức cơ bản Band 1.0.',
+        skill === 'speaking'
+          ? 'Hãy bấm "🔊 Nghe bài mẫu Band cao" hoặc "📋 Xem & điền bài mẫu", sau đó nói/nhập câu tiếng Anh hoàn chỉnh để đạt Band 5.5–8.5+ nhé!'
+          : 'Hãy bấm "✨ Chèn khung mẫu tham khảo" hoặc viết các câu tiếng Anh hoàn chỉnh theo gợi ý từng đoạn để đạt Band 6.0–8.5+ nhé!'
+      ]
+    };
+  }
+
+  const matchedKw = (keywords || []).filter(k => lower.includes(String(k).toLowerCase()));
+  const connectors = ['however','moreover','furthermore','therefore','although','because','firstly','secondly','in conclusion','overall','for example','for instance','in addition','whereas','consequently','nevertheless','ultimately'];
+  const usedConn = connectors.filter(c => lower.includes(c));
+  const uniqueRatio = wc ? (new Set(validEnWords.map(w => w.toLowerCase().replace(/[^a-z]/g,''))).size / wc) : 0;
+
+  // Quy đổi chuẩn xác ngay cả với bài ngắn (5–19 từ -> Band 3.5–5.0) và bài đầy đủ (Band 5.5–9.0)
+  const lenFactor = Math.min(1, wc / Math.max(12, minWords));
+  const shortCap = wc < 6 ? 42 : (wc < 15 ? 58 : (wc < Math.round(minWords * 0.5) ? 72 : 100));
+
+  const formScore = Math.min(shortCap, Math.round(lenFactor * 65 + Math.min(35, sentences.length * 7)));
+  const contentScore = Math.min(shortCap, Math.round(28 + (matchedKw.length / Math.max(1, (keywords || []).length)) * 47 + lenFactor * 25));
+  const vocabScore = Math.min(shortCap + 6, Math.round(28 + uniqueRatio * 46 + Math.min(26, matchedKw.length * 6)));
+  const grammarScore = Math.min(shortCap + 6, Math.round(34 + Math.min(28, usedConn.length * 8) + (sentences.length >= 3 ? 24 : (sentences.length >= 2 ? 14 : 6)) + (/^[A-Z]/.test(clean) ? 10 : 0)));
 
   const b1 = pctToIeltsBand(contentScore);
   const b2 = pctToIeltsBand(formScore);
@@ -2399,16 +2460,13 @@ function evaluateWithExamAi({ text, skill, keywords = [], minWords = 40, targetB
   const overall = (Math.round(((Number(b1) + Number(b2) + Number(b3) + Number(b4)) / 4) * 2) / 2).toFixed(1);
 
   const headlineScore = `IELTS Band ${overall} / 9.0`;
-  const examLabel = skill === 'speaking'
-    ? `Thang điểm IELTS Speaking${targetBand ? ' • Mục tiêu ' + targetBand : ''}`
-    : `Thang điểm IELTS Writing${targetBand ? ' • Mục tiêu ' + targetBand : ''}`;
 
   const tips = [];
-  if (wc < minWords) tips.push(`Bài làm hiện có ${wc} từ — nên đạt ít nhất ${minWords} từ để không bị trừ điểm Task Response / Fluency.`);
-  if (matchedKw.length < 2 && keywords.length) tips.push(`Nên lồng ghép thêm từ khóa học thuật của chủ đề: ${keywords.slice(0, 5).join(', ')}.`);
-  if (!usedConn.length) tips.push('Bổ sung từ nối chuẩn IELTS (However, Moreover, Furthermore, Consequently, Overall...) để tăng điểm Coherence & Cohesion.');
-  if (sentences.length < 3) tips.push('Phát triển thêm ý với bố cục rõ ràng gồm Mở ý – Giải thích – Ví dụ cụ thể.');
-  if (!tips.length) tips.push('Bài làm rất chắc chắn, đạt tiêu chuẩn diễn đạt & lập luận IELTS Band cao!');
+  if (wc < minWords) tips.push(`Bài làm hiện có ${wc} từ — hãy mở rộng lên khoảng ${minWords}+ từ để nâng điểm ${skill === 'speaking' ? 'Fluency & Coherence' : 'Task Response'}.`);
+  if (matchedKw.length < 2 && keywords && keywords.length) tips.push(`Nên lồng ghép thêm từ khóa ăn điểm của chủ đề: ${keywords.slice(0, 5).join(', ')}.`);
+  if (!usedConn.length) tips.push('Bổ sung từ nối chuẩn IELTS (However, Moreover, For instance, Therefore, Overall...) để tăng mạch lạc.');
+  if (sentences.length < 3) tips.push('Triển khai ít nhất 3 câu theo cấu trúc: Luận điểm chính → Giải thích lý do → Ví dụ thực tế.');
+  if (!tips.length) tips.push('Bài làm rất mạch lạc, từ vựng & cấu trúc đạt chuẩn IELTS Band cao!');
 
   const criteriaLabels = skill === 'speaking'
     ? [['Fluency & Coherence', b2, formScore, '#0d9488'], ['Topic & Pronunciation', b1, contentScore, '#0284c7'], ['Lexical Resource', b3, vocabScore, '#d97706'], ['Grammatical Range', b4, grammarScore, '#e11d48']]
@@ -2420,7 +2478,7 @@ function evaluateWithExamAi({ text, skill, keywords = [], minWords = 40, targetB
 function renderAiScoreCard(res) {
   if (!res) return '';
   return `
-    <div class="travel-card p-5 border-2 border-teal-500 bg-teal-50/40 space-y-3">
+    <div id="ai-score-card-box" class="travel-card p-5 border-2 border-teal-500 bg-teal-50/40 space-y-3 shadow-md">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
           <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-700">🤖 AI CHẤM ĐIỂM IELTS • ${res.examLabel}</div>
@@ -2762,29 +2820,40 @@ function gradeDictationLine() {
 }
 
 // =========================================================================
-// v15.7 UNIVERSAL EXERCISE MICROPHONE ENGINE (SPEAKING • AI CHAT • SHADOWING • DICTATION)
-// Hoạt động 100% trên Cốc Cốc Android/PC, Chrome, Safari iOS, Edge, Opera, Firefox:
-//  1. Sửa triệt để lỗi render() -> cleanup() tự ngắt SpeechRecognition ngay khi vừa bấm!
-//  2. Tránh xung đột phần cứng AudioRecord trên Android (không giữ getUserMedia song song với SpeechRecognition).
-//  3. Tự động chuyển sang Thu Âm Trực Tiếp (MediaRecorder + AI Whisper WASM ngay trên trình duyệt)
-//     nếu Cốc Cốc / trình duyệt chặn dịch vụ Google Speech ('network' / 'service-not-allowed')!
+// v15.8 LIVE STREAMING VOICE-TO-TEXT ENGINE (CỐC CỐC ANDROID/PC • CHROME • SAFARI • EDGE)
+// Nói tới đâu hiện chữ tiếng Anh trực tiếp vào ô văn bản tới đó:
+//  1. Trên Cốc Cốc / Opera / Brave (hoặc khi webkitSpeechRecognition im lặng quá 2.5s):
+//     Bắt âm thanh 16kHz trực tiếp từ Micro -> Chạy AI Whisper ONNX ngay trên trình duyệt
+//     mỗi 1.8 giây -> Gõ chữ tiếng Anh trực tiếp vào ô khi bạn đang nói!
+//  2. Khi bấm "AI Chấm Điểm" lúc đang mở Mic: tự động chốt câu cuối, tắt Mic và chấm điểm ngay!
 // =========================================================================
 const _uMicV16 = {
   mode: '', // 'speaking_cue' | 'speaking_chat' | 'pron' | 'dictate'
   active: false,
   usingFallbackRecorder: false,
   sr: null,
+  srWatchdogTimer: null,
+  gotAnySrResult: false,
   stream: null,
-  recorder: null,
-  chunks: [],
-  mimeType: '',
+  audioCtx: null,
+  srcNode: null,
+  procNode: null,
+  muteGain: null,
+  pcmAllBlocks: [],      // Toàn bộ PCM 16kHz của phiên nói để xuất file WAV nghe lại
+  pcmWindowBlocks: [],   // Cửa sổ PCM 16kHz hiện tại (<24s) để nhận diện chữ siêu nhanh mỗi 1.8s
+  pcmWindowSamples: 0,
+  hasNewSpeechAudio: false,
+  silentFramesCount: 0,
+  liveWindowText: '',
   committedText: '',
   interimText: '',
   sec: 0,
   secTimer: null,
-  meterRaf: null,
-  audioCtx: null,
+  liveInferTimer: null,
+  whisperInferBusy: false,
   whisperPipePromise: null,
+  whisperLoadPct: 0,
+  whisperReady: false,
   transcribing: false,
   manualStop: false,
   onLiveCb: null,
@@ -2795,29 +2864,136 @@ function isMobileBrowserV16() {
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
 }
 
-function pickSupportedAudioMimeV16() {
-  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
-  const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
-  for (const t of types) {
-    try { if (MediaRecorder.isTypeSupported(t)) return t; } catch {}
-  }
-  return '';
+function isNonGoogleSpeechBrowserV18() {
+  const ua = navigator.userAgent || '';
+  return /\bcoc_coc|coccoc|brave|vivaldi|duckduckgo|ucbrowser|opr\/|opera\b/i.test(ua);
 }
+
+function cleanWhisperTextV18(raw) {
+  let t = String(raw || '')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[♪♫]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (/^(you|thank you\.?|thanks for watching\.?|\.+)$/i.test(t) && t.length <= 22 && !_uMicV16.hasConfirmedRealSpeech) {
+    return '';
+  }
+  return t;
+}
+
+function downsampleBufferTo16kV18(inputFloat32, inputSampleRate) {
+  if (!inputFloat32 || !inputFloat32.length) return new Float32Array(0);
+  if (inputSampleRate === 16000) return new Float32Array(inputFloat32);
+  const ratio = inputSampleRate / 16000;
+  const outLen = Math.max(1, Math.round(inputFloat32.length / ratio));
+  const out = new Float32Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const pos = i * ratio;
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    const a = inputFloat32[idx] || 0;
+    const b = inputFloat32[Math.min(inputFloat32.length - 1, idx + 1)] || a;
+    out[i] = a + (b - a) * frac;
+  }
+  return out;
+}
+
+function concatFloat32BlocksV18(blocks) {
+  let total = 0;
+  for (let i = 0; i < blocks.length; i++) total += blocks[i].length;
+  const out = new Float32Array(total);
+  let off = 0;
+  for (let i = 0; i < blocks.length; i++) {
+    out.set(blocks[i], off);
+    off += blocks[i].length;
+  }
+  return out;
+}
+
+function encodePcm16kToWavBlobV18(blocks) {
+  const samples = concatFloat32BlocksV18(blocks);
+  if (samples.length < 1600) return null;
+  const numSamples = samples.length;
+  const buffer = new ArrayBuffer(44 + numSamples * 2);
+  const view = new DataView(buffer);
+  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + numSamples * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 16000, true);
+  view.setUint32(28, 32000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, numSamples * 2, true);
+  let offset = 44;
+  for (let i = 0; i < numSamples; i++, offset += 2) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+window.prewarmWhisperSttModelV18 = function () {
+  if (_uMicV16.whisperPipePromise) return _uMicV16.whisperPipePromise;
+  // Cho phép hook kiểm thử tùy chỉnh nếu có
+  if (typeof window.__customLiveWhisperTranscriberV18 === 'function') {
+    _uMicV16.whisperReady = true;
+    _uMicV16.whisperLoadPct = 100;
+    _uMicV16.whisperPipePromise = Promise.resolve(window.__customLiveWhisperTranscriberV18);
+    return _uMicV16.whisperPipePromise;
+  }
+  _uMicV16.whisperPipePromise = import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js')
+    .then(mod => {
+      if (mod.env) {
+        mod.env.allowLocalModels = false;
+        mod.env.useBrowserCache = true;
+      }
+      return mod.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en', {
+        quantized: true,
+        progress_callback: (prog) => {
+          if (prog && typeof prog.progress === 'number') {
+            _uMicV16.whisperLoadPct = Math.min(99, Math.max(_uMicV16.whisperLoadPct, Math.round(prog.progress)));
+            updateAllExerciseMicButtonsSurgicalV16();
+          }
+        }
+      });
+    })
+    .then(pipe => {
+      _uMicV16.whisperReady = true;
+      _uMicV16.whisperLoadPct = 100;
+      updateAllExerciseMicButtonsSurgicalV16();
+      return pipe;
+    })
+    .catch(err => {
+      _uMicV16.whisperPipePromise = null;
+      throw err;
+    });
+  return _uMicV16.whisperPipePromise;
+};
 
 function stopUniversalMicHardwareOnlyV16() {
   _uMicV16.manualStop = true;
   clearInterval(_uMicV16.secTimer);
   _uMicV16.secTimer = null;
-  if (_uMicV16.meterRaf) { cancelAnimationFrame(_uMicV16.meterRaf); _uMicV16.meterRaf = null; }
+  clearInterval(_uMicV16.liveInferTimer);
+  _uMicV16.liveInferTimer = null;
+  clearTimeout(_uMicV16.srWatchdogTimer);
+  _uMicV16.srWatchdogTimer = null;
+
   if (_uMicV16.sr) {
     const oldSr = _uMicV16.sr;
     _uMicV16.sr = null;
     try { oldSr.onend = null; oldSr.onerror = null; oldSr.onresult = null; oldSr.stop(); } catch {}
   }
-  if (_uMicV16.recorder && _uMicV16.recorder.state !== 'inactive') {
-    try { _uMicV16.recorder.stop(); } catch {}
-  }
-  _uMicV16.recorder = null;
+  if (_uMicV16.procNode) { try { _uMicV16.procNode.disconnect(); _uMicV16.procNode.onaudioprocess = null; } catch {} _uMicV16.procNode = null; }
+  if (_uMicV16.srcNode) { try { _uMicV16.srcNode.disconnect(); } catch {} _uMicV16.srcNode = null; }
+  if (_uMicV16.muteGain) { try { _uMicV16.muteGain.disconnect(); } catch {} _uMicV16.muteGain = null; }
   if (_uMicV16.stream) {
     _uMicV16.stream.getTracks().forEach(t => { try { t.stop(); } catch {} });
     _uMicV16.stream = null;
@@ -2835,7 +3011,7 @@ window.stopUniversalMicV16 = function (reasonNav = '') {
   state.dictateListening = false;
   state.speakingRec = null;
   state.pronRec = null;
-  if (!reasonNav) updateAllExerciseMicButtonsSurgicalV16();
+  if (!reasonNav) updateAllExerciseMicButtonsSurgicalV16(0);
 };
 
 function fmtMicSecV16(s) {
@@ -2844,13 +3020,13 @@ function fmtMicSecV16(s) {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
-function updateAllExerciseMicButtonsSurgicalV16(levelPct = 0) {
+function updateAllExerciseMicButtonsSurgicalV16(levelPct = -1) {
   const spBtn = document.getElementById('sp-mic-btn');
   if (spBtn) {
     const on = state.speakingListening && _uMicV16.mode === 'speaking_cue';
     spBtn.style.background = on ? '#dc2626' : '#0d9488';
     spBtn.textContent = _uMicV16.transcribing && _uMicV16.mode === 'speaking_cue'
-      ? '⏳ AI đang chuyển giọng nói thành chữ...'
+      ? '⏳ Đang chốt câu cuối...'
       : (on ? `⏹ Dừng Micro (${fmtMicSecV16(_uMicV16.sec)})` : '🎙️ Bấm nói bằng Micro');
   }
   const spChatBtn = document.getElementById('sp-chat-mic-btn');
@@ -2858,7 +3034,7 @@ function updateAllExerciseMicButtonsSurgicalV16(levelPct = 0) {
     const on = state.speakingListening && _uMicV16.mode === 'speaking_chat';
     spChatBtn.style.background = on ? '#dc2626' : 'linear-gradient(135deg,#0d9488,#0284c7)';
     spChatBtn.textContent = _uMicV16.transcribing && _uMicV16.mode === 'speaking_chat'
-      ? '⏳ AI đang nhận diện...'
+      ? '⏳ Đang nhận diện...'
       : (on ? `⏹ Đang nghe ${fmtMicSecV16(_uMicV16.sec)}… bấm để gửi` : '🎙️ Bấm để nói với Gia sư');
   }
   const pronBtn = document.getElementById('ls-pron-mic-btn');
@@ -2866,7 +3042,7 @@ function updateAllExerciseMicButtonsSurgicalV16(levelPct = 0) {
     const on = state.pronListening;
     pronBtn.style.background = on ? '#dc2626' : 'linear-gradient(135deg,#0d9488,#059669)';
     pronBtn.textContent = _uMicV16.transcribing && _uMicV16.mode === 'pron'
-      ? '⏳ Đang chấm phát âm giọng bạn...'
+      ? '⏳ Đang chấm phát âm...'
       : (on ? `⏹ Dừng & Chấm điểm (${fmtMicSecV16(_uMicV16.sec)})` : '🎙️ Bắt đầu ghi âm Shadowing');
   }
   const dictBtn = document.getElementById('ls-dict-mic-btn');
@@ -2876,7 +3052,7 @@ function updateAllExerciseMicButtonsSurgicalV16(levelPct = 0) {
       ? 'px-3 py-1 rounded-xl bg-rose-600 border border-rose-700 text-white font-extrabold cursor-pointer animate-pulse'
       : 'px-3 py-1 rounded-xl bg-sky-50 border border-sky-300 text-sky-800 font-bold cursor-pointer';
     dictBtn.textContent = _uMicV16.transcribing && _uMicV16.mode === 'dictate'
-      ? '⏳ Đang chuyển chữ...'
+      ? '⏳ Đang điền chữ...'
       : (on ? `⏹ Dừng nói (${fmtMicSecV16(_uMicV16.sec)})` : '🎙️ Nói thay gõ');
   }
 
@@ -2886,206 +3062,217 @@ function updateAllExerciseMicButtonsSurgicalV16(levelPct = 0) {
     liveBarWrap.classList.toggle('hidden', !anyOn);
     const lbl = document.getElementById('u-mic-live-lbl');
     if (lbl) {
-      lbl.textContent = _uMicV16.transcribing
-        ? '🤖 AI đang chuyển giọng nói tiếng Anh của bạn sang văn bản...'
-        : (_uMicV16.usingFallbackRecorder
-          ? `🔴 Đang thu âm Micro trực tiếp (${fmtMicSecV16(_uMicV16.sec)}) — Hãy nói tiếng Anh rồi bấm "⏹ Dừng" để nhận chữ!`
-          : `🎙️ Micro đang mở (${fmtMicSecV16(_uMicV16.sec)}) — Hãy nói tiếng Anh tự nhiên...`);
+      if (_uMicV16.transcribing) {
+        lbl.textContent = '🤖 AI đang hoàn tất những từ tiếng Anh cuối cùng của bạn...';
+      } else if (_uMicV16.usingFallbackRecorder && !_uMicV16.whisperReady) {
+        lbl.textContent = `⚡ Đang khởi tạo AI nhận giọng nói Cốc Cốc (${_uMicV16.whisperLoadPct || 15}%) — Bạn cứ nói tiếng Anh ngay bây giờ, giọng nói đang được thu đầy đủ!`;
+      } else if (_uMicV16.usingFallbackRecorder) {
+        lbl.textContent = `🎙️ Đang nghe & gõ chữ trực tiếp (${fmtMicSecV16(_uMicV16.sec)}) — Hãy nói tiếng Anh, chữ sẽ tự hiện vào ô sau ~1–2 giây!`;
+      } else {
+        lbl.textContent = `🎙️ Micro đang mở (${fmtMicSecV16(_uMicV16.sec)}) — Hãy nói tiếng Anh tự nhiên...`;
+      }
     }
     const fill = document.getElementById('u-mic-live-fill');
-    if (fill && levelPct > 0) fill.style.width = `${Math.min(100, Math.max(8, levelPct))}%`;
+    if (fill && levelPct >= 0) {
+      fill.style.width = `${Math.min(100, Math.max(6, levelPct))}%`;
+    }
   }
 }
 
-async function ensureExerciseMicPermissionV16() {
-  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
-  if (state.localStream && state.nav !== 'lounge') {
-    state.localStream.getTracks().forEach(t => { try { t.stop(); } catch {} });
-    state.localStream = null;
+async function runOneLiveWhisperPassV18(forceEvenIfQuiet = false) {
+  if (_uMicV16.whisperInferBusy) return '';
+  if (!forceEvenIfQuiet && !_uMicV16.hasNewSpeechAudio) return _uMicV16.liveWindowText;
+  if (_uMicV16.pcmWindowSamples < (forceEvenIfQuiet ? 4800 : 11200)) return _uMicV16.liveWindowText;
+
+  _uMicV16.whisperInferBusy = true;
+  _uMicV16.hasNewSpeechAudio = false;
+  try {
+    const transcriber = typeof window.__customLiveWhisperTranscriberV18 === 'function'
+      ? window.__customLiveWhisperTranscriberV18
+      : await window.prewarmWhisperSttModelV18();
+    const pcm = concatFloat32BlocksV18(_uMicV16.pcmWindowBlocks);
+    const out = await transcriber(pcm, { chunk_length_s: 30, stride_length_s: 5 });
+    const rawTxt = typeof out === 'string' ? out : ((out && out.text) || '');
+    const cleanTxt = cleanWhisperTextV18(rawTxt);
+    if (cleanTxt) {
+      _uMicV16.liveWindowText = cleanTxt;
+      const mergedLive = [_uMicV16.committedText, cleanTxt].filter(Boolean).join(' ').trim();
+      if (_uMicV16.onLiveCb) _uMicV16.onLiveCb(mergedLive);
+
+      // Nếu cửa sổ hiện tại đã dài > 22 giây và người nói vừa ngắt nghỉ hơi -> chốt đoạn này vào committedText để giữ tốc độ <0.4s!
+      if (_uMicV16.pcmWindowSamples > 16000 * 22 && _uMicV16.silentFramesCount >= 3) {
+        _uMicV16.committedText = mergedLive;
+        _uMicV16.liveWindowText = '';
+        _uMicV16.pcmWindowBlocks = [];
+        _uMicV16.pcmWindowSamples = 0;
+      }
+    }
+    return cleanTxt;
+  } catch {
+    return _uMicV16.liveWindowText;
+  } finally {
+    _uMicV16.whisperInferBusy = false;
   }
-  if (state._micPermVerifiedV16) return true;
+}
+
+async function startLiveStreamingPcmWhisperV18(mode) {
+  if (!_uMicV16.active) return;
+  if (_uMicV16.sr) {
+    const oldSr = _uMicV16.sr;
+    _uMicV16.sr = null;
+    try { oldSr.onend = null; oldSr.onerror = null; oldSr.onresult = null; oldSr.stop(); } catch {}
+  }
+  clearTimeout(_uMicV16.srWatchdogTimer);
+
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    if (!window.isSecureContext) {
-      notify('🔒 Trình duyệt yêu cầu mở qua HTTPS để bật Micro!');
-      return false;
-    }
-    return true; // Cho phép thử trực tiếp SpeechRecognition nếu trình duyệt ẩn getUserMedia
-  }
-  try {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-    s.getTracks().forEach(t => { try { t.stop(); } catch {} });
-    state._micPermVerifiedV16 = true;
-    state.deviceMicOk = true;
-    if (typeof updateDeviceGateUi === 'function') updateDeviceGateUi();
-    // Chờ 150ms để hệ điều hành Android giải phóng hoàn toàn kênh AudioRecord trước khi mở SpeechRecognition
-    await new Promise(r => setTimeout(r, 150));
-    return true;
-  } catch (err) {
-    const name = (err && err.name) || '';
-    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-      notify('⚠️ Thiết bị này chưa gắn Micro! Hãy cắm tai nghe có mic hoặc kiểm tra thiết bị âm thanh.');
-    } else {
-      notify('🔒 Trình duyệt đang chặn Micro! Bấm biểu tượng Ổ khóa 🔒 (hoặc nút Cài đặt bên trái thanh địa chỉ Cốc Cốc / Chrome) → Cho phép Micro rồi bấm lại nhé.');
-    }
-    return false;
-  }
-}
-
-async function transcribeAudioBlobInBrowserV16(blob) {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return '';
-    const arrayBuf = await blob.arrayBuffer();
-    const decodeCtx = new AC();
-    let audioBuffer = null;
-    try {
-      audioBuffer = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
-    } finally {
-      try { decodeCtx.close(); } catch {}
-    }
-    if (!audioBuffer || audioBuffer.duration < 0.25) return '';
-
-    // Resample chuẩn 16,000 Hz Mono cho mô hình Whisper ONNX
-    const targetRate = 16000;
-    const frameCount = Math.max(1, Math.ceil(audioBuffer.duration * targetRate));
-    let pcm16k = null;
-    if (typeof OfflineAudioContext !== 'undefined') {
-      const off = new OfflineAudioContext(1, frameCount, targetRate);
-      const src = off.createBufferSource();
-      src.buffer = audioBuffer;
-      src.connect(off.destination);
-      src.start(0);
-      const rendered = await off.startRendering();
-      pcm16k = rendered.getChannelData(0);
-    } else {
-      pcm16k = audioBuffer.getChannelData(0);
-    }
-
-    if (!_uMicV16.whisperPipePromise) {
-      notify('⏳ Trình duyệt Cốc Cốc không dùng Google Speech — đang tải bộ AI nhận diện giọng nói trực tiếp (chỉ tải 1 lần đầu ~3 giây)...');
-      _uMicV16.whisperPipePromise = import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2')
-        .then(mod => {
-          if (mod.env) {
-            mod.env.allowLocalModels = false;
-            mod.env.useBrowserCache = true;
-          }
-          return mod.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en', { quantized: true });
-        });
-    }
-    const transcriber = await _uMicV16.whisperPipePromise;
-    const out = await transcriber(pcm16k, { chunk_length_s: 30, stride_length_s: 5 });
-    return String((out && out.text) || '').trim();
-  } catch (e) {
-    _uMicV16.whisperPipePromise = null;
-    return '';
-  }
-}
-
-async function startFallbackDirectRecorderV16(mode, onFinalText) {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-    _uMicV16.active = false;
-    state.speakingListening = false;
-    state.pronListening = false;
-    state.dictateListening = false;
-    updateAllExerciseMicButtonsSurgicalV16();
-    notify('⚠️ Trình duyệt hiện tại không hỗ trợ thu âm trực tiếp — bạn hãy mở bằng Chrome hoặc gõ văn bản để AI chấm nhé!');
+    window.stopUniversalMicV16();
+    notify('🔒 Trình duyệt yêu cầu mở qua HTTPS để dùng Micro!');
     return;
   }
+
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
     });
+    if (!_uMicV16.active) {
+      stream.getTracks().forEach(t => { try { t.stop(); } catch {} });
+      return;
+    }
+
     _uMicV16.stream = stream;
     _uMicV16.usingFallbackRecorder = true;
-    _uMicV16.chunks = [];
-    const mime = pickSupportedAudioMimeV16();
-    _uMicV16.mimeType = mime || 'audio/webm';
-    const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-    _uMicV16.recorder = mr;
+    _uMicV16.pcmAllBlocks = [];
+    _uMicV16.pcmWindowBlocks = [];
+    _uMicV16.pcmWindowSamples = 0;
+    _uMicV16.liveWindowText = '';
+    _uMicV16.hasNewSpeechAudio = false;
+    _uMicV16.hasConfirmedRealSpeech = false;
+    _uMicV16.silentFramesCount = 0;
 
-    mr.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) _uMicV16.chunks.push(e.data);
+    // Bắt đầu tải/mở sẵn mô hình Whisper ngay lập tức song song với lúc thu giọng!
+    window.prewarmWhisperSttModelV18().catch(() => {});
+
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!_uMicV16.audioCtx) _uMicV16.audioCtx = new AC();
+    if (_uMicV16.audioCtx.state === 'suspended') {
+      await _uMicV16.audioCtx.resume().catch(() => {});
+    }
+    const ctx = _uMicV16.audioCtx;
+    const src = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    const mute = ctx.createGain();
+    mute.gain.value = 0;
+    src.connect(proc);
+    proc.connect(mute);
+    mute.connect(ctx.destination);
+    _uMicV16.srcNode = src;
+    _uMicV16.procNode = proc;
+    _uMicV16.muteGain = mute;
+
+    proc.onaudioprocess = (ev) => {
+      if (!_uMicV16.active || !_uMicV16.usingFallbackRecorder) return;
+      const inBuf = ev.inputBuffer.getChannelData(0);
+      let sumSq = 0;
+      for (let i = 0; i < inBuf.length; i++) sumSq += inBuf[i] * inBuf[i];
+      const rms = Math.sqrt(sumSq / Math.max(1, inBuf.length));
+      const pct = Math.min(100, Math.round(rms * 420));
+      updateAllExerciseMicButtonsSurgicalV16(pct);
+
+      const chunk16k = downsampleBufferTo16kV18(inBuf, ctx.sampleRate);
+      _uMicV16.pcmAllBlocks.push(chunk16k);
+      _uMicV16.pcmWindowBlocks.push(chunk16k);
+      _uMicV16.pcmWindowSamples += chunk16k.length;
+
+      if (rms > 0.008) {
+        _uMicV16.hasNewSpeechAudio = true;
+        _uMicV16.hasConfirmedRealSpeech = true;
+        _uMicV16.silentFramesCount = 0;
+      } else {
+        _uMicV16.silentFramesCount++;
+      }
     };
 
-    mr.onstop = async () => {
-      stream.getTracks().forEach(t => { try { t.stop(); } catch {} });
-      clearInterval(_uMicV16.secTimer);
-      if (_uMicV16.meterRaf) { cancelAnimationFrame(_uMicV16.meterRaf); _uMicV16.meterRaf = null; }
-
-      if (!_uMicV16.chunks.length) {
-        _uMicV16.active = false;
-        state.speakingListening = false;
-        state.pronListening = false;
-        state.dictateListening = false;
-        updateAllExerciseMicButtonsSurgicalV16();
+    // Vòng lặp gõ văn bản TRỰC TIẾP mỗi 1.6 giây ngay khi người dùng đang nói!
+    clearInterval(_uMicV16.liveInferTimer);
+    _uMicV16.liveInferTimer = setInterval(() => {
+      if (!_uMicV16.active || !_uMicV16.usingFallbackRecorder) {
+        clearInterval(_uMicV16.liveInferTimer);
         return;
       }
+      runOneLiveWhisperPassV18(false);
+    }, 1600);
 
-      const blob = new Blob(_uMicV16.chunks, { type: _uMicV16.mimeType || 'audio/webm' });
+    updateAllExerciseMicButtonsSurgicalV16(15);
+  } catch (err) {
+    window.stopUniversalMicV16();
+    notify('🔒 Không mở được Micro! Bấm biểu tượng Ổ khóa 🔒 trên thanh địa chỉ Cốc Cốc/Chrome → Cho phép Micro rồi thử lại nhé.');
+  }
+}
+
+window.finishActiveMicAndProcessV16 = async function (silentNoRender = false) {
+  if (!_uMicV16.active) return '';
+  _uMicV16.manualStop = true;
+  const mode = _uMicV16.mode;
+  const cbFinal = _uMicV16.onFinalCb;
+  const cbLive = _uMicV16.onLiveCb;
+
+  if (_uMicV16.usingFallbackRecorder) {
+    // Lưu file âm thanh WAV để học viên bấm "🎧 Nghe lại giọng bạn"
+    const wavBlob = encodePcm16kToWavBlobV18(_uMicV16.pcmAllBlocks);
+    if (wavBlob) {
       if (mode === 'pron') {
         if (state.pronAudioUrl) { try { URL.revokeObjectURL(state.pronAudioUrl); } catch {} }
-        state.pronAudioUrl = URL.createObjectURL(blob);
+        state.pronAudioUrl = URL.createObjectURL(wavBlob);
       } else if (mode === 'speaking_cue' || mode === 'speaking_chat') {
         if (state.speakingAudioUrl) { try { URL.revokeObjectURL(state.speakingAudioUrl); } catch {} }
-        state.speakingAudioUrl = URL.createObjectURL(blob);
+        state.speakingAudioUrl = URL.createObjectURL(wavBlob);
       }
+    }
 
-      _uMicV16.active = false;
-      _uMicV16.transcribing = true;
-      state.speakingListening = false;
-      state.pronListening = false;
-      state.dictateListening = false;
-      updateAllExerciseMicButtonsSurgicalV16();
-
-      const recognized = await transcribeAudioBlobInBrowserV16(blob);
-      _uMicV16.transcribing = false;
-      updateAllExerciseMicButtonsSurgicalV16();
-
-      if (recognized) {
-        onFinalText(recognized, true);
-      } else {
-        notify('🎧 Đã thu xong giọng nói của bạn! Nếu môi trường hơi ồn chưa tách rõ từ, bạn có thể nói to gần Mic hơn hoặc chỉnh sửa trực tiếp trong ô nhé.');
-        render();
-      }
-    };
-
-    mr.start(250);
-
-    // Thanh đo âm lượng Micro thời gian thực để người dùng thấy rõ Mic đang thu tốt
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) {
-        if (!_uMicV16.audioCtx) _uMicV16.audioCtx = new AC();
-        if (_uMicV16.audioCtx.state === 'suspended') _uMicV16.audioCtx.resume().catch(() => {});
-        const src = _uMicV16.audioCtx.createMediaStreamSource(stream);
-        const an = _uMicV16.audioCtx.createAnalyser();
-        an.fftSize = 64;
-        src.connect(an);
-        const buf = new Uint8Array(an.frequencyBinCount);
-        const tickMeter = () => {
-          if (!_uMicV16.active || !_uMicV16.usingFallbackRecorder) return;
-          an.getByteFrequencyData(buf);
-          let s = 0;
-          for (let i = 0; i < buf.length; i++) s += buf[i];
-          const pct = Math.min(100, Math.round((s / Math.max(1, buf.length)) * 2.1));
-          updateAllExerciseMicButtonsSurgicalV16(pct);
-          _uMicV16.meterRaf = requestAnimationFrame(tickMeter);
-        };
-        _uMicV16.meterRaf = requestAnimationFrame(tickMeter);
-      }
-    } catch {}
-
-    updateAllExerciseMicButtonsSurgicalV16(25);
-    notify('🎙️ Đang thu âm bằng Micro! Nói xong câu tiếng Anh, hãy bấm "⏹ Dừng" để AI điền chữ & chấm điểm.');
-  } catch {
+    stopUniversalMicHardwareOnlyV16();
     _uMicV16.active = false;
+    _uMicV16.transcribing = true;
     state.speakingListening = false;
     state.pronListening = false;
     state.dictateListening = false;
-    updateAllExerciseMicButtonsSurgicalV16();
-    notify('🔒 Không mở được Micro! Hãy kiểm tra biểu tượng Ổ khóa 🔒 trên thanh địa chỉ trình duyệt và Cho phép Micro.');
+    updateAllExerciseMicButtonsSurgicalV16(0);
+
+    // Đợi nếu đang có 1 lượt suy luận dở, sau đó chạy nốt phần âm thanh đuôi cuối cùng!
+    let waitGuard = 0;
+    while (_uMicV16.whisperInferBusy && waitGuard++ < 35) {
+      await new Promise(r => setTimeout(r, 120));
+    }
+    if (_uMicV16.pcmWindowSamples >= 4000 && _uMicV16.hasConfirmedRealSpeech) {
+      await runOneLiveWhisperPassV18(true);
+    }
+
+    _uMicV16.transcribing = false;
+    _uMicV16.usingFallbackRecorder = false;
+    _uMicV16.mode = '';
+    const finalMerged = [_uMicV16.committedText, _uMicV16.liveWindowText].filter(Boolean).join(' ').trim();
+    updateAllExerciseMicButtonsSurgicalV16(0);
+
+    if (finalMerged) {
+      if (cbLive) cbLive(finalMerged);
+      if (!silentNoRender && cbFinal) cbFinal(finalMerged);
+    } else if (!silentNoRender) {
+      notify('ℹ️ Chưa nghe rõ câu tiếng Anh (hãy nói to, rõ gần Micro hơn một chút nhé)!');
+      render();
+    }
+    return finalMerged;
   }
-}
+
+  // Trường hợp dùng Native SpeechRecognition (Chrome / Safari / Edge)
+  const finalTxt = [_uMicV16.committedText, _uMicV16.interimText].filter(Boolean).join(' ').trim();
+  window.stopUniversalMicV16();
+  if (finalTxt) {
+    if (cbLive) cbLive(finalTxt);
+    if (!silentNoRender && cbFinal) cbFinal(finalTxt);
+  } else if (!silentNoRender) {
+    render();
+  }
+  return finalTxt;
+};
 
 async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStopOnFirstUtterance = false, onLiveText, onFinalComplete }) {
   stopUniversalMicHardwareOnlyV16();
@@ -3099,8 +3286,10 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
   _uMicV16.active = true;
   _uMicV16.manualStop = false;
   _uMicV16.usingFallbackRecorder = false;
+  _uMicV16.gotAnySrResult = false;
   _uMicV16.committedText = initialText ? String(initialText).trim() : '';
   _uMicV16.interimText = '';
+  _uMicV16.liveWindowText = '';
   _uMicV16.sec = 0;
   _uMicV16.onLiveCb = onLiveText || null;
   _uMicV16.onFinalCb = onFinalComplete || null;
@@ -3113,21 +3302,28 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
   _uMicV16.secTimer = setInterval(() => {
     if (!_uMicV16.active) { clearInterval(_uMicV16.secTimer); return; }
     _uMicV16.sec++;
-    updateAllExerciseMicButtonsSurgicalV16(35 + (_uMicV16.sec % 3) * 15);
+    updateAllExerciseMicButtonsSurgicalV16(_uMicV16.usingFallbackRecorder ? -1 : (28 + (_uMicV16.sec % 3) * 14));
   }, 1000);
 
-  updateAllExerciseMicButtonsSurgicalV16(30);
+  updateAllExerciseMicButtonsSurgicalV16(20);
 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  if (!SR) {
-    await startFallbackDirectRecorderV16(mode, (txt) => {
-      const merged = [_uMicV16.committedText, txt].filter(Boolean).join(' ').trim();
-      if (onLiveText) onLiveText(merged);
-      if (onFinalComplete) onFinalComplete(merged);
-    });
+  // TRÊN TRÌNH DUYỆT CỐC CỐC / OPERA / BRAVE (hoặc không có SR):
+  // Bỏ qua ngay webkitSpeechRecognition bị câm và bật thẳng Luồng Gõ Chữ Trực Tiếp Whisper 16kHz!
+  if (!SR || isNonGoogleSpeechBrowserV18()) {
+    await startLiveStreamingPcmWhisperV18(mode);
     return;
   }
+
+  // Trên Chrome / Safari / Edge: chạy SpeechRecognition + đặt Watchdog 2.6 giây:
+  // Nếu sau 2.6 giây mà webkitSpeechRecognition câm lặng không nhả chữ nào (như trên một số ROM Android),
+  // tự động chuyển mượt sang Luồng Gõ Chữ Trực Tiếp Whisper 16kHz!
+  _uMicV16.srWatchdogTimer = setTimeout(() => {
+    if (_uMicV16.active && !_uMicV16.manualStop && !_uMicV16.usingFallbackRecorder && !_uMicV16.gotAnySrResult) {
+      startLiveStreamingPcmWhisperV18(mode);
+    }
+  }, 2600);
 
   const launchSrInstance = () => {
     if (!_uMicV16.active || _uMicV16.manualStop || _uMicV16.usingFallbackRecorder) return;
@@ -3135,17 +3331,11 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
     try {
       rec = new SR();
     } catch {
-      startFallbackDirectRecorderV16(mode, (txt) => {
-        const merged = [_uMicV16.committedText, txt].filter(Boolean).join(' ').trim();
-        if (onLiveText) onLiveText(merged);
-        if (onFinalComplete) onFinalComplete(merged);
-      });
+      startLiveStreamingPcmWhisperV18(mode);
       return;
     }
     rec.lang = 'en-US';
-    // Trên điện thoại Android/Cốc Cốc: continuous=false + tự nối câu trong onend giúp chống lỗi lặp chữ & văng mic 100%!
-    const useContinuous = !autoStopOnFirstUtterance && !isMobileBrowserV16();
-    rec.continuous = useContinuous;
+    rec.continuous = !autoStopOnFirstUtterance && !isMobileBrowserV16();
     rec.interimResults = true;
     rec.maxAlternatives = 1;
     _uMicV16.sr = rec;
@@ -3153,6 +3343,8 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
     if (mode === 'pron') state.pronRec = rec;
 
     rec.onresult = (ev) => {
+      _uMicV16.gotAnySrResult = true;
+      clearTimeout(_uMicV16.srWatchdogTimer);
       let newFinal = '';
       let interim = '';
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
@@ -3176,19 +3368,9 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
 
     rec.onerror = (ev) => {
       const errCode = (ev && ev.error) || '';
-      // Bỏ qua khoảng lặng nghỉ lấy hơi ('no-speech') hoặc khi người dùng chủ động bấm Dừng ('aborted')
       if (errCode === 'no-speech' || errCode === 'aborted') return;
-
-      // Trên Cốc Cốc / Opera / Huawei, webkitSpeechRecognition có thể trả 'service-not-allowed', 'not-allowed' hoặc 'network'
-      // dù người dùng ĐÃ cho phép Micro! Luôn thử mở trực tiếp getUserMedia + MediaRecorder + Whisper AI trước khi báo lỗi!
       if (_uMicV16.active && !_uMicV16.manualStop) {
-        try { rec.onend = null; rec.stop(); } catch {}
-        _uMicV16.sr = null;
-        startFallbackDirectRecorderV16(mode, (txt) => {
-          const merged = [_uMicV16.committedText, txt].filter(Boolean).join(' ').trim();
-          if (onLiveText) onLiveText(merged);
-          if (onFinalComplete) onFinalComplete(merged);
-        });
+        startLiveStreamingPcmWhisperV18(mode);
       }
     };
 
@@ -3200,7 +3382,6 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
         if (onFinalComplete) onFinalComplete(doneTxt);
         return;
       }
-      // Tự động nối phiên nghe tiếp theo trên điện thoại khi người dùng vẫn đang bật Mic làm bài
       setTimeout(() => {
         if (_uMicV16.active && !_uMicV16.manualStop && !_uMicV16.usingFallbackRecorder) {
           launchSrInstance();
@@ -3211,11 +3392,7 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
     try {
       rec.start();
     } catch {
-      startFallbackDirectRecorderV16(mode, (txt) => {
-        const merged = [_uMicV16.committedText, txt].filter(Boolean).join(' ').trim();
-        if (onLiveText) onLiveText(merged);
-        if (onFinalComplete) onFinalComplete(merged);
-      });
+      startLiveStreamingPcmWhisperV18(mode);
     }
   };
 
@@ -3228,36 +3405,16 @@ window.playRecordedSpeakingVoiceV16 = function () {
   a.play().catch(() => {});
 };
 
-
-window.finishActiveMicAndProcessV16 = function () {
-  if (!_uMicV16.active) return;
-  _uMicV16.manualStop = true;
-  if (_uMicV16.usingFallbackRecorder && _uMicV16.recorder && _uMicV16.recorder.state !== 'inactive') {
-    try { _uMicV16.recorder.stop(); } catch {}
-    return;
-  }
-  const finalTxt = [_uMicV16.committedText, _uMicV16.interimText].filter(Boolean).join(' ').trim();
-  const cbFinal = _uMicV16.onFinalCb;
-  const cbLive = _uMicV16.onLiveCb;
-  window.stopUniversalMicV16();
-  if (finalTxt) {
-    if (cbLive) cbLive(finalTxt);
-    if (cbFinal) cbFinal(finalTxt);
-  } else {
-    render();
-  }
-};
-
 function universalMicLiveStripHtmlV16() {
   const show = _uMicV16.active || _uMicV16.transcribing;
   return `
     <div id="u-mic-live-strip" class="${show ? '' : 'hidden'} p-3 rounded-2xl bg-emerald-950 text-white border border-emerald-400/50 space-y-2 shadow-md">
       <div class="flex items-center justify-between gap-2 text-xs font-extrabold">
         <span id="u-mic-live-lbl" class="text-emerald-200">🎙️ Micro đang mở — Hãy nói tiếng Anh tự nhiên...</span>
-        <span class="px-2 py-0.5 rounded-full bg-rose-600 text-[10px] font-black animate-pulse">LIVE MIC</span>
+        <span class="px-2 py-0.5 rounded-full bg-rose-600 text-[10px] font-black animate-pulse shrink-0">LIVE MIC</span>
       </div>
       <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-        <div id="u-mic-live-fill" class="h-full bg-emerald-400 transition-all duration-100" style="width:30%"></div>
+        <div id="u-mic-live-fill" class="h-full bg-emerald-400 transition-all duration-75" style="width:18%"></div>
       </div>
     </div>`;
 }
@@ -4180,18 +4337,43 @@ function toggleSpeakingMic(forChat = false) {
   });
 }
 
-function gradeSpeakingNow() {
-  if (!checkAndConsumeQuota('speaking', 1)) return;
+async function gradeSpeakingNow() {
+  // Nếu học viên bấm Chấm điểm ngay khi Micro vẫn đang bật -> tự động chốt câu cuối & tắt Mic trước!
+  if (typeof _uMicV16 !== 'undefined' && (_uMicV16.active || state.speakingListening)) {
+    const flushed = await window.finishActiveMicAndProcessV16(true);
+    if (flushed) state.speakingTranscript = flushed;
+  }
   const topic = getActiveSpeakingTopic();
   const ta = document.getElementById('sp-transcript-ta');
-  if (ta) state.speakingTranscript = ta.value;
-  if (!state.speakingTranscript.trim()) { notify('⚠️ Hãy bấm Micro nói hoặc nhập câu trả lời trước khi AI chấm!'); return; }
-  state.speakingResult = evaluateWithExamAi({ text: state.speakingTranscript, skill: 'speaking', keywords: topic.keywords, minWords: topic.minWords || 30, targetBand: topic.targetBand });
-  if (state.currentUser && !isAdmin()) { state.currentUser.coins += 20; state.currentUser.streak += 1; saveUsers(); pushSingleUserToCloud(state.currentUser); syncTopRankRewards(); }
+  if (ta && ta.value.trim()) state.speakingTranscript = ta.value;
+  if (!String(state.speakingTranscript || '').trim()) {
+    notify('⚠️ Hãy bấm Micro nói tiếng Anh (hoặc nhập câu trả lời / bấm Xem bài mẫu) trước khi AI chấm nhé!');
+    return;
+  }
+  if (!checkAndConsumeQuota('speaking', 1)) return;
+  state.speakingDrafts[topic.id] = state.speakingTranscript;
+  state.speakingResult = evaluateWithExamAi({
+    text: state.speakingTranscript,
+    skill: 'speaking',
+    keywords: topic.keywords,
+    minWords: topic.minWords || 30,
+    targetBand: topic.targetBand
+  });
+  if (state.currentUser && !isAdmin()) {
+    state.currentUser.coins += 20;
+    state.currentUser.streak += 1;
+    saveUsers();
+    pushSingleUserToCloud(state.currentUser);
+    syncTopRankRewards();
+  }
   state.completedItems.speaking[topic.id] = state.speakingResult.overallBand;
   saveLearningProgressNow();
   notify(`🤖 AI đã chấm IELTS Speaking: ${state.speakingResult.headlineScore}!`);
   render();
+  setTimeout(() => {
+    const card = document.getElementById('ai-score-card-box');
+    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 80);
 }
 
 function getSpeakingChatMsgs(topic) {
@@ -4237,7 +4419,11 @@ function submitSpeakingChatForm(e) {
   sendAiSpeakingTurn(txt);
 }
 
-function gradeSpeakingChatSession() {
+async function gradeSpeakingChatSession() {
+  if (typeof _uMicV16 !== 'undefined' && (_uMicV16.active || state.speakingListening)) {
+    const flushed = await window.finishActiveMicAndProcessV16(true);
+    if (flushed && flushed.trim()) sendAiSpeakingTurn(flushed.trim());
+  }
   if (!checkAndConsumeQuota('speaking', 1)) return;
   const topic = getActiveSpeakingTopic();
   const allUserText = getSpeakingChatMsgs(topic).filter(m => m.role === 'user').map(m => m.text).join(' ');
@@ -4255,6 +4441,9 @@ function toggleTurnCoachTab(turnKey, tabName) {
 }
 
 function renderSpeaking(v) {
+  if (typeof isNonGoogleSpeechBrowserV18 === 'function' && isNonGoogleSpeechBrowserV18() && typeof window.prewarmWhisperSttModelV18 === 'function') {
+    window.prewarmWhisperSttModelV18().catch(() => {});
+  }
   const cefrs = ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   const sortedAll = [...state.speakingList].sort((a, b) => (a.difficulty || 0) - (b.difficulty || 0));
 
@@ -8617,122 +8806,783 @@ function renderSystemBracketPreviewV16(bracket, me) {
     </div>`;
 }
 
+// =========================================================================
+// v15.9 ĐỒNG BỘ ẢNH ĐẠI DIỆN ĐA THIẾT BỊ + Ô THÊM MÀN HÌNH CHÍNH + ĐỐI KHÁNG 1v1 (SO SÁNH DỮ LIỆU & CHAT 1-1)
+// =========================================================================
+const AVATAR_CLOUD_MAP_KEY_V19 = 'tamn-avatars19-1939eb1958fd';
+const DUEL_CHAT_WSS_URL_V19 = 'wss://broker.emqx.io:8084/mqtt';
+const DUEL_CHAT_WSS_PREFIX_V19 = 'tamn_duel_chat_v19_1939eb1958fd';
+
+function getTextDbBaseV19() {
+  return (window.TAMN_CLOUD_CONFIG && window.TAMN_CLOUD_CONFIG.textDbBase) || 'https://textdb.dev/api/data';
+}
+
+function avatarUserSlugV19(uname) {
+  return String(uname || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 40);
+}
+
+function getLocalAvatarsMapV19() {
+  const raw = loadJson('tamn_avatars_map_v19', {});
+  return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+}
+
+function saveLocalAvatarsMapV19(mapObj) {
+  if (!mapObj || typeof mapObj !== 'object') return;
+  saveJson('tamn_avatars_map_v19', mapObj);
+  if (typeof openUserVaultDb === 'function') {
+    openUserVaultDb().then(db => {
+      try { db.transaction('kv', 'readwrite').objectStore('kv').put(mapObj, 'avatarsMapV19'); } catch {}
+    }).catch(() => {});
+  }
+}
+
+window.resolveUserAvatarUrlV19 = function (u) {
+  if (!u) return '';
+  if (typeof u === 'string') {
+    const map = getLocalAvatarsMapV19();
+    const rec = map[String(u).trim().toLowerCase()];
+    return (rec && rec.d) || '';
+  }
+  const uname = String(u.username || '').trim().toLowerCase();
+  const map = getLocalAvatarsMapV19();
+  const cached = uname ? map[uname] : null;
+  if (cached && cached.d) {
+    // Luôn ưu tiên bản có timestamp mới hơn (hoặc khi u.avatar đang rỗng trên thiết bị mới)
+    if (!u.avatar || Number(cached.ts || 0) >= Number(u.avatarUpdatedAt || 0)) {
+      u.avatar = cached.d;
+      return cached.d;
+    }
+  }
+  if (u.avatar && uname && (!cached || !cached.d)) {
+    map[uname] = { d: u.avatar, ts: Number(u.avatarUpdatedAt || Date.now()) };
+    saveLocalAvatarsMapV19(map);
+  }
+  return u.avatar || '';
+};
+
+// Nén mọi ảnh đại diện (kể cả ảnh chụp điện thoại 5MB–10MB) về chuẩn vuông 160x160 sắc nét (~5KB WebP)
+window.compressImageToAvatarV19 = function (srcDataUrl, size = 160) {
+  return new Promise((resolve) => {
+    if (!srcDataUrl) { resolve(''); return; }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const cvs = document.createElement('canvas');
+        cvs.width = size;
+        cvs.height = size;
+        const ctx = cvs.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        try { ctx.imageSmoothingQuality = 'high'; } catch {}
+        const side = Math.min(img.width || size, img.height || size);
+        const sx = Math.max(0, Math.floor(((img.width || size) - side) / 2));
+        const sy = Math.max(0, Math.floor(((img.height || size) - side) / 2));
+        ctx.fillStyle = '#0f766e';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        let out = cvs.toDataURL('image/webp', 0.78);
+        if (!out || out.indexOf('data:image/webp') !== 0 || out.length > 22000) {
+          out = cvs.toDataURL('image/jpeg', 0.76);
+        }
+        resolve(out);
+      } catch {
+        resolve(srcDataUrl.length < 25000 ? srcDataUrl : '');
+      }
+    };
+    img.onerror = () => resolve(srcDataUrl.length < 25000 ? srcDataUrl : '');
+    img.src = srcDataUrl;
+  });
+};
+
+async function textDbGetJsonV19(key, timeoutMs = 4500) {
+  const ctrl = new AbortController();
+  const tm = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(`${getTextDbBaseV19()}/${key}?t=${Date.now()}`, { cache: 'no-store', signal: ctrl.signal });
+    clearTimeout(tm);
+    if (!r.ok) return null;
+    const txt = (await r.text()).trim();
+    return txt ? JSON.parse(txt) : null;
+  } catch {
+    clearTimeout(tm);
+    return null;
+  }
+}
+
+async function textDbPutJsonV19(key, obj, timeoutMs = 5000) {
+  const ctrl = new AbortController();
+  const tm = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(`${getTextDbBaseV19()}/${key}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(obj),
+      signal: ctrl.signal
+    });
+    clearTimeout(tm);
+    return r.ok;
+  } catch {
+    clearTimeout(tm);
+    return false;
+  }
+}
+
+function applyAvatarsMapToMemoryV19(mapObj) {
+  if (!mapObj || typeof mapObj !== 'object') return false;
+  let changed = false;
+  (state.users || []).forEach(u => {
+    if (!u || !u.username) return;
+    const k = String(u.username).trim().toLowerCase();
+    const rec = mapObj[k];
+    if (rec && rec.d && rec.d !== u.avatar && Number(rec.ts || 0) >= Number(u.avatarUpdatedAt || 0)) {
+      u.avatar = rec.d;
+      u.avatarUpdatedAt = Number(rec.ts || Date.now());
+      changed = true;
+    }
+  });
+  if (state.currentUser && state.currentUser.username) {
+    const ck = String(state.currentUser.username).trim().toLowerCase();
+    const crec = mapObj[ck];
+    if (crec && crec.d && crec.d !== state.currentUser.avatar && Number(crec.ts || 0) >= Number(state.currentUser.avatarUpdatedAt || 0)) {
+      state.currentUser.avatar = crec.d;
+      state.currentUser.avatarUpdatedAt = Number(crec.ts || Date.now());
+      if (state.currentUser.isAdmin) localStorage.setItem('tamn_admin_avatar_v1', crec.d);
+      changed = true;
+    }
+  }
+  if (changed) {
+    saveJson('tamn_real_users_v1', state.users);
+    if (typeof syncChromeUi === 'function') syncChromeUi();
+  }
+  return changed;
+}
+
+window.pushUserAvatarToCloudV19 = async function (username, avatarDataUrl) {
+  const uname = String(username || '').trim().toLowerCase();
+  if (!uname || !avatarDataUrl) return false;
+  const compressed = avatarDataUrl.length > 18000
+    ? await window.compressImageToAvatarV19(avatarDataUrl, 160)
+    : avatarDataUrl;
+  if (!compressed) return false;
+
+  const nowTs = Date.now();
+  const localMap = getLocalAvatarsMapV19();
+  localMap[uname] = { d: compressed, ts: nowTs };
+  saveLocalAvatarsMapV19(localMap);
+  applyAvatarsMapToMemoryV19(localMap);
+
+  if (typeof isCloudEnabled === 'function' && !isCloudEnabled()) return true;
+
+  const slug = avatarUserSlugV19(uname);
+  const entry = { u: uname, d: compressed, ts: nowTs };
+  const mergeGlobalTask = (async () => {
+    const remoteMap = (await textDbGetJsonV19(AVATAR_CLOUD_MAP_KEY_V19, 4500)) || {};
+    const nextMap = (remoteMap && typeof remoteMap === 'object' && !Array.isArray(remoteMap)) ? remoteMap : {};
+    Object.entries(localMap).forEach(([k, v]) => {
+      if (!v || !v.d || v.d.length > 26000) return;
+      if (!nextMap[k] || Number(v.ts || 0) >= Number(nextMap[k].ts || 0)) {
+        nextMap[k] = { d: v.d, ts: Number(v.ts || nowTs) };
+      }
+    });
+    nextMap[uname] = { d: compressed, ts: nowTs };
+    saveLocalAvatarsMapV19(nextMap);
+    applyAvatarsMapToMemoryV19(nextMap);
+    return await textDbPutJsonV19(AVATAR_CLOUD_MAP_KEY_V19, nextMap, 5500);
+  })();
+
+  await Promise.allSettled([
+    textDbPutJsonV19(`tamn-av19-${slug}`, entry, 4500),
+    mergeGlobalTask
+  ]);
+
+  const cfg = window.TAMN_CLOUD_CONFIG || {};
+  if (cfg.realtimePushTopic) {
+    fetch(`https://ntfy.sh/${cfg.realtimePushTopic}`, {
+      method: 'POST',
+      body: JSON.stringify({ sender: CLIENT_INSTANCE_ID, ts: nowTs, avUser: uname })
+    }).catch(() => {});
+  }
+  return true;
+};
+
+let _avSyncBusyV19 = false;
+window.syncAvatarsWithCloudV19 = async function (specificUsername = '') {
+  if (_avSyncBusyV19 && !specificUsername) return false;
+  if (typeof isCloudEnabled === 'function' && !isCloudEnabled()) return false;
+  _avSyncBusyV19 = true;
+  try {
+    const localMap = getLocalAvatarsMapV19();
+    let needPushLocal = false;
+
+    // 1. Tự động nén & đưa mọi ảnh đại diện sẵn có trên máy (kể cả ảnh Admin trên điện thoại) vào kho đồng bộ!
+    const allLocalCandidates = [...(state.users || [])];
+    if (state.currentUser) allLocalCandidates.push(state.currentUser);
+    for (const u of allLocalCandidates) {
+      if (!u || !u.username || !u.avatar) continue;
+      const uk = String(u.username).trim().toLowerCase();
+      if (u.avatar.length > 20000) {
+        u.avatar = await window.compressImageToAvatarV19(u.avatar, 160);
+        if (u.isAdmin && u.avatar) localStorage.setItem('tamn_admin_avatar_v1', u.avatar);
+      }
+      if (u.avatar && u.avatar.length <= 25000 && (!localMap[uk] || !localMap[uk].d)) {
+        localMap[uk] = { d: u.avatar, ts: Number(u.avatarUpdatedAt || Date.now()) };
+        needPushLocal = true;
+      }
+    }
+
+    // 2. Tải bản đồ ảnh đại diện toàn hệ thống (cho BXH Top 1..N, Giao lưu, Đối kháng) + khóa riêng nếu mới đăng nhập
+    const tasks = [textDbGetJsonV19(AVATAR_CLOUD_MAP_KEY_V19, 4500)];
+    const specClean = String(specificUsername || (state.currentUser && state.currentUser.username) || '').trim().toLowerCase();
+    if (specClean) {
+      tasks.push(textDbGetJsonV19(`tamn-av19-${avatarUserSlugV19(specClean)}`, 4000));
+    }
+    const [remoteGlobal, remoteSingle] = await Promise.all(tasks);
+
+    const mergedMap = { ...localMap };
+    if (remoteGlobal && typeof remoteGlobal === 'object' && !Array.isArray(remoteGlobal)) {
+      Object.entries(remoteGlobal).forEach(([k, v]) => {
+        if (!v || !v.d) return;
+        const lk = String(k).trim().toLowerCase();
+        if (!mergedMap[lk] || Number(v.ts || 0) >= Number(mergedMap[lk].ts || 0)) {
+          mergedMap[lk] = { d: v.d, ts: Number(v.ts || 0) };
+        } else if (mergedMap[lk] && Number(mergedMap[lk].ts || 0) > Number(v.ts || 0)) {
+          needPushLocal = true;
+        }
+      });
+    } else if (Object.keys(localMap).length > 0) {
+      needPushLocal = true;
+    }
+
+    if (remoteSingle && remoteSingle.u && remoteSingle.d) {
+      const sk = String(remoteSingle.u).trim().toLowerCase();
+      if (!mergedMap[sk] || Number(remoteSingle.ts || 0) >= Number(mergedMap[sk].ts || 0)) {
+        mergedMap[sk] = { d: remoteSingle.d, ts: Number(remoteSingle.ts || 0) };
+      }
+    }
+
+    saveLocalAvatarsMapV19(mergedMap);
+    const uiChanged = applyAvatarsMapToMemoryV19(mergedMap);
+
+    if (needPushLocal) {
+      textDbPutJsonV19(AVATAR_CLOUD_MAP_KEY_V19, mergedMap, 5000).catch(() => {});
+    }
+
+    if (uiChanged && !(typeof _uMicV16 !== 'undefined' && _uMicV16.active)) {
+      if (['home', 'leaderboard', 'duel', 'settings', 'admin'].includes(state.nav)) {
+        render();
+      } else if (state.nav === 'lounge' && typeof renderLounge === 'function') {
+        const v = document.getElementById('view');
+        if (v) renderLounge(v);
+      }
+    }
+    return uiChanged;
+  } catch {
+    return false;
+  } finally {
+    _avSyncBusyV19 = false;
+  }
+};
+
+// -------------------------------------------------------------------------
+// Ô THÊM ỨNG DỤNG VÀO MÀN HÌNH CHÍNH (PWA ADD TO HOME SCREEN CARD & GUIDE MODAL)
+// -------------------------------------------------------------------------
+function isRunningStandalonePwaV19() {
+  try {
+    return Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true
+    );
+  } catch {
+    return false;
+  }
+}
+
+window.dismissHomePwaCardTempV19 = function () {
+  try { sessionStorage.setItem('tamn_hide_pwa_card_sess', '1'); } catch {}
+  const el = document.getElementById('tamn-add-home-card');
+  if (el) el.remove();
+};
+
+window.refreshPwaInstallBannersV19 = function () {
+  const btn = document.getElementById('pwa-primary-install-btn');
+  if (btn && window._deferredPwaPrompt) {
+    btn.innerHTML = '📲 Cài đặt ngay ra Màn hình chính (1 chạm)';
+  }
+};
+
+window.renderAddHomeScreenCardV19 = function (compact = false) {
+  if (isRunningStandalonePwaV19()) return '';
+  if (!compact) {
+    try { if (sessionStorage.getItem('tamn_hide_pwa_card_sess') === '1') return ''; } catch {}
+  }
+  const hasPrompt = Boolean(window._deferredPwaPrompt);
+  return `
+    <div id="tamn-add-home-card" class="rounded-3xl p-4 sm:p-5 border-2 border-teal-400 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3.5" style="background:linear-gradient(135deg,#f0fdfa 0%,#e0f2fe 100%);">
+      <div class="flex items-center gap-3.5 min-w-0">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-teal-700 text-white p-1.5 shadow-lg shrink-0 flex items-center justify-center">
+          ${typeof hippoCowSvg === 'function' ? hippoCowSvg('w-full h-full') : '📲'}
+        </div>
+        <div class="min-w-0 space-y-0.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2 py-0.5 rounded-full bg-teal-700 text-white text-[10px] font-black uppercase">📲 Ứng dụng Màn hình chính</span>
+            <span class="text-[10px] font-extrabold text-sky-800">Android • iPhone • Cốc Cốc • Máy tính</span>
+          </div>
+          <div class="font-black text-sm sm:text-base text-slate-900 truncate">Thêm "Tiếng Anh Mỗi Ngày" vào Màn Hình Chính</div>
+          <p class="text-xs text-slate-600 leading-snug">Mở nhanh 1 chạm toàn màn hình như App thật, giữ nguyên tài khoản & đồng bộ ảnh đại diện trên mọi thiết bị.</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="pwa-primary-install-btn" type="button" onclick="triggerAddToHomeScreenV19()" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-black cursor-pointer shadow-md transition">
+          ${hasPrompt ? '📲 Thêm vào Màn hình chính (1 chạm)' : '➕ Thêm vào Màn hình chính'}
+        </button>
+        ${!compact ? `<button type="button" onclick="dismissHomePwaCardTempV19()" title="Ẩn tạm" class="px-2.5 py-2.5 rounded-xl bg-white/80 hover:bg-white text-slate-500 text-xs font-bold border border-slate-200 cursor-pointer">✕</button>` : ''}
+      </div>
+    </div>`;
+};
+
+window.triggerAddToHomeScreenV19 = async function () {
+  if (isRunningStandalonePwaV19()) {
+    notify('✅ Bạn đang mở trực tiếp từ biểu tượng Màn hình chính rồi!');
+    return;
+  }
+  if (window._deferredPwaPrompt) {
+    try {
+      const promptEvent = window._deferredPwaPrompt;
+      window._deferredPwaPrompt = null;
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice && choice.outcome === 'accepted') {
+        notify('🎉 Đã thêm ứng dụng "Tiếng Anh Mỗi Ngày" ra Màn hình chính thành công!');
+        window.dismissHomePwaCardTempV19();
+        return;
+      }
+    } catch {}
+  }
+
+  // Hiển thị hộp thoại hướng dẫn trực quan tự nhận diện đúng trình duyệt (Cốc Cốc / Safari iPhone / Chrome)
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isCocCoc = /coc_coc|coccoc/i.test(ua);
+  let stepsHtml = '';
+  if (isIOS) {
+    stepsHtml = `
+      <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 space-y-2 text-slate-800">
+        <div class="font-black text-sky-900">🍎 Cách thêm trên iPhone / iPad (Safari / Chrome):</div>
+        <div><strong>Bước 1:</strong> Bấm nút <strong>Chia sẻ (biểu tượng ô vuông có mũi tên lên ⬆️)</strong> ở thanh công cụ trình duyệt.</div>
+        <div><strong>Bước 2:</strong> Cuộn xuống và bấm chọn <strong>"➕ Thêm vào MH chính" (Add to Home Screen)</strong>.</div>
+        <div><strong>Bước 3:</strong> Bấm chữ <strong>"Thêm" (Add)</strong> ở góc trên bên phải — biểu tượng linh vật sẽ hiện ngay trên màn hình chính!</div>
+      </div>`;
+  } else if (isCocCoc) {
+    stepsHtml = `
+      <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2 text-slate-800">
+        <div class="font-black text-emerald-900">🦁 Cách thêm nhanh trên trình duyệt Cốc Cốc:</div>
+        <div><strong>Bước 1:</strong> Bấm biểu tượng <strong>Menu 3 gạch (☰) hoặc 3 chấm (⋮)</strong> ở góc dưới / góc trên màn hình Cốc Cốc.</div>
+        <div><strong>Bước 2:</strong> Chọn mục <strong>"📲 Thêm vào màn hình chính"</strong> (hoặc <strong>"Cài đặt ứng dụng"</strong>).</div>
+        <div><strong>Bước 3:</strong> Bấm <strong>"Thêm"</strong> để đưa biểu tượng <strong>Tiếng Anh Mỗi Ngày</strong> ra ngoài màn hình điện thoại!</div>
+      </div>`;
+  } else {
+    stepsHtml = `
+      <div class="p-3.5 rounded-2xl bg-teal-50 border border-teal-200 space-y-2 text-slate-800">
+        <div class="font-black text-teal-900">📱 Cách thêm nhanh trên Android / Máy tính (Chrome • Edge):</div>
+        <div><strong>Bước 1:</strong> Bấm biểu tượng <strong>Menu 3 chấm (⋮)</strong> ở góc trên bên phải trình duyệt (hoặc biểu tượng <strong>📥 Cài đặt</strong> trên thanh địa chỉ).</div>
+        <div><strong>Bước 2:</strong> Chọn <strong>"📲 Thêm vào màn hình chính"</strong> hoặc <strong>"Cài đặt ứng dụng"</strong>.</div>
+        <div><strong>Bước 3:</strong> Bấm <strong>"Cài đặt / Thêm"</strong> để mở nhanh 1 chạm ngay từ màn hình chính!</div>
+      </div>`;
+  }
+
+  let modal = document.getElementById('pwa-install-guide-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'pwa-install-guide-modal';
+    modal.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-[2px]';
+    document.body.appendChild(modal);
+  }
+  modal.innerHTML = `
+    <div class="bg-white rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl border-2 border-teal-500 text-xs">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-teal-700 p-1.5 shrink-0">${typeof hippoCowSvg === 'function' ? hippoCowSvg('w-full h-full') : '📲'}</div>
+          <div>
+            <span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-extrabold">📲 MÀN HÌNH CHÍNH</span>
+            <h3 class="text-base font-black text-slate-900 mt-0.5">Thêm Ứng Dụng Ra Màn Hình Chính</h3>
+          </div>
+        </div>
+        <button type="button" onclick="closeModal('pwa-install-guide-modal')" class="px-2.5 py-1 rounded-lg bg-slate-100 font-bold cursor-pointer">✕</button>
+      </div>
+      ${stepsHtml}
+      <div class="flex justify-end">
+        <button type="button" onclick="closeModal('pwa-install-guide-modal')" class="px-5 py-2.5 rounded-xl bg-teal-700 text-white font-extrabold cursor-pointer">👍 Đã hiểu</button>
+      </div>
+    </div>`;
+  modal.classList.remove('hidden');
+};
+
+// =========================================================================
+// v15.9 ĐỐI KHÁNG 1 vs 1 — CHỈ SO SÁNH DỮ LIỆU HỌC TẬP THỰC TẾ + CHAT 1–1 (KHÔNG GAME TRẮC NGHIỆM)
+// Hệ thống tự động ghép cân sức 100% (kể cả Admin không được chọn đối thủ)
+// So sánh trực diện: (1) Làm bài • (2) Học bài • (3) Chuỗi đăng nhập (+ Hạng Top) & Khung Chat 1–1 đồng bộ đám mây!
+// =========================================================================
+const _duelChatV19 = {
+  pairKey: '',
+  msgs: [],
+  seenIds: new Set(),
+  mqtt: null,
+  pollTimer: null,
+  loading: false
+};
+
+function makeDuelPairKeyV19(uA, uB) {
+  const a = avatarUserSlugV19(uA);
+  const b = avatarUserSlugV19(uB);
+  if (!a || !b) return '';
+  return [a, b].sort().join('__');
+}
+
+window.leaveDuelV16Cleanup = function () {
+  clearInterval(_duelChatV19.pollTimer);
+  _duelChatV19.pollTimer = null;
+  if (_duelChatV19.mqtt) {
+    try { _duelChatV19.mqtt.end(true); } catch {}
+    _duelChatV19.mqtt = null;
+  }
+  _duelChatV19.pairKey = '';
+};
+
+function renderDuelChatMessagesListOnlyV19() {
+  const box = document.getElementById('duel-1v1-chat-list');
+  if (!box) return;
+  const meUname = state.currentUser ? String(state.currentUser.username).toLowerCase() : '';
+  if (!_duelChatV19.msgs.length) {
+    box.innerHTML = `<div class="text-center text-slate-400 py-8">💬 Chưa có tin nhắn nào giữa hai bạn. Hãy gửi lời chào hoặc rủ đối thủ cùng đua chuỗi học bài hôm nay nhé!</div>`;
+    return;
+  }
+  box.innerHTML = _duelChatV19.msgs.map(m => {
+    const isMe = String(m.u || '').toLowerCase() === meUname;
+    const senderObj = isMe
+      ? state.currentUser
+      : ((state.users || []).find(x => String(x.username || '').toLowerCase() === String(m.u || '').toLowerCase()) || { username: m.u, name: m.n || m.u, avatar: m.av || '', color: '#ea580c' });
+    return `
+      <div class="flex items-end gap-2 ${isMe ? 'flex-row-reverse' : ''}">
+        ${avatarHtml(senderObj, 30)}
+        <div class="max-w-[78%] px-3.5 py-2 rounded-2xl ${isMe ? 'bg-teal-600 text-white rounded-br-sm' : 'bg-white border border-slate-200 text-slate-900 rounded-bl-sm'} shadow-xs">
+          <div class="text-[10px] font-bold ${isMe ? 'text-teal-100' : 'text-slate-500'} flex items-center gap-1.5">
+            <span>${escapeHtml(m.n || m.u || 'Học viên')}</span>
+            ${m.time ? `<span class="opacity-75">• ${escapeHtml(m.time)}</span>` : ''}
+          </div>
+          <div class="text-xs font-medium break-words mt-0.5">${escapeHtml(m.text || '')}</div>
+        </div>
+      </div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+function mergeDuelChatListV19(incomingArr) {
+  if (!Array.isArray(incomingArr)) return false;
+  let added = false;
+  incomingArr.forEach(m => {
+    if (!m || !m.id || !m.text) return;
+    if (_duelChatV19.seenIds.has(m.id)) return;
+    _duelChatV19.seenIds.add(m.id);
+    _duelChatV19.msgs.push(m);
+    added = true;
+  });
+  if (added) {
+    _duelChatV19.msgs.sort((a, b) => Number(a.ts || 0) - Number(b.ts || 0));
+    if (_duelChatV19.msgs.length > 80) _duelChatV19.msgs = _duelChatV19.msgs.slice(-80);
+    if (_duelChatV19.pairKey) {
+      saveJson(`tamn_duelchat_loc_${_duelChatV19.pairKey}`, _duelChatV19.msgs);
+    }
+  }
+  return added;
+}
+
+async function pullDuelChatHistoryV19(pairKey) {
+  if (!pairKey) return;
+  const cloudKey = `tamn-duelchat19-${pairKey}`;
+  const data = await textDbGetJsonV19(cloudKey, 4000);
+  if (state.nav !== 'duel' || _duelChatV19.pairKey !== pairKey) return;
+  if (data && Array.isArray(data.msgs)) {
+    if (mergeDuelChatListV19(data.msgs)) {
+      renderDuelChatMessagesListOnlyV19();
+    }
+  }
+}
+
+function ensureDuelPairChatConnectedV19(me, opp) {
+  if (!me || !opp || !me.username || !opp.username) return;
+  const pk = makeDuelPairKeyV19(me.username, opp.username);
+  if (!pk) return;
+  if (_duelChatV19.pairKey !== pk) {
+    window.leaveDuelV16Cleanup();
+    _duelChatV19.pairKey = pk;
+    _duelChatV19.msgs = [];
+    _duelChatV19.seenIds = new Set();
+    const cached = loadJson(`tamn_duelchat_loc_${pk}`, []);
+    mergeDuelChatListV19(cached);
+    pullDuelChatHistoryV19(pk);
+
+    try {
+      if (typeof mqtt !== 'undefined') {
+        const cli = mqtt.connect(DUEL_CHAT_WSS_URL_V19, {
+          clientId: 'tamndc_' + Math.random().toString(36).slice(2, 10),
+          clean: true,
+          keepalive: 25,
+          reconnectPeriod: 2000
+        });
+        _duelChatV19.mqtt = cli;
+        const topic = `${DUEL_CHAT_WSS_PREFIX_V19}/${pk}`;
+        cli.on('connect', () => {
+          if (state.nav !== 'duel' || _duelChatV19.pairKey !== pk) { try { cli.end(true); } catch {} return; }
+          try { cli.subscribe(topic, { qos: 0 }); } catch {}
+        });
+        cli.on('message', (_t, payload) => {
+          try {
+            const msg = JSON.parse(new TextDecoder().decode(payload));
+            if (mergeDuelChatListV19([msg])) renderDuelChatMessagesListOnlyV19();
+          } catch {}
+        });
+      }
+    } catch {}
+
+    _duelChatV19.pollTimer = setInterval(() => {
+      if (state.nav !== 'duel' || _duelChatV19.pairKey !== pk) {
+        clearInterval(_duelChatV19.pollTimer);
+        return;
+      }
+      pullDuelChatHistoryV19(pk);
+    }, 6000);
+  }
+}
+
+window.sendDuelChatMsgV19 = async function (e) {
+  if (e) e.preventDefault();
+  const me = state.currentUser;
+  const opp = state.duelOpponent;
+  if (!me) { openAuth('login'); return; }
+  if (!opp) { notify('⏳ Chưa có đối thủ được ghép để nhắn tin.'); return; }
+  const inp = document.getElementById('duel-1v1-chat-inp');
+  const txt = String((inp && inp.value) || '').trim();
+  if (!txt) return;
+  if (inp) inp.value = '';
+
+  const pk = makeDuelPairKeyV19(me.username, opp.username);
+  const now = new Date();
+  const msg = {
+    id: 'dc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+    u: me.username,
+    n: me.name,
+    av: (window.resolveUserAvatarUrlV19(me) || '').slice(0, 22000),
+    text: txt.slice(0, 400),
+    time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+    ts: Date.now()
+  };
+
+  mergeDuelChatListV19([msg]);
+  renderDuelChatMessagesListOnlyV19();
+
+  if (_duelChatV19.mqtt && _duelChatV19.mqtt.connected) {
+    try {
+      _duelChatV19.mqtt.publish(`${DUEL_CHAT_WSS_PREFIX_V19}/${pk}`, JSON.stringify(msg), { qos: 0 });
+    } catch {}
+  }
+
+  // Lưu bền vững lên Đám mây để đối thủ vào sau trên điện thoại/máy tính vẫn đọc được đầy đủ!
+  const cloudKey = `tamn-duelchat19-${pk}`;
+  try {
+    const remote = await textDbGetJsonV19(cloudKey, 4000);
+    if (remote && Array.isArray(remote.msgs)) mergeDuelChatListV19(remote.msgs);
+    await textDbPutJsonV19(cloudKey, { pk, updatedAt: Date.now(), msgs: _duelChatV19.msgs.slice(-60) }, 4500);
+    renderDuelChatMessagesListOnlyV19();
+  } catch {}
+};
+
+function renderComparisonBarRowV19({ icon, title, subtitle, myLabel, opLabel, myRaw, opRaw }) {
+  const a = Math.max(0, Number(myRaw) || 0);
+  const b = Math.max(0, Number(opRaw) || 0);
+  const sum = a + b;
+  const myPct = sum > 0 ? Math.round((a / sum) * 100) : 50;
+  const opPct = 100 - myPct;
+  const lead = a > b ? 'me' : (b > a ? 'op' : 'tie');
+  return `
+    <div class="p-4 rounded-2xl bg-[var(--content)] border border-[var(--border)] space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="font-black text-xs sm:text-sm text-slate-900">${icon} ${title}</div>
+          <div class="text-[11px] text-slate-500">${subtitle}</div>
+        </div>
+        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${lead === 'me' ? 'bg-teal-100 text-teal-800' : lead === 'op' ? 'bg-orange-100 text-orange-800' : 'bg-slate-200 text-slate-700'}">
+          ${lead === 'me' ? '🔥 Bạn đang dẫn trước' : lead === 'op' ? '⚡ Đối thủ đang dẫn trước' : '🤝 Đang ngang bằng'}
+        </span>
+      </div>
+      <div class="flex items-center justify-between text-xs font-mono font-black">
+        <span class="text-teal-700">${myLabel}</span>
+        <span class="text-orange-600">${opLabel}</span>
+      </div>
+      <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden flex">
+        <div class="h-full bg-teal-600 transition-all duration-300" style="width:${myPct}%"></div>
+        <div class="h-full bg-orange-500 transition-all duration-300" style="width:${opPct}%"></div>
+      </div>
+    </div>`;
+}
+
 function renderDuel(v) {
   const me = state.currentUser;
-  const d = duelV16State();
   const bracket = computeGlobalSystemDuelBracketV16();
   const autoAssigned = me ? systemAutoAssignOpponentV16() : null;
-  const opp = (d.phase !== 'idle' && d.opp) ? d.opp : (autoAssigned ? autoAssigned.partner : null);
+  const opp = autoAssigned ? autoAssigned.partner : null;
 
-  const playerBox = (u, isMe, scoreHtml) => {
-    const m = u ? getDuelMetricsV16(u, bracket.rankInfo) : null;
+  if (me && opp) {
+    ensureDuelPairChatConnectedV19(me, opp);
+  }
+
+  const myM = me ? getDuelMetricsV16(me, bracket.rankInfo) : null;
+  const opM = opp ? getDuelMetricsV16(opp, bracket.rankInfo) : null;
+
+  const playerBox = (u, isMe, m) => {
     return `
-      <div class="p-4 rounded-2xl bg-[var(--content)] ${isMe ? 'border-2 border-teal-500' : 'border-2 border-orange-400/80'} flex flex-col items-center gap-1.5">
+      <div class="p-5 rounded-3xl bg-[var(--content)] ${isMe ? 'border-2 border-teal-500' : 'border-2 border-orange-400/85'} flex flex-col items-center gap-2 shadow-xs">
         ${u ? `
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isMe ? 'bg-teal-100 text-teal-800' : 'bg-orange-100 text-orange-800'}">${isMe ? '🙋 BẠN' : '🤖 HỆ THỐNG TỰ GHÉP'}</span>
-          ${avatarHtml(u, 56)}
-          <div class="font-bold text-sm">${nameWithBadge(u)}</div>
-          ${u.accountCode ? `<div class="text-[10px] font-mono text-[var(--muted-foreground)]">ID: ${escapeHtml(u.accountCode)}</div>` : ''}
-          ${m ? `<div class="px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-300 font-mono text-[11px] font-black">⚡ ${m.mmr} MMR • ${formatTopRankLabelV16(m, u)}</div>` : ''}
-          ${scoreHtml}
-        ` : `<div class="text-3xl">⏳</div><div class="text-xs text-[var(--muted-foreground)]">${isMe ? 'Đăng nhập để hệ thống tự ghép' : 'Đang chờ có học viên thứ 2'}</div>`}
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${isMe ? 'bg-teal-100 text-teal-800' : 'bg-orange-100 text-orange-800'}">${isMe ? '🙋 BẠN' : '🤖 ĐỐI THỦ HỆ THỐNG TỰ GHÉP'}</span>
+          <div class="ring-4 ${isMe ? 'ring-teal-400/50' : 'ring-orange-400/50'} rounded-full">${avatarHtml(u, 68)}</div>
+          <div class="font-black text-sm sm:text-base text-slate-900">${nameWithBadge(u)}</div>
+          ${u.accountCode ? `<div class="text-[11px] font-mono text-[var(--muted-foreground)]">ID: ${escapeHtml(u.accountCode)}</div>` : ''}
+          ${m ? `
+            <div class="px-3 py-1 rounded-full bg-slate-900 text-amber-300 font-mono text-[11px] font-black">
+              ⚡ Điểm năng lực: ${m.mmr} • ${formatTopRankLabelV16(m, u)}
+            </div>
+            <div class="text-[11px] font-semibold text-slate-600">
+              📝 ${m.exercises} bài làm • 📚 ${m.studyParts} phần học • 🔥 Streak ${m.streak}
+            </div>
+          ` : ''}
+        ` : `<div class="text-4xl">⏳</div><div class="text-xs text-[var(--muted-foreground)]">${isMe ? 'Đăng nhập để hệ thống tự ghép & so sánh' : 'Đang chờ có học viên thứ 2 trên hệ thống'}</div>`}
       </div>`;
   };
 
-  let mainBtn = '';
-  if (!me) {
-    mainBtn = `<button onclick="openAuth('login')" class="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-white font-extrabold cursor-pointer shadow">🔐 Đăng nhập để Hệ thống Tự Ghép</button>`;
-  } else if (d.phase === 'queue') {
-    mainBtn = `<button disabled class="px-5 py-2.5 rounded-xl text-white font-extrabold animate-pulse" style="background:#d97706;">🔍 Hệ thống đang đồng bộ đối thủ cân sức...</button>`;
-  } else if (d.phase === 'pairing') {
-    mainBtn = `<button disabled class="px-5 py-2.5 rounded-xl text-white font-extrabold animate-pulse" style="background:#0284c7;">🤝 Đang vào phòng thi đấu trực tiếp...</button>`;
-  } else if (d.phase === 'play' || d.phase === 'waitop') {
-    mainBtn = `<span class="px-4 py-2 rounded-xl bg-rose-600 text-white font-extrabold">⚔️ Đang thi đấu 1 vs 1</span>`;
-  } else if (opp) {
-    mainBtn = `<button id="duel-start-btn" onclick="startSystemDuelMatchV16()" class="px-5 py-2.5 rounded-xl text-white font-extrabold cursor-pointer shadow-md hover:opacity-95 transition" style="background:#059669;">⚔️ Bắt Đầu Đấu 1 vs 1 Với Đối Thủ Hệ Thống Đã Ghép</button>`;
-  } else {
-    mainBtn = `<button id="duel-start-btn" disabled class="px-5 py-2.5 rounded-xl text-white font-extrabold opacity-50" style="background:#64748b;">⏳ Cần ít nhất 2 tài khoản để hệ thống tự ghép</button>`;
-  }
+  let overallBanner = '';
+  if (myM && opM) {
+    let myWinsCat = 0, opWinsCat = 0;
+    if (myM.exercises > opM.exercises) myWinsCat++; else if (opM.exercises > myM.exercises) opWinsCat++;
+    if ((myM.studyParts * 10 + myM.grind) > (opM.studyParts * 10 + opM.grind)) myWinsCat++; else if ((opM.studyParts * 10 + opM.grind) > (myM.studyParts * 10 + myM.grind)) opWinsCat++;
+    if ((myM.streak * 5 + myM.logins) > (opM.streak * 5 + opM.logins)) myWinsCat++; else if ((opM.streak * 5 + opM.logins) > (myM.streak * 5 + myM.logins)) opWinsCat++;
 
-  let battleHtml = '';
-  if (d.phase === 'play' || d.phase === 'waitop') {
-    const q = d.questions[d.idx];
-    const mine = d.myAns[d.idx];
-    battleHtml = `
-      <div class="travel-card p-5 space-y-4 text-xs border-2 border-teal-500">
-        <div class="flex flex-wrap justify-between items-center gap-2 font-bold">
-          <span>Câu ${Math.min(d.idx + 1, DUEL_V16_QUESTIONS)}/${DUEL_V16_QUESTIONS} • ${d.mode === 'live' ? '🟢 Đấu trực tiếp thời gian thực' : '⚡ Đấu với đối thủ hệ thống tự ghép (mô phỏng theo năng lực thật)'}</span>
-          <span id="duel-timer" class="font-mono text-rose-600 text-sm font-black">⏱️ ${d.timeLeft}s</span>
-        </div>
-        <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden"><div id="duel-timer-bar" class="h-full bg-rose-500 transition-all" style="width:${Math.round((d.timeLeft / DUEL_V16_SECONDS) * 100)}%"></div></div>
-        ${d.phase === 'waitop' ? `<div class="p-6 text-center font-bold">⏳ Bạn đã hoàn thành 10 câu! Đang chờ ${escapeHtml(d.opp ? d.opp.name : 'đối thủ')} nộp câu cuối...</div>` : q ? `
-        <div class="p-4 rounded-2xl bg-[var(--content)] text-center space-y-1">
-          <div class="text-2xl font-black">${escapeHtml(q.item.word)}</div>
-          <div class="font-mono text-[var(--muted-foreground)]">${escapeHtml(q.item.ipa || '')}</div>
-        </div>
-        <div class="grid gap-2">
-          ${q.opts.map((o, oi) => {
-            let cls = 'bg-[var(--content)] border-[var(--border)] hover:border-teal-500';
-            if (mine) {
-              if (o.word === q.item.word) cls = 'bg-emerald-100 border-emerald-500 text-emerald-900 font-bold';
-              else if (mine.picked === oi) cls = 'bg-rose-100 border-rose-500 text-rose-800';
-            }
-            return `<button onclick="answerDuelV16(${oi})" ${mine ? 'disabled' : ''} class="duel-opt text-left px-4 py-3 rounded-xl border font-semibold cursor-pointer ${cls}">${String.fromCharCode(65 + oi)}. ${escapeHtml(o.meaning)}</button>`;
-          }).join('')}
-        </div>` : ''}
-      </div>`;
-  } else if (d.phase === 'done' && d.result) {
-    const r = d.result;
-    battleHtml = `
-      <div class="travel-card p-6 text-center space-y-3 border-2 border-amber-400" id="duel-result">
-        <div class="text-4xl">${r.outcome === 'win' ? '🏆🎉' : r.outcome === 'draw' ? '🤝' : '💪📚'}</div>
-        <h2 class="text-xl font-black">${r.outcome === 'win' ? 'CHIẾN THẮNG CÂN SỨC!' : r.outcome === 'draw' ? 'HÒA KỊCH TÍNH!' : 'Sát nút — luyện thêm để bứt phá MMR!'}</h2>
-        <div class="font-mono text-sm">Bạn <strong>${r.my} đ</strong> (${r.myC}/${DUEL_V16_QUESTIONS} câu đúng) — ${escapeHtml(d.opp ? d.opp.name : 'Đối thủ')} <strong>${r.op} đ</strong> (${r.opC}/${DUEL_V16_QUESTIONS} câu đúng)</div>
-        <button onclick="resetDuelViewV16()" class="px-5 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-extrabold cursor-pointer">🔄 Tiếp tục về Sảnh Đối Kháng</button>
+    overallBanner = `
+      <div class="rounded-2xl p-3.5 text-center text-xs font-extrabold border ${myWinsCat > opWinsCat ? 'bg-teal-50 border-teal-300 text-teal-900' : opWinsCat > myWinsCat ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-indigo-50 border-indigo-200 text-indigo-900'}">
+        ${myWinsCat > opWinsCat
+          ? `🏆 Bạn đang dẫn trước <strong>${myWinsCat} – ${opWinsCat}</strong> hạng mục học tập so với <strong>${escapeHtml(opp.name)}</strong>! Hãy duy trì phong độ nhé!`
+          : opWinsCat > myWinsCat
+            ? `🔥 <strong>${escapeHtml(opp.name)}</strong> đang dẫn trước <strong>${opWinsCat} – ${myWinsCat}</strong> hạng mục! Hãy học thêm bài & làm đề để vượt lên ngay hôm nay!`
+            : `🤝 Hai bạn đang ngang tài ngang sức (<strong>${myWinsCat} – ${opWinsCat}</strong>)! Ai chăm học & làm bài hơn hôm nay sẽ vươn lên dẫn trước!`}
       </div>`;
   }
-
-  const inBattle = ['play', 'waitop', 'done'].includes(d.phase);
-  const myScoreHtml = inBattle
-    ? `<div class="text-lg font-mono font-black text-teal-700">${duelSumV16(d.myAns)} đ</div>`
-    : `<div class="text-xs font-mono text-teal-700 font-bold">Thắng ${me ? (me.duelWins || 0) : 0}/${me ? (me.duelMatches || 0) : 0} trận</div>`;
-  const opScoreHtml = inBattle
-    ? `<div id="duel-op-live" class="text-sm font-mono font-black text-orange-600">${duelSumV16(d.opAns)} đ • ${d.opAns.filter(Boolean).length}/${DUEL_V16_QUESTIONS} câu</div>`
-    : (opp ? `<div class="text-xs font-mono text-orange-700 font-bold">Thắng ${opp.duelWins || 0}/${opp.duelMatches || 0} trận</div>` : '');
 
   v.innerHTML = `
     <div class="max-w-4xl mx-auto space-y-4">
       <div class="flex flex-wrap justify-between items-center gap-3 bg-white rounded-3xl border border-slate-200 p-4 shadow-sm">
         <div class="space-y-1">
           <div class="flex flex-wrap gap-1.5">
-            <span id="duel-system-badge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">⚖️ HỆ THỐNG TỰ ĐỘNG GHÉP CÂN SỨC 100% — KHÔNG ĐƯỢC LỰA CHỌN ĐỐI THỦ (KỂ CẢ ADMIN)</span>
-            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">📊 Độ học • Làm bài • Đăng nhập • Top</span>
+            <span id="duel-system-badge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">⚖️ HỆ THỐNG TỰ ĐỘNG GHÉP CÂN SỨC 100% — KHÔNG AI ĐƯỢC CHỌN ĐỐI THỦ (KỂ CẢ ADMIN)</span>
+            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">📊 So sánh Học bài • Làm bài • Chuỗi đăng nhập & Chat 1–1</span>
           </div>
-          <h1 class="text-xl font-black text-slate-900">⚔️ Đối Kháng 1 vs 1 (Tự Động Ghép Theo Năng Lực Thực)</h1>
+          <h1 class="text-xl font-black text-slate-900">⚔️ Đối Kháng 1 vs 1 — So Sánh Dữ Liệu Học Tập & Trò Chuyện</h1>
         </div>
-        <div class="flex flex-wrap gap-2 text-xs">
-          ${mainBtn}
-        </div>
+        ${!me ? `<button onclick="openAuth('login')" class="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-white text-xs font-extrabold cursor-pointer shadow">🔐 Đăng nhập ngay</button>` : ''}
       </div>
 
+      <!-- 2 KHUNG ĐỐI ĐẦU CÓ ẢNH ĐẠI DIỆN ĐỒNG BỘ -->
       <div class="travel-card p-6 grid md:grid-cols-3 gap-4 items-center text-center">
-        ${playerBox(me, true, myScoreHtml)}
+        ${playerBox(me, true, myM)}
         <div class="flex flex-col items-center gap-2">
           <div class="w-14 h-14 rounded-full flex items-center justify-center font-black text-lg text-amber-200 border-2 border-amber-400 shadow-lg" style="background:linear-gradient(135deg,#0f172a,#ea580c);">VS</div>
-          <div class="text-[11px] font-extrabold text-slate-600">🔒 Ghép tự động bởi Hệ thống</div>
-          ${isAdmin() ? `<div class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[10px] font-extrabold text-rose-700">🛡️ Tài khoản Admin cũng do hệ thống tự ghép (không được chọn đối thủ)</div>` : ''}
+          <div class="text-[11px] font-extrabold text-slate-600">🔒 Cặp đấu tự động theo dữ liệu thực</div>
+          ${isAdmin() ? `<div class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[10px] font-extrabold text-rose-700">🛡️ Admin cũng do hệ thống tự ghép (không chọn tay)</div>` : ''}
         </div>
-        ${playerBox(opp, false, opScoreHtml)}
+        ${playerBox(opp, false, opM)}
       </div>
 
-      ${battleHtml}
-      ${me ? duelMetricsCardV16(me, opp, bracket.rankInfo) : ''}
+      ${overallBanner}
+
+      <!-- BẢNG SO SÁNH TRỰC DIỆN DỮ LIỆU LÀM BÀI • HỌC BÀI • CHUỖI ĐĂNG NHẬP (KHÔNG CÓ GAME TRẮC NGHIỆM) -->
+      ${me ? `
+        <div class="travel-card p-5 space-y-3.5 text-xs" id="duel-metrics-card">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+            <div>
+              <h2 class="font-black text-sm sm:text-base text-slate-900">📊 Bảng So Sánh Dữ Liệu Học Tập Thực Tế 1 vs 1</h2>
+              <p class="text-[11px] text-slate-500">Tự động cập nhật thời gian thực mỗi khi bạn hoặc đối thủ học bài mới, làm đề và đăng nhập hàng ngày.</p>
+            </div>
+            ${myM && opM ? `<span class="px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-900 font-mono font-extrabold text-[11px]">Độ lệch năng lực: ${Math.abs(myM.mmr - opM.mmr)} MMR</span>` : ''}
+          </div>
+
+          <div class="grid gap-3">
+            ${renderComparisonBarRowV19({
+              icon: '📝',
+              title: '1. Dữ liệu Làm bài tập & Đề thi',
+              subtitle: 'Tổng số bài Ngữ pháp, Đọc hiểu, Luyện nghe, Viết, Nói & Kiểm tra tuần đã hoàn thành',
+              myLabel: `🙋 Bạn: ${myM ? myM.exercises : 0} bài đã làm`,
+              opLabel: opp && opM ? `${escapeHtml(opp.name)}: ${opM.exercises} bài đã làm ⚔️` : 'Chờ đối thủ',
+              myRaw: myM ? myM.exercises : 0,
+              opRaw: opM ? opM.exercises : 0
+            })}
+
+            ${renderComparisonBarRowV19({
+              icon: '📚',
+              title: '2. Dữ liệu Học bài & Tích lũy từ vựng',
+              subtitle: 'Số phần Lộ trình / Khóa học đã chinh phục và điểm kinh nghiệm tích lũy',
+              myLabel: `🙋 Bạn: ${myM ? myM.studyParts : 0} phần học • ${myM ? myM.grind : 0} XP`,
+              opLabel: opp && opM ? `${escapeHtml(opp.name)}: ${opM.studyParts} phần học • ${opM.grind} XP ⚔️` : 'Chờ đối thủ',
+              myRaw: myM ? (myM.studyParts * 25 + myM.grind) : 0,
+              opRaw: opM ? (opM.studyParts * 25 + opM.grind) : 0
+            })}
+
+            ${renderComparisonBarRowV19({
+              icon: '🔥',
+              title: '3. Chuỗi ngày học (Streak) & Số lần đăng nhập',
+              subtitle: 'Độ kiên trì duy trì chuỗi học liên tiếp và tổng số lượt đăng nhập',
+              myLabel: `🙋 Bạn: 🔥 ${myM ? myM.streak : 0} ngày • 🔑 ${myM ? myM.logins : 1} lần đăng nhập`,
+              opLabel: opp && opM ? `${escapeHtml(opp.name)}: 🔥 ${opM.streak} ngày • 🔑 ${opM.logins} lần đăng nhập ⚔️` : 'Chờ đối thủ',
+              myRaw: myM ? (myM.streak * 5 + myM.logins) : 0,
+              opRaw: opM ? (opM.streak * 5 + opM.logins) : 0
+            })}
+
+            ${renderComparisonBarRowV19({
+              icon: '🏆',
+              title: '4. Vị trí trong Top Bảng Xếp Hạng',
+              subtitle: 'Điểm xếp hạng hiện tại trên Bảng xếp hạng học viên toàn hệ thống',
+              myLabel: `🙋 Bạn: ${formatTopRankLabelV16(myM, me)} (${myM ? myM.rankScore : 0}/100)`,
+              opLabel: opp && opM ? `${escapeHtml(opp.name)}: ${formatTopRankLabelV16(opM, opp)} (${opM.rankScore}/100) ⚔️` : 'Chờ đối thủ',
+              myRaw: myM ? myM.rankScore : 0,
+              opRaw: opM ? opM.rankScore : 0
+            })}
+          </div>
+        </div>
+      ` : ''}
+
+      <!-- KHUNG CHAT TRỰC TIẾP 1–1 GIỮA 2 ĐỐI THỦ ĐƯỢC GHÉP (CÓ ẢNH ĐẠI DIỆN & LƯU ĐÁM MÂY) -->
+      ${me && opp ? `
+        <div class="travel-card p-5 space-y-3 text-xs border-2 border-teal-500/60" id="duel-chat-box-card">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+            <div class="flex items-center gap-2.5">
+              ${avatarHtml(opp, 34)}
+              <div>
+                <div class="font-black text-sm text-slate-900">💬 Trò Chuyện 1–1 Với ${escapeHtml(opp.name)}</div>
+                <div class="text-[11px] text-emerald-700 font-semibold">🟢 Đồng bộ tin nhắn thời gian thực & lưu đám mây (đối thủ vào sau vẫn đọc được)</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="duel-1v1-chat-list" class="max-h-64 min-h-32 overflow-y-auto space-y-2.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200"></div>
+
+          <form onsubmit="sendDuelChatMsgV19(event)" class="flex gap-2">
+            <input id="duel-1v1-chat-inp" type="text" required maxlength="400" placeholder="Nhắn tin giao lưu, khích lệ hoặc hẹn giờ học cùng ${escapeHtml(opp.name)}..." class="flex-1 px-4 py-2.5 rounded-2xl bg-white border border-slate-300 focus:outline-none focus:border-teal-500 font-medium" />
+            <button type="submit" class="px-5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold cursor-pointer shadow-sm">Gửi ↵</button>
+          </form>
+        </div>
+      ` : ''}
+
       ${renderSystemBracketPreviewV16(bracket, me)}
     </div>`;
 
-  if (d.phase === 'play') {
-    if (!d.myAns[d.idx]) startDuelTickV16();
-    else if (!d._nextTm) d._nextTm = setTimeout(advanceDuelV16, 550);
+  if (me && opp) {
+    renderDuelChatMessagesListOnlyV19();
   }
 }
 
@@ -8954,12 +9804,30 @@ function handleSettingsAvatar(input) {
   const f = input.files?.[0];
   if (!f || !state.currentUser) return;
   const r = new FileReader();
-  r.onload = () => {
-    state.currentUser.avatar = r.result;
-    if (isAdmin()) localStorage.setItem('tamn_admin_avatar_v1', r.result);
-    else { state.currentUser.updatedAt = Date.now(); saveUsers(); pushSingleUserToCloud(state.currentUser); }
-    notify('📷 Đã cập nhật Avatar mới!');
+  r.onload = async () => {
+    const compressed = (typeof window.compressImageToAvatarV19 === 'function')
+      ? await window.compressImageToAvatarV19(r.result, 160)
+      : r.result;
+    if (!compressed) {
+      notify('⚠️ Không đọc được định dạng ảnh này — hãy thử chọn ảnh JPG/PNG/WebP khác nhé!');
+      return;
+    }
+    state.currentUser.avatar = compressed;
+    state.currentUser.avatarUpdatedAt = Date.now();
+    if (isAdmin()) {
+      localStorage.setItem('tamn_admin_avatar_v1', compressed);
+    } else {
+      state.currentUser.updatedAt = Date.now();
+      saveUsers();
+      pushSingleUserToCloud(state.currentUser);
+    }
     render();
+    notify('📷 Đã cập nhật & đang đồng bộ Ảnh đại diện lên toàn bộ thiết bị...');
+    if (typeof window.pushUserAvatarToCloudV19 === 'function') {
+      await window.pushUserAvatarToCloudV19(state.currentUser.username, compressed);
+      notify('✅ Đã đồng bộ Ảnh đại diện lên Đám mây! Mọi thiết bị, BXH & Giao lưu đều thấy ảnh của bạn.');
+      render();
+    }
   };
   r.readAsDataURL(f);
 }
@@ -9006,8 +9874,9 @@ function renderSettings(v) {
     <div class="max-w-3xl mx-auto space-y-5">
       <div>
         <h1 class="text-xl font-black">⚙️ Cài Đặt Tài Khoản & Hệ Thống</h1>
-        <p class="text-xs text-[var(--muted-foreground)]">Đổi avatar, đổi tên (không đổi ID), bổ sung Gmail/SĐT bảo mật (không bắt buộc), đổi mật khẩu, bật tắt âm phím & đăng xuất.</p>
+        <p class="text-xs text-[var(--muted-foreground)]">Đổi avatar đồng bộ đa thiết bị, thêm ra màn hình chính, đổi tên (giữ ID), bảo mật & đăng xuất.</p>
       </div>
+      ${typeof renderAddHomeScreenCardV19 === 'function' ? renderAddHomeScreenCardV19(true) : ''}
       <div class="travel-card p-5 space-y-3 text-xs">
         <div class="font-extrabold text-sm">🎛️ Âm Thanh, Hiệu Ứng & Thiết Bị</div>
         <div class="flex justify-between items-center p-3 rounded-xl bg-[var(--content)]">
@@ -9892,6 +10761,9 @@ function submitHippoChat(e) {
   render();
   hydrateVaultAsync();
   startCloudAutoSyncLoop();
+  setTimeout(() => {
+    if (typeof window.syncAvatarsWithCloudV19 === 'function') window.syncAvatarsWithCloudV19().catch(() => {});
+  }, 500);
 
   // Yêu cầu người dùng bật Camera & Micro khi vừa truy cập web
   if (!state.deviceGateSeen) {

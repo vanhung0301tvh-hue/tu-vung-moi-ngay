@@ -279,6 +279,8 @@
       planDurationLabel: finalPlan === 'free' ? '' : mergedDurLbl,
       streak: Math.max(Number(a.streak || 0), Number(b.streak || 0)),
       coins: Math.max(Number(a.coins || 0), Number(b.coins || 0)),
+      avatar: (b.avatar && (!a.avatar || Number(b.avatarUpdatedAt || 0) >= Number(a.avatarUpdatedAt || 0))) ? b.avatar : (a.avatar || b.avatar || ''),
+      avatarUpdatedAt: Math.max(Number(a.avatarUpdatedAt || 0), Number(b.avatarUpdatedAt || 0)),
       grindPts: Math.max(Number(a.grindPts || 0), Number(b.grindPts || 0)),
       loginCount: Math.max(Number(a.loginCount || 0), Number(b.loginCount || 0)),
       exercisesDone: Math.max(Number(a.exercisesDone || 0), Number(b.exercisesDone || 0)),
@@ -527,10 +529,20 @@
       state.users = finalUsers;
       saveJson('tamn_used_ids_v1', Array.from(seenCodes));
 
-      // Hợp nhất đơn hàng VietQR theo updatedAt mới nhất (để Duyệt & Hủy duyệt luôn chuẩn xác trên mọi máy!)
+      // Hợp nhất đơn hàng VietQR theo updatedAt mới nhất + LOẠI BỎ VĨNH VIỄN MỌI ĐƠN ĐÃ BỊ ADMIN XÓA (delOrders)!
+      const delOrdSet = window.getDeletedOrderCodesSetV18();
+      if (vaultData && Array.isArray(vaultData.delOrders)) {
+        vaultData.delOrders.forEach(c => { if (c) delOrdSet.add(String(c).toUpperCase()); });
+      }
+      if (coldData && Array.isArray(coldData.delOrders)) {
+        coldData.delOrders.forEach(c => { if (c) delOrdSet.add(String(c).toUpperCase()); });
+      }
+      window.saveDeletedOrderCodesSetV18(delOrdSet);
+
       const ordMap = new Map();
       const putOrd = (o) => {
         if (!o || !o.code) return;
+        if (delOrdSet.has(String(o.code).trim().toUpperCase())) return;
         const prev = ordMap.get(o.code);
         if (!prev || Number(o.updatedAt || 0) >= Number(prev.updatedAt || 0)) {
           ordMap.set(o.code, o);
@@ -539,9 +551,10 @@
       if (coldData && coldData.orders) Object.values(coldData.orders).forEach(putOrd);
       if (vaultData && vaultData.orders) Object.values(vaultData.orders).forEach(putOrd);
       const vaultOrdersMap = (vaultData && vaultData.orders && typeof vaultData.orders === 'object') ? vaultData.orders : {};
-      let ordersNeedPush = false;
+      let ordersNeedPush = Object.keys(vaultOrdersMap).some(k => delOrdSet.has(String(k).toUpperCase()));
       state.orders.forEach(lo => {
         if (!lo || !lo.code) return;
+        if (delOrdSet.has(String(lo.code).trim().toUpperCase())) return;
         const inV = vaultOrdersMap[lo.code];
         if (!inV || Number(lo.updatedAt || 0) > Number(inV.updatedAt || 0)) ordersNeedPush = true;
         putOrd(lo);
@@ -549,17 +562,20 @@
       state.orders = Array.from(ordMap.values()).sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
       saveJson('tamn_orders_v1', state.orders);
 
-      // Nếu máy này (VD: Laptop) có tài khoản mới tạo hoặc cập nhật chưa có trên Vault -> đẩy ngay lên TextDB Vault & Khóa riêng!
+      // Nếu máy này có cập nhật hoặc vừa xóa đơn VietQR -> đẩy bản sạch lên TextDB Vault (giữ nguyên delOrders)!
       if (localNeedPush.length > 0 || ordersNeedPush || !vaultData) {
         const nextVaultUsers = { ...vaultUsersMap };
         finalUsers.forEach(u => { nextVaultUsers[u.username] = compactUserForAutoCloud(u); });
         const nextOrdersObj = {};
-        state.orders.slice(0, 60).forEach(o => { if (o && o.code) nextOrdersObj[o.code] = o; });
+        state.orders.slice(0, 60).forEach(o => {
+          if (o && o.code && !delOrdSet.has(String(o.code).toUpperCase())) nextOrdersObj[o.code] = o;
+        });
         await textDbPut(vaultKey, {
           v: 13,
           updatedAt: Date.now(),
           users: nextVaultUsers,
           del: Array.from(delSet),
+          delOrders: Array.from(delOrdSet).slice(-500),
           orders: nextOrdersObj
         });
         await Promise.allSettled(localNeedPush.map(u => Promise.allSettled([
@@ -592,6 +608,9 @@
         notify(`🟢 Đã đồng bộ Đám mây đa thiết bị! Hiện có ${state.users.length} tài khoản đăng nhập được trên mọi Điện thoại & Laptop.`);
       }
       if (JSON.stringify(state.users) !== prevJson) render();
+      if (typeof window.syncAvatarsWithCloudV19 === 'function') {
+        window.syncAvatarsWithCloudV19().catch(() => {});
+      }
       _v13SyncBusy = false;
       return true;
     } catch (err) {
@@ -625,6 +644,76 @@
       }
     } catch {}
     if (typeof _origPushDelete === 'function') await _origPushDelete(accountCode);
+  };
+
+    // -------------------------------------------------------------------------
+  // DANH SÁCH ĐƠN VIETQR ĐÃ XÓA VĨNH VIỄN (TOMBSTONE ĐỒNG BỘ ĐA TẦNG)
+  // Đảm bảo khi Admin xóa 1 đơn hoặc Xóa tất cả đơn, thoát ra vào lại KHÔNG BAO GIỜ hiện lại!
+  // -------------------------------------------------------------------------
+  window.getDeletedOrderCodesSetV18 = function () {
+    const arr = loadJson('tamn_deleted_orders_v1', []);
+    const s = new Set();
+    if (Array.isArray(arr)) {
+      arr.forEach(c => { if (c) s.add(String(c).trim().toUpperCase()); });
+    }
+    return s;
+  };
+
+  window.saveDeletedOrderCodesSetV18 = function (setObj) {
+    const arr = Array.from(setObj || []).filter(Boolean).slice(-500);
+    saveJson('tamn_deleted_orders_v1', arr);
+    if (typeof openUserVaultDb === 'function') {
+      openUserVaultDb().then(db => {
+        try { db.transaction('kv', 'readwrite').objectStore('kv').put(arr, 'deletedOrders'); } catch {}
+      }).catch(() => {});
+    }
+  };
+
+  window.markOrderCodesDeletedV18 = function (codes) {
+    const delOrdSet = window.getDeletedOrderCodesSetV18();
+    (codes || []).forEach(c => {
+      if (c) delOrdSet.add(String(c).trim().toUpperCase());
+    });
+    window.saveDeletedOrderCodesSetV18(delOrdSet);
+    state.orders = (state.orders || []).filter(o => o && o.code && !delOrdSet.has(String(o.code).trim().toUpperCase()));
+    saveJson('tamn_orders_v1', state.orders);
+    if (typeof backupVaultAsync === 'function') backupVaultAsync();
+    return delOrdSet;
+  };
+
+  window.purgeDeletedOrdersFromCloud = async function (codes) {
+    const delOrdSet = window.markOrderCodesDeletedV18(codes);
+    if (!isCloudEnabled()) return true;
+    const vaultKey = getCfg().textDbVaultKey || 'tamn-vault13-1939eb1958fd';
+    try {
+      const curVault = (await textDbGet(vaultKey, 4500)) || { v: 13, users: {}, del: [], delOrders: [], orders: {} };
+      const mergedDelOrd = new Set([...delOrdSet, ...((curVault.delOrders || []).map(x => String(x).toUpperCase()))]);
+      window.saveDeletedOrderCodesSetV18(mergedDelOrd);
+      if (curVault.orders && typeof curVault.orders === 'object') {
+        Object.keys(curVault.orders).forEach(k => {
+          if (mergedDelOrd.has(String(k).toUpperCase())) delete curVault.orders[k];
+        });
+      }
+      curVault.delOrders = Array.from(mergedDelOrd).slice(-500);
+      curVault.updatedAt = Date.now();
+      await textDbPut(vaultKey, curVault, 5000);
+
+      if (getActiveCloudDbUrl()) {
+        await Promise.allSettled((codes || []).map(c => fbRequest(`orders/${safeFbKey(c)}`, 'DELETE')));
+      }
+      if (typeof pushAutoCloudFullSnapshot === 'function') {
+        pushAutoCloudFullSnapshot().catch(() => {});
+      }
+      if (getCfg().realtimePushTopic) {
+        fetch(`https://ntfy.sh/${getCfg().realtimePushTopic}`, {
+          method: 'POST',
+          body: JSON.stringify({ sender: CLIENT_INSTANCE_ID, ts: Date.now(), delOrd: (codes || []).slice(0, 20) })
+        }).catch(() => {});
+      }
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   window.pushOrderToCloud = async function (ord) {
@@ -719,6 +808,7 @@
       if (typeof bumpLoginCountV16 === 'function') bumpLoginCountV16(true);
       closeModal('auth-modal');
       window.syncCloudAll(false);
+      if (typeof window.syncAvatarsWithCloudV19 === 'function') window.syncAvatarsWithCloudV19(ADMIN_CRED.username).catch(() => {});
       notify('🛡️ Đăng nhập Admin thành công! Toàn quyền quản trị đã mở khóa.');
       render();
       return;

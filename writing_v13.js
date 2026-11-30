@@ -367,6 +367,22 @@
     return hit / Math.max(1, Math.min(setA.size, setB.size));
   }
 
+  function isLikelyEnglishWritingV18(txt) {
+    const clean = String(txt || '').trim();
+    if (!clean) return false;
+    const words = clean.split(/\s+/).filter(Boolean);
+    const viChars = (clean.match(/[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/gi) || []).length;
+    if (viChars > Math.max(2, clean.length * 0.08)) return false;
+    const validEnWords = words.filter(w => {
+      const a = w.toLowerCase().replace(/[^a-z]/g, '');
+      if (!a) return false;
+      if (a.length > 22) return false;
+      if (/[bcdfghjklmnpqrstvwxz]{6,}/.test(a)) return false;
+      return /[aeiouy]/.test(a);
+    });
+    return validEnWords.length >= Math.max(1, Math.ceil(words.length * 0.5));
+  }
+
   window.gradeSentenceTranslation = async function (topicId, sIdx) {
     ensureWritingV13State();
     const topic = _wrTopics.find(x => x.id === topicId);
@@ -374,22 +390,36 @@
     const coach = buildWritingCoachingData(topic);
     const item = coach.sentences[sIdx];
     const key = `${topicId}_${sIdx}`;
+    const domTa = document.querySelector(`textarea[data-wr-sent-key="${key}"]`);
+    if (domTa) state.wrSentDrafts[key] = domTa.value;
     const draft = String(state.wrSentDrafts[key] || '').trim();
-    if (draft.split(/\s+/).filter(Boolean).length < 4) {
-      notify('⚠️ Hãy dịch đầy đủ câu tiếng Anh (ít nhất 4 từ) trước khi chấm nhé!');
+    if (!draft) {
+      notify('⚠️ Hãy nhập câu dịch tiếng Anh vào ô trước khi bấm Chấm câu nhé!');
       return;
     }
 
-    const sim = computeTokenSimilarity(draft, item.en);
-    const baseBand = Math.min(8.5, Math.max(5.0, Math.round((5.5 + sim * 3.0) * 2) / 2));
+    const wc = draft.split(/\s+/).filter(Boolean).length;
+    const enOk = isLikelyEnglishWritingV18(draft);
+    const sim = enOk ? computeTokenSimilarity(draft, item.en) : 0;
+    const baseBand = !enOk
+      ? 1.5
+      : (wc < 4
+        ? Math.max(3.0, Math.round((3.5 + sim * 2.0) * 2) / 2)
+        : Math.min(8.5, Math.max(4.5, Math.round((5.0 + sim * 3.5) * 2) / 2)));
+
     state.wrSentResults[key] = {
       band: baseBand,
-      feedback: 'Đang đối chiếu cấu trúc ngữ pháp & từ vựng học thuật với câu mẫu...',
+      feedback: !enOk
+        ? `⚠️ Nội dung bạn nhập chưa phải câu tiếng Anh hợp lệ (Ước tính Band ${baseBand}). Hãy dựa vào từ vựng gợi ý và đối chiếu câu mẫu bên dưới nhé!`
+        : (sim >= 0.50
+          ? `✅ Bản dịch bám sát ý nghĩa và dùng tốt cấu trúc học thuật (Ước tính Band ${baseBand}). Hãy đối chiếu thêm cụm từ nâng cao ở câu mẫu bên dưới!`
+          : `💡 Bản dịch đạt khoảng Band ${baseBand} (${wc} từ). Bạn nên bổ sung đầy đủ ý và các cụm học thuật gợi ý để nâng lên Band 7.5+ nhé.`),
       model: item.en
     };
+    if (typeof bumpExerciseCountV16 === 'function') bumpExerciseCountV16(1);
     render();
 
-    if (typeof callGoogleHydrogenAi === 'function' && typeof getActiveGeminiApiKey === 'function' && getActiveGeminiApiKey()) {
+    if (enOk && typeof callGoogleHydrogenAi === 'function' && typeof getActiveGeminiApiKey === 'function' && getActiveGeminiApiKey()) {
       const aiRes = await callGoogleHydrogenAi(
         `Chấm câu dịch Việt -> Anh IELTS Writing sau bằng tiếng Việt ngắn gọn (3 câu: Điểm Band 0-9, ưu điểm, cách sửa nâng band).\nCâu gốc tiếng Việt: ${item.vi}\nBản dịch của học viên: ${draft}\nCâu mẫu Band 8.0: ${item.en}`,
         { thinkingLevel: 'low', maxTokens: 320 }
@@ -397,74 +427,107 @@
       if (aiRes && aiRes.text) {
         state.wrSentResults[key].feedback = `⚡ [${aiRes.model}] ${aiRes.text}`;
         render();
-        return;
       }
     }
-    state.wrSentResults[key].feedback = sim >= 0.55
-      ? `✅ Bản dịch bám sát ý nghĩa và dùng tốt cấu trúc học thuật (Ước tính Band ${baseBand}). Hãy đối chiếu thêm cụm từ nâng cao ở câu mẫu bên dưới!`
-      : `💡 Bản dịch đã truyền tải ý cơ bản (Ước tính Band ${baseBand}). Bạn nên bổ sung các cụm học thuật gợi ý để câu văn tự nhiên chuẩn IELTS 7.5+ hơn.`;
-    render();
   };
 
   window.gradeFullSectionsWriting = async function (topicId) {
     ensureWritingV13State();
-    const topic = _wrTopics.find(x => x.id === topicId);
+    const topic = _wrTopics.find(x => x.id === topicId) || _wrTopics[0];
     if (!topic) return;
     const coach = buildWritingCoachingData(topic);
-    const combined = coach.sections.map(sec => String(state.wrSecDrafts[`${topicId}_${sec.key}`] || '').trim()).filter(Boolean).join('\n\n');
-    const fullText = combined || String(state.writingDrafts[topicId] || '').trim();
-    const wc = fullText ? fullText.split(/\s+/).filter(Boolean).length : 0;
-    if (wc < 20) {
-      notify('⚠️ Hãy viết ít nhất 20 từ ở các đoạn (hoặc ô bài viết hoàn chỉnh) để AI chấm điểm IELTS!');
+
+    // Đọc trực tiếp giá trị mới nhất từ các ô textarea trên màn hình (tránh lỗi bộ gõ tiếng Việt trên điện thoại chưa kịp nhả chữ!)
+    coach.sections.forEach(sec => {
+      const sKey = `${topic.id}_${sec.key}`;
+      const el = document.querySelector(`textarea[data-wr-sec-key="${sKey}"]`);
+      if (el) state.wrSecDrafts[sKey] = el.value;
+    });
+    const fullBoxEl = document.getElementById('wr-full-essay-ta');
+    if (fullBoxEl && fullBoxEl.value.trim()) {
+      state.writingDrafts[topic.id] = fullBoxEl.value;
+    }
+
+    const combined = coach.sections.map(sec => String(state.wrSecDrafts[`${topic.id}_${sec.key}`] || '').trim()).filter(Boolean).join('\n\n');
+    const fullText = (combined || String(state.writingDrafts[topic.id] || '')).trim();
+    if (!fullText) {
+      notify('⚠️ Bạn chưa nhập nội dung nào! Hãy gõ bài viết (hoặc bấm "✨ Chèn khung mẫu tham khảo") rồi bấm Chấm điểm nhé.');
       return;
     }
-    state.writingDrafts[topicId] = fullText;
+
+    if (typeof isAdmin === 'function' && !isAdmin() && typeof checkAndConsumeQuota === 'function') {
+      if (!checkAndConsumeQuota('writing', 1)) return;
+    } else if (typeof bumpExerciseCountV16 === 'function') {
+      bumpExerciseCountV16(1);
+    }
+
+    const wc = fullText.split(/\s+/).filter(Boolean).length;
+    state.writingDrafts[topic.id] = fullText;
     state.writingText = fullText;
     const localScore = evaluateWithExamAi({
       text: fullText,
       skill: 'writing',
-      keywords: topic.title.split(/\W+/).filter(w => w.length > 4),
-      minWords: topic.minWords || 150
+      keywords: (topic.keyTerms && topic.keyTerms.length) ? topic.keyTerms : topic.title.split(/\W+/).filter(w => w.length > 3),
+      minWords: topic.minWords || 150,
+      targetBand: topic.bandGroup ? `Band ${topic.bandGroup}` : ''
     });
-    const bandVal = localScore.overallBand ?? localScore.band ?? 6.5;
+    const bandVal = localScore.overallBand ?? localScore.band ?? '5.0';
     localScore.band = bandVal;
     state.writingResult = localScore;
-    state.completedItems.writing[topicId] = bandVal;
+    state.completedItems.writing[topic.id] = bandVal;
+    if (state.currentUser && typeof isAdmin === 'function' && !isAdmin()) {
+      state.currentUser.coins = (state.currentUser.coins || 0) + 25;
+      state.currentUser.streak = (state.currentUser.streak || 0) + 1;
+      if (typeof saveUsers === 'function') saveUsers();
+      if (typeof syncTopRankRewards === 'function') syncTopRankRewards();
+    }
     if (typeof saveLearningProgressNow === 'function') saveLearningProgressNow();
 
+    notify(`🤖 Đã chấm xong IELTS Writing: Band ${bandVal} / 9.0 (${wc} từ)!`);
+    render();
+    setTimeout(() => {
+      const anchor = document.getElementById('wr-score-anchor') || document.getElementById('ai-score-card-box');
+      if (anchor && anchor.scrollIntoView) anchor.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+
     if (typeof callGoogleHydrogenAi === 'function' && typeof getActiveGeminiApiKey === 'function' && getActiveGeminiApiKey()) {
-      notify('⚡ Đang chấm chi tiết 4 tiêu chí IELTS bằng Google Gemini 4 Hydrogen...');
       const aiRes = await callGoogleHydrogenAi(
         `Bạn là giám khảo IELTS Writing. Hãy chấm bài viết sau theo 4 tiêu chí (Task Achievement/Response, Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy), cho Band 0-9.0 và gợi ý sửa 2 câu cụ thể bằng tiếng Việt.\nĐề bài: ${topic.prompt}\nBài làm (${wc} từ):\n${fullText}`,
         { thinkingLevel: 'low', maxTokens: 700 }
       );
-      if (aiRes && aiRes.text) {
+      if (aiRes && aiRes.text && state.writingResult) {
         state.writingResult.aiDeepFeedback = `⚡ Nhận xét chuyên sâu từ ${aiRes.model}:\n${aiRes.text}`;
+        render();
       }
     }
-    notify(`🎉 Đã chấm bài Writing: IELTS Band ${bandVal} / 9.0 (${wc} từ)!`);
-    render();
   };
 
   window.gradeParaphraseDrill = function (paraId) {
     ensureWritingV13State();
     const item = _wrParaphrases.find(x => x.id === paraId);
     if (!item) return;
+    const domTa = document.querySelector(`textarea[data-wr-para-id="${paraId}"]`);
+    if (domTa) state.wrParaDrafts[paraId] = domTa.value;
     const draft = String(state.wrParaDrafts[paraId] || '').trim();
-    if (draft.split(/\s+/).filter(Boolean).length < 4) {
+    if (!draft) {
       notify('⚠️ Hãy nhập câu Paraphrase của bạn trước khi kiểm tra!');
       return;
     }
-    const simSource = computeTokenSimilarity(draft, item.source);
-    const simModel = computeTokenSimilarity(draft, item.model);
-    const band = simModel >= 0.45 ? 8.0 : simSource < 0.85 ? 7.0 : 6.0;
+    const enOk = isLikelyEnglishWritingV18(draft);
+    const simSource = enOk ? computeTokenSimilarity(draft, item.source) : 0;
+    const simModel = enOk ? computeTokenSimilarity(draft, item.model) : 0;
+    const wc = draft.split(/\s+/).filter(Boolean).length;
+    const band = !enOk ? 1.5 : (wc < 4 ? 4.0 : (simModel >= 0.45 ? 8.0 : simSource < 0.85 ? 7.0 : 6.0));
     state.wrParaResults[paraId] = {
       band,
-      note: simSource > 0.88
-        ? '⚠️ Câu của bạn còn trùng khá nhiều từ gốc. Hãy thay thế bằng các cụm đồng nghĩa học thuật bên dưới!'
-        : `✅ Tuyệt vời! Bạn đã biến đổi cấu trúc hiệu quả (Ước tính Paraphrase Band ${band}).`
+      note: !enOk
+        ? `⚠️ Nội dung bạn gõ chưa phải câu tiếng Anh hoàn chỉnh (Band ${band}). Hãy tham khảo câu mẫu Band 8.0 bên dưới nhé!`
+        : (simSource > 0.88
+          ? '⚠️ Câu của bạn còn trùng khá nhiều từ gốc. Hãy thay thế bằng các cụm đồng nghĩa học thuật bên dưới!'
+          : `✅ Đã chấm Paraphrase: Ước tính Band ${band} (${wc} từ). Đối chiếu câu mẫu Band 8.0 bên dưới để tối ưu thêm!`)
     };
     state.completedItems.writing[paraId] = band;
+    if (typeof bumpExerciseCountV16 === 'function') bumpExerciseCountV16(1);
     if (typeof saveLearningProgressNow === 'function') saveLearningProgressNow();
     render();
   };
@@ -513,7 +576,7 @@
                     <div class="flex flex-wrap gap-1.5">
                       ${s.vocab.map(vc => `<span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-semibold">✨ ${escapeHtml(vc)}</span>`).join('')}
                     </div>
-                    <textarea rows="2" oninput="state.wrSentDrafts['${key}']=this.value" placeholder="Gõ câu dịch tiếng Anh của bạn tại đây..." class="w-full p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-medium focus:outline-none focus:border-teal-500">${escapeHtml(state.wrSentDrafts[key] || '')}</textarea>
+                    <textarea data-wr-sent-key="${key}" rows="2" oninput="state.wrSentDrafts['${key}']=this.value" placeholder="Gõ câu dịch tiếng Anh của bạn tại đây..." class="w-full p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-medium focus:outline-none focus:border-teal-500">${escapeHtml(state.wrSentDrafts[key] || '')}</textarea>
                     <div class="flex justify-end">
                       <button onclick="gradeSentenceTranslation('${topic.id}', ${idx})" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold cursor-pointer">🤖 AI Chấm câu ${idx + 1}</button>
                     </div>
@@ -577,7 +640,7 @@
                       <button type="button" onclick="state.wrSecDrafts['${sKey}']=${JSON.stringify(sec.sample).replace(/"/g, '&quot;')};render()" class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 font-bold cursor-pointer">✨ Chèn khung mẫu tham khảo</button>
                     </div>
                     <p class="text-slate-500">${escapeHtml(sec.tip)}</p>
-                    <textarea rows="3" oninput="state.wrSecDrafts['${sKey}']=this.value" placeholder="Viết phần ${escapeHtml(sec.name)} bằng tiếng Anh..." class="w-full p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs leading-relaxed focus:outline-none focus:border-teal-500">${escapeHtml(state.wrSecDrafts[sKey] || '')}</textarea>
+                    <textarea data-wr-sec-key="${sKey}" rows="3" oninput="state.wrSecDrafts['${sKey}']=this.value" placeholder="Viết phần ${escapeHtml(sec.name)} bằng tiếng Anh..." class="w-full p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs leading-relaxed focus:outline-none focus:border-teal-500">${escapeHtml(state.wrSecDrafts[sKey] || '')}</textarea>
                   </div>`;
               }).join('')}
 
@@ -587,7 +650,7 @@
               </div>
 
               ${state.writingResult ? `
-                <div class="space-y-3">
+                <div id="wr-score-anchor" class="space-y-3">
                   ${typeof renderAiScoreCard === 'function' ? renderAiScoreCard(state.writingResult) : ''}
                   ${state.writingResult.aiDeepFeedback ? `<div class="bg-slate-900 text-teal-100 rounded-3xl p-5 text-xs whitespace-pre-line leading-relaxed border border-teal-500/40">${escapeHtml(state.writingResult.aiDeepFeedback)}</div>` : ''}
                 </div>` : ''}
@@ -675,7 +738,7 @@
                     </div>
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-900">Câu gốc: "${escapeHtml(p.source)}"</div>
                     <div class="text-[11px] text-teal-800">💡 Gợi ý cụm từ: <strong>${escapeHtml(p.hint)}</strong></div>
-                    <textarea rows="2" oninput="state.wrParaDrafts['${p.id}']=this.value" placeholder="Viết câu Paraphrase của bạn..." class="w-full p-3 rounded-xl bg-slate-50 border border-slate-200">${escapeHtml(state.wrParaDrafts[p.id] || '')}</textarea>
+                    <textarea data-wr-para-id="${p.id}" rows="2" oninput="state.wrParaDrafts['${p.id}']=this.value" placeholder="Viết câu Paraphrase của bạn..." class="w-full p-3 rounded-xl bg-slate-50 border border-slate-200">${escapeHtml(state.wrParaDrafts[p.id] || '')}</textarea>
                     <div class="flex justify-end">
                       <button onclick="gradeParaphraseDrill('${p.id}')" class="px-4 py-1.5 rounded-xl bg-indigo-600 text-white font-extrabold cursor-pointer">Kiểm tra & Xem câu mẫu</button>
                     </div>

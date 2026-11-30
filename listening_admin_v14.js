@@ -745,20 +745,51 @@
     render();
   };
 
-  window.adminDeleteOrder = function (code) {
-    if (!isAdmin()) return;
-    state.orders = state.orders.filter(x => x.code !== code);
-    saveJson('tamn_orders_v1', state.orders);
-    backupVaultAsync();
-    notify(`🗑️ Đã xóa đơn ${code} khỏi danh sách!`);
+  window.adminDeleteOrder = async function (code) {
+    if (!isAdmin() || !code) return;
+    if (typeof window.markOrderCodesDeletedV18 === 'function') {
+      window.markOrderCodesDeletedV18([code]);
+    } else {
+      state.orders = state.orders.filter(x => x.code !== code);
+      saveJson('tamn_orders_v1', state.orders);
+      backupVaultAsync();
+    }
+    notify(`🗑️ Đã xóa vĩnh viễn đơn ${code} (đồng bộ xóa trên cả Cloud)!`);
     render();
+    if (typeof window.purgeDeletedOrdersFromCloud === 'function') {
+      await window.purgeDeletedOrdersFromCloud([code]);
+    }
+  };
+
+  window.adminDeleteAllOrders = async function () {
+    if (!isAdmin()) return;
+    const targets = getFilteredAdminOrders();
+    if (!targets.length) {
+      notify('ℹ️ Hiện không có đơn nào để xóa.');
+      return;
+    }
+    const codes = targets.map(o => o && o.code).filter(Boolean);
+    if (typeof window.markOrderCodesDeletedV18 === 'function') {
+      window.markOrderCodesDeletedV18(codes);
+    } else {
+      const rmSet = new Set(codes);
+      state.orders = state.orders.filter(o => o && !rmSet.has(o.code));
+      saveJson('tamn_orders_v1', state.orders);
+      backupVaultAsync();
+    }
+    notify(`🗑️ Đã xóa vĩnh viễn toàn bộ ${codes.length} đơn VietQR (thoát ra vào lại sẽ không hiện lại)!`);
+    render();
+    if (typeof window.purgeDeletedOrdersFromCloud === 'function') {
+      await window.purgeDeletedOrdersFromCloud(codes);
+    }
   };
 
   function getFilteredAdminOrders() {
     const q = String(state.adminOrderQuery || '').trim().toLowerCase();
     const st = state.adminOrderStatusFilter || 'ALL';
+    const delOrdSet = typeof window.getDeletedOrderCodesSetV18 === 'function' ? window.getDeletedOrderCodesSetV18() : new Set();
     return (state.orders || []).filter(o => {
-      if (!o) return false;
+      if (!o || (o.code && delOrdSet.has(String(o.code).toUpperCase()))) return false;
       if (st === 'paid' && o.status !== 'paid') return false;
       if (st === 'pending' && o.status === 'paid') return false;
       if (!q) return true;
@@ -790,7 +821,7 @@
               <span class="font-mono font-bold text-emerald-700">${typeof fmtVnd === 'function' ? fmtVnd(o.amount || 0) : (o.amount || 0) + 'đ'}</span>
             </div>
             <div class="text-[11px] text-slate-600 flex flex-wrap gap-x-3 gap-y-0.5">
-              <span>Học viên: <strong>${escapeHtml(o.userName || (matchedUser ? matchedUser.name : 'Học viên'))}</strong> ${matchedUser ? `(TK: <code class="font-mono font-bold">${escapeHtml(matchedUser.username)}</code>)` : `<span class="text-rose-600 font-bold">(Chưa thấy TK trùng ID trên máy này — bấm Đồng bộ Cloud nếu cần)</span>`}</span>
+              <span>Học viên: <strong>${escapeHtml(o.userName || (matchedUser ? matchedUser.name : 'Học viên'))}</strong> ${matchedUser ? `(TK: <code class="font-mono font-bold">${escapeHtml(matchedUser.username)}</code>)` : (String(o.memo || '').toUpperCase() === 'ADMIN-0001' ? `<span class="text-indigo-700 font-bold">(🛡️ Đơn thử nghiệm của Admin)</span>` : `<span class="text-rose-600 font-bold">(Chưa thấy TK trùng ID trên máy này — bấm Đồng bộ Cloud nếu cần)</span>`)}</span>
               ${o.time ? `<span>Tạo lúc: <strong>${escapeHtml(o.time)}</strong></span>` : ''}
             </div>
             ${isPaid && (o.approvedAtMs || (matchedUser && matchedUser.planExpiresAtMs)) ? `
@@ -991,7 +1022,10 @@
               <button onclick="state.adminOrderStatusFilter='pending';render()" class="px-3 py-1 rounded-lg font-bold cursor-pointer border ${state.adminOrderStatusFilter==='pending'?'bg-amber-500 text-white border-transparent':'bg-white border-slate-300'}">⏳ Chờ duyệt (${waitCnt})</button>
               <button onclick="state.adminOrderStatusFilter='paid';render()" class="px-3 py-1 rounded-lg font-bold cursor-pointer border ${state.adminOrderStatusFilter==='paid'?'bg-emerald-600 text-white border-transparent':'bg-white border-slate-300'}">✓ Đã duyệt (${paidCnt})</button>
             </div>
-            <span id="adm-orders-found-cnt" class="font-mono font-extrabold text-teal-800">Hiển thị ${getFilteredAdminOrders().length} / ${state.orders.length} đơn</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="adm-orders-found-cnt" class="font-mono font-extrabold text-teal-800">Hiển thị ${getFilteredAdminOrders().length} / ${state.orders.length} đơn</span>
+              ${state.orders.length ? `<button id="adm-delete-all-orders-btn" type="button" onclick="adminDeleteAllOrders()" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold cursor-pointer shadow-sm">🗑️ Xóa tất cả đơn (${getFilteredAdminOrders().length})</button>` : ''}
+            </div>
           </div>
         </div>
 
