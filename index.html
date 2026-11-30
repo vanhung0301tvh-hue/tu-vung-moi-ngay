@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <!-- TAMN_BUILD:15.9 -->
+  <!-- TAMN_BUILD:16.0 -->
   <script>
     (function () {
       var h = location.hostname;
@@ -15,7 +15,7 @@
           .then(function () { location.replace('https://' + location.host + location.pathname + location.search + location.hash); })
           .catch(function () {});
       }
-      var curBuild = '15.9';
+      var curBuild = '16.0';
       fetch(location.pathname + '?_vchk=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.text() : ''; })
         .then(function (txt) {
@@ -33,7 +33,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Tiếng Anh Mỗi Ngày" />
-  <link rel="manifest" href="manifest.json?v=15.9" />
+  <link rel="manifest" href="manifest.json?v=16.0" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%230f766e'/%3E%3Ccircle cx='96' cy='98' r='64' fill='%23ffffff'/%3E%3Cellipse cx='62' cy='50' rx='14' ry='18' fill='%23bae6fd' stroke='%230f172a' stroke-width='5'/%3E%3Cellipse cx='130' cy='50' rx='14' ry='18' fill='%23bae6fd' stroke='%230f172a' stroke-width='5'/%3E%3Cellipse cx='96' cy='116' rx='46' ry='32' fill='%23e0f2fe' stroke='%230f172a' stroke-width='5'/%3E%3Ccircle cx='76' cy='82' r='7' fill='%230f172a'/%3E%3Ccircle cx='116' cy='82' r='7' fill='%230f172a'/%3E%3Ccircle cx='80' cy='115' r='5' fill='%230f766e'/%3E%3Ccircle cx='112' cy='115' r='5' fill='%230f766e'/%3E%3C/svg%3E" />
   <script>
     window._deferredPwaPrompt = null;
@@ -48,12 +48,12 @@
       if (typeof window.refreshPwaInstallBannersV19 === 'function') window.refreshPwaInstallBannersV19();
     });
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('sw.js?v=15.9').catch(function () {});
+      navigator.serviceWorker.register('sw.js?v=16.0').catch(function () {});
     }
   </script>
   <title>Tiếng Anh Mỗi Ngày — Học 5 Kỹ Năng AI Chấm • IELTS • TOEIC • THPT</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="style.css?v=15.3" />
+  <link rel="stylesheet" href="style.css?v=16.0" />
 </head>
 <body class="antialiased m-0 p-0">
   <!-- Hidden Background Audio & YouTube Music Engine -->
@@ -61,22 +61,22 @@
   <audio id="global-music-audio" preload="none" crossorigin="anonymous" class="hidden"></audio>
 
   <!-- Top Travel Header Bar -->
-  <header class="sticky top-0 z-30 bg-[var(--card)]/95 backdrop-blur-md border-b border-[var(--border)] px-4 sm:px-6 py-2.5">
-    <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+  <header class="sticky top-0 z-30 bg-[var(--card)]/95 backdrop-blur-md border-b border-[var(--border)] px-3 sm:px-6 py-2">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3 min-w-0">
       <!-- Left: Hamburger 3-bar button + Cute Hippo-Cow Logo -->
-      <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
         <button id="menu-toggle-btn" onclick="toggleDrawer()" aria-label="Mở menu điều hướng"
-          class="w-10 h-10 rounded-xl bg-[var(--content)] hover:bg-teal-50 border border-[var(--border)] hover:border-teal-400 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition shrink-0">
-          <span class="w-5 h-0.5 bg-slate-700 rounded-full"></span>
-          <span class="w-5 h-0.5 bg-teal-600 rounded-full"></span>
-          <span class="w-5 h-0.5 bg-slate-700 rounded-full"></span>
+          class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[var(--content)] hover:bg-teal-50 border border-[var(--border)] hover:border-teal-400 flex flex-col items-center justify-center gap-1.5 cursor-pointer transition shrink-0">
+          <span class="w-4 sm:w-5 h-0.5 bg-slate-700 rounded-full"></span>
+          <span class="w-4 sm:w-5 h-0.5 bg-teal-600 rounded-full"></span>
+          <span class="w-4 sm:w-5 h-0.5 bg-slate-700 rounded-full"></span>
         </button>
 
-        <button onclick="go('home')" class="flex items-center gap-2.5 text-left cursor-pointer min-w-0">
-          <div id="brand-logo-slot" class="w-10 h-10 shrink-0"></div>
+        <button onclick="go('home')" class="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer min-w-0">
+          <div id="brand-logo-slot" class="w-8 h-8 sm:w-10 sm:h-10 shrink-0"></div>
           <div class="min-w-0">
-            <div class="font-black text-sm sm:text-base tracking-tight text-slate-900 truncate flex items-center gap-1.5">
-              <span>Tiếng Anh Mỗi Ngày</span>
+            <div class="font-black text-xs sm:text-base tracking-tight text-slate-900 truncate flex items-center gap-1.5">
+              <span class="truncate">Tiếng Anh Mỗi Ngày</span>
               <span class="hidden sm:inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">✈️ TRAVEL</span>
             </div>
             <div class="hidden sm:block text-[11px] text-[var(--muted-foreground)] truncate">Nghe • Nói • Đọc • Viết • Ngữ pháp • 100% AI chấm</div>
@@ -495,23 +495,23 @@
     </div>
   </div>
 
-  <!-- Scripts at root with ?v=15.9 cache-busting for Vercel & GitHub Pages -->
+  <!-- Scripts at root with ?v=16.0 cache-busting for Vercel & GitHub Pages -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="config.js?v=15.9"></script>
-  <script src="data.js?v=15.9"></script>
-  <script src="listening_lnp.js?v=15.9"></script>
-  <script src="movies_listening_v14.js?v=15.9"></script>
-  <script src="grammar_lnp.js?v=15.9"></script>
-  <script src="seed_quizzes_lnp.js?v=15.9"></script>
-  <script src="app.js?v=15.9"></script>
-  <script src="cloud_sync_v13.js?v=15.9"></script>
-  <script src="ai_hydrogen_v13.js?v=15.9"></script>
-  <script src="reading_lnp_v13.js?v=15.9"></script>
-  <script src="games_arcade_v13.js?v=15.9"></script>
-  <script src="grammar_home_v13.js?v=15.9"></script>
-  <script src="writing_v13.js?v=15.9"></script>
-  <script src="listening_admin_v14.js?v=15.9"></script>
-  <script src="lounge_ometv_v15.js?v=15.9"></script>
+  <script src="config.js?v=16.0"></script>
+  <script src="data.js?v=16.0"></script>
+  <script src="listening_lnp.js?v=16.0"></script>
+  <script src="movies_listening_v14.js?v=16.0"></script>
+  <script src="grammar_lnp.js?v=16.0"></script>
+  <script src="seed_quizzes_lnp.js?v=16.0"></script>
+  <script src="app.js?v=16.0"></script>
+  <script src="cloud_sync_v13.js?v=16.0"></script>
+  <script src="ai_hydrogen_v13.js?v=16.0"></script>
+  <script src="reading_lnp_v13.js?v=16.0"></script>
+  <script src="games_arcade_v13.js?v=16.0"></script>
+  <script src="grammar_home_v13.js?v=16.0"></script>
+  <script src="writing_v13.js?v=16.0"></script>
+  <script src="listening_admin_v14.js?v=16.0"></script>
+  <script src="lounge_ometv_v15.js?v=16.0"></script>
 </body>
 </html>

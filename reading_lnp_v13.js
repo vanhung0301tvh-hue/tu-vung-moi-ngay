@@ -689,6 +689,7 @@ function selectReadingHubCategory(catMode) {
   state.rdTopicTagFilter = 'ALL';
   state.rdFlippedIeltsId = '';
   render();
+  if (typeof scheduleProgressSave === 'function') scheduleProgressSave();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -760,6 +761,8 @@ function drawToeicModeModalInner() {
 }
 
 function launchReadingItem(itemId, practiceType = 'step', toeicPart = 'all', timerMinutes = 0) {
+  if (typeof window.requireAuthForLearningV20 === 'function' && !window.requireAuthForLearningV20('bài Luyện Đọc')) return;
+  state._userHasInteractedV20 = true;
   const cat = ensureReadingMegaCatalog();
   let found = null;
   for (const k of ['article', 'thpt', 'basic', 'toeic', 'ielts']) {
@@ -1057,9 +1060,17 @@ function renderReadingV13(v) {
   // -----------------------------------------------------------------------
   // MÀN 3A: GIAO DIỆN ĐỌC BÁO SONG NGỮ 2 CỘT CÂU ĐỐI CHIẾU (Y HỆT ẢNH CHỤP 5!)
   // -----------------------------------------------------------------------
-  if (!state.rdActiveItem) {
-    const fallback = cat.article[0];
-    state.rdActiveItem = materializeReadingItem(fallback);
+  if (!state.rdActiveItem || (state.readingId && state.rdActiveItem.id !== state.readingId)) {
+    let foundSaved = null;
+    if (state.readingId) {
+      for (const k of ['article', 'thpt', 'basic', 'toeic', 'ielts']) {
+        foundSaved = cat[k].find(x => x.id === state.readingId);
+        if (foundSaved) { state.rdCatMode = k; break; }
+      }
+    }
+    const chosen = foundSaved || cat[state.rdCatMode]?.[0] || cat.article[0];
+    state.readingId = chosen.id;
+    state.rdActiveItem = materializeReadingItem(chosen);
   }
   const rd = state.rdActiveItem;
   const isDone = Boolean(doneMap[rd.id]);

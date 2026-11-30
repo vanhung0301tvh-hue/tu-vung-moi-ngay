@@ -71,28 +71,36 @@
   }
 
   window.openLnpGrammarPath = function (pathId) {
+    if (typeof window.requireAuthForLearningV20 === 'function' && !window.requireAuthForLearningV20('lộ trình Ngữ Pháp')) return;
+    state._userHasInteractedV20 = true;
     ensureGrammarV13State();
     state.grPathId = pathId;
     state.grUnitQuery = '';
     state.grView = 'path';
+    if (typeof scheduleProgressSave === 'function') scheduleProgressSave();
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   window.openLnpGrammarLesson = function (pathId, lessonId, tab) {
+    if (typeof window.requireAuthForLearningV20 === 'function' && !window.requireAuthForLearningV20('bài học Ngữ Pháp')) return;
+    state._userHasInteractedV20 = true;
     ensureGrammarV13State();
     state.grPathId = pathId;
     state.grLessonId = lessonId;
     state.grLessonTab = tab || 'theory';
     state.grView = 'lesson';
+    if (typeof scheduleProgressSave === 'function') scheduleProgressSave();
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   window.pickGrMcq = function (exKey, val) {
+    state._userHasInteractedV20 = true;
     ensureGrammarV13State();
     state.grExAnswers[exKey] = val;
     state.grExChecked[exKey] = true;
+    if (typeof scheduleProgressSave === 'function') scheduleProgressSave();
     render();
   };
 

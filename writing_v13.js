@@ -348,11 +348,15 @@
   };
 
   window.startWritingPracticeMode = function (topicId, mode) {
+    if (typeof window.requireAuthForLearningV20 === 'function' && !window.requireAuthForLearningV20('bài Luyện Viết')) return;
+    state._userHasInteractedV20 = true;
     ensureWritingV13State();
     state.wrActiveTopicId = topicId;
     state.writingId = topicId;
     state.wrModalTopicId = '';
+    state.writingResult = null;
     state.wrPracticeView = mode; // 'translate' | 'sections'
+    if (typeof scheduleProgressSave === 'function') scheduleProgressSave();
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

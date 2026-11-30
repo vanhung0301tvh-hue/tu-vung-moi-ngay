@@ -20,6 +20,11 @@
 
 * { box-sizing: border-box; }
 
+html {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   background: var(--background);
@@ -30,6 +35,13 @@ body {
   background-attachment: fixed;
   color: var(--foreground);
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+#view {
+  width: 100%;
+  max-width: 100%;
   overflow-x: hidden;
 }
 

@@ -594,11 +594,12 @@ function hydrateVaultAsync() {
           const pKey = getProgressStorageKey();
           const rProg = st.get(pKey);
           rProg.onsuccess = () => {
-            if (!loadJson(pKey, null) && rProg.result) {
+            if (!state._userHasInteractedV20 && !loadJson(pKey, null) && rProg.result) {
               applyProgressSnapshot(rProg.result);
               saveJson(pKey, rProg.result);
             }
-            render();
+            if (!state._userHasInteractedV20) render();
+            else syncChromeUi();
           };
         };
       };
@@ -801,6 +802,7 @@ function expandUserFromAutoCloud(d) {
 const CLIENT_INSTANCE_ID = Math.random().toString(36).slice(2, 10);
 
 async function autoCloudReq(url, method = 'GET', bodyObj = null) {
+  if (!url || String(url).includes('restful-api.dev')) return null;
   const ctrl = new AbortController();
   const tm = setTimeout(() => ctrl.abort(), 8000);
   try {
@@ -1279,11 +1281,13 @@ function startCloudAutoSyncLoop() {
   state.cloud.url = getActiveCloudDbUrl();
   updateCloudPillUi();
   if (!isCloudEnabled()) return;
-  syncCloudAll(false);
-  startRealtimeCloudSse();
+  setTimeout(() => {
+    window.syncCloudAll(false);
+    startRealtimeCloudSse();
+  }, 40);
   const ms = Math.max(5000, Number(window.TAMN_CLOUD_CONFIG && window.TAMN_CLOUD_CONFIG.syncIntervalMs) || 7000);
   state.cloud.timer = setInterval(() => {
-    if (document.visibilityState === 'visible') syncCloudAll(false);
+    if (document.visibilityState === 'visible') window.syncCloudAll(false);
   }, ms);
 }
 
@@ -1364,6 +1368,7 @@ function buildProgressSnapshot() {
     openCourseSlug: state.openCourseSlug,
     // Listening
     listeningId: state.listeningId,
+    listeningView: state.listeningView,
     listeningMode: state.listeningMode,
     listeningLineIdx: state.listeningLineIdx,
     dictationInput: state.dictationInput,
@@ -1371,6 +1376,7 @@ function buildProgressSnapshot() {
     speakingCefr: state.speakingCefr,
     speakingPage: state.speakingPage,
     speakingId: state.speakingId,
+    speakingView: state.speakingView,
     speakingMode: state.speakingMode,
     speakingTranscript: state.speakingTranscript,
     speakingDrafts: state.speakingDrafts,
@@ -1379,6 +1385,8 @@ function buildProgressSnapshot() {
     writingCefr: state.writingCefr,
     writingPage: state.writingPage,
     writingId: state.writingId,
+    wrActiveTopicId: state.wrActiveTopicId || state.writingId,
+    wrPracticeView: state.wrPracticeView || 'hub',
     writingText: state.writingText,
     writingDrafts: state.writingDrafts,
     writingDrillPicked: state.writingDrillPicked,
@@ -1386,10 +1394,16 @@ function buildProgressSnapshot() {
     readingCefr: state.readingCefr,
     readingPage: state.readingPage,
     readingId: state.readingId,
+    readingView: state.readingView || 'hub',
+    rdCatMode: state.rdCatMode || 'home',
     readingMode: state.readingMode,
     readingAnswers: state.readingAnswers,
     readingGraded: state.readingGraded,
-    // Grammar (30 câu đang làm dở)
+    // Grammar (30 câu đang làm dở + V13 Lesson/Path)
+    grView: state.grView || 'hub',
+    grPathId: state.grPathId || '',
+    grLessonId: state.grLessonId || '',
+    grLessonTab: state.grLessonTab || 'theory',
     grammarId: state.grammarId,
     grammarCefr: state.grammarCefr,
     grammarSetNo: state.grammarSetNo,
@@ -1419,7 +1433,12 @@ let _saveProgTimer = null;
 function saveLearningProgressNow() {
   try {
     if (typeof syncCurrentUserStudyAndExerciseMetricsV16 === 'function') {
+      const prevEx = state.currentUser ? Number(state.currentUser.exercisesDone || 0) : 0;
+      const prevSp = state.currentUser ? Number(state.currentUser.studyParts || 0) : 0;
       syncCurrentUserStudyAndExerciseMetricsV16();
+      if (state.currentUser && !state.currentUser.isAdmin && (Number(state.currentUser.exercisesDone || 0) > prevEx || Number(state.currentUser.studyParts || 0) > prevSp)) {
+        saveUsers();
+      }
     }
     const snap = buildProgressSnapshot();
     state.lastSavedProgressAt = snap.savedAt;
@@ -1451,12 +1470,14 @@ function applyProgressSnapshot(snap) {
   if ('openAtlasPart' in snap) state.openAtlasPart = snap.openAtlasPart;
   if ('openCourseSlug' in snap) state.openCourseSlug = snap.openCourseSlug;
   if (snap.listeningId) state.listeningId = snap.listeningId;
+  if (snap.listeningView) state.listeningView = snap.listeningView;
   if (snap.listeningMode) state.listeningMode = snap.listeningMode;
   if (typeof snap.listeningLineIdx === 'number') state.listeningLineIdx = snap.listeningLineIdx;
   if (typeof snap.dictationInput === 'string') state.dictationInput = snap.dictationInput;
   if (snap.speakingCefr) state.speakingCefr = snap.speakingCefr;
   if (snap.speakingPage) state.speakingPage = snap.speakingPage;
   if (snap.speakingId) state.speakingId = snap.speakingId;
+  if (snap.speakingView) state.speakingView = snap.speakingView;
   if (snap.speakingMode) state.speakingMode = snap.speakingMode;
   if (typeof snap.speakingTranscript === 'string') state.speakingTranscript = snap.speakingTranscript;
   if (snap.speakingDrafts && typeof snap.speakingDrafts === 'object') state.speakingDrafts = snap.speakingDrafts;
@@ -1464,15 +1485,23 @@ function applyProgressSnapshot(snap) {
   if (snap.writingCefr) state.writingCefr = snap.writingCefr;
   if (snap.writingPage) state.writingPage = snap.writingPage;
   if (snap.writingId) state.writingId = snap.writingId;
+  if (snap.wrActiveTopicId) state.wrActiveTopicId = snap.wrActiveTopicId;
+  if (snap.wrPracticeView) state.wrPracticeView = snap.wrPracticeView;
   if (typeof snap.writingText === 'string') state.writingText = snap.writingText;
   if (snap.writingDrafts && typeof snap.writingDrafts === 'object') state.writingDrafts = snap.writingDrafts;
   if (snap.writingDrillPicked && typeof snap.writingDrillPicked === 'object') state.writingDrillPicked = snap.writingDrillPicked;
   if (snap.readingCefr) state.readingCefr = snap.readingCefr;
   if (snap.readingPage) state.readingPage = snap.readingPage;
   if (snap.readingId) state.readingId = snap.readingId;
+  if (snap.readingView) state.readingView = snap.readingView;
+  if (snap.rdCatMode) state.rdCatMode = snap.rdCatMode;
   if (snap.readingMode) state.readingMode = snap.readingMode;
   if (snap.readingAnswers && typeof snap.readingAnswers === 'object') state.readingAnswers = snap.readingAnswers;
   if (typeof snap.readingGraded === 'boolean') state.readingGraded = snap.readingGraded;
+  if (snap.grView) state.grView = snap.grView;
+  if (snap.grPathId) state.grPathId = snap.grPathId;
+  if (snap.grLessonId) state.grLessonId = snap.grLessonId;
+  if (snap.grLessonTab) state.grLessonTab = snap.grLessonTab;
   if (snap.grammarId) state.grammarId = snap.grammarId;
   if (snap.grammarCefr) state.grammarCefr = snap.grammarCefr;
   if (snap.grammarSetNo) state.grammarSetNo = snap.grammarSetNo;
@@ -1492,10 +1521,11 @@ function applyProgressSnapshot(snap) {
   }
   if (snap.completedItems && typeof snap.completedItems === 'object') {
     state.completedItems = {
-      speaking: snap.completedItems.speaking || {},
-      writing: snap.completedItems.writing || {},
-      reading: snap.completedItems.reading || {},
-      listening: snap.completedItems.listening || {}
+      grammar: Object.assign({}, snap.completedItems.grammar || {}, (state.completedItems && state.completedItems.grammar) || {}),
+      speaking: Object.assign({}, snap.completedItems.speaking || {}, (state.completedItems && state.completedItems.speaking) || {}),
+      writing: Object.assign({}, snap.completedItems.writing || {}, (state.completedItems && state.completedItems.writing) || {}),
+      reading: Object.assign({}, snap.completedItems.reading || {}, (state.completedItems && state.completedItems.reading) || {}),
+      listening: Object.assign({}, snap.completedItems.listening || {}, (state.completedItems && state.completedItems.listening) || {})
     };
   }
   if (snap.gmMode) state.gmMode = snap.gmMode;
@@ -2056,7 +2086,15 @@ function syncChromeUi() {
   });
 }
 
+window.requireAuthForLearningV20 = function (featureLabel = 'khóa học & bài tập') {
+  if (state.currentUser) return true;
+  notify(`🔐 Vui lòng Đăng nhập hoặc Tạo tài khoản miễn phí (5 giây) để học ${featureLabel} & lưu tiến độ!`);
+  openAuth('login');
+  return false;
+};
+
 function go(nav) {
+  state._userHasInteractedV20 = true;
   closeDrawer();
   syncTopRankRewards();
   if (nav === 'admin' && !isAdmin()) {
@@ -2064,11 +2102,20 @@ function go(nav) {
     return;
   }
   const isArcadeGame = typeof ARCADE_ROUTE_IDS !== 'undefined' && ARCADE_ROUTE_IDS.has(nav);
-  const guarded = ['games', 'silksong', 'archery', 'shadow', 'offline', 'match', 'listen_choose_vi', 'vi_to_en', 'typing', 'listening', 'speaking', 'writing', 'reading', 'grammar', 'vocab'];
+  const authRequiredRoutes = new Set([
+    'courses', 'roadmaps', 'vocab', 'grammar', 'listening', 'speaking', 'writing', 'reading',
+    'weekly_quiz', 'duel', 'lounge', 'games',
+    'silksong', 'archery', 'shadow', 'offline', 'match', 'listen_choose_vi', 'vi_to_en', 'typing'
+  ]);
+  if ((authRequiredRoutes.has(nav) || isArcadeGame) && !window.requireAuthForLearningV20('Khóa học & Bài tập')) {
+    return;
+  }
+  const guarded = ['courses', 'roadmaps', 'games', 'silksong', 'archery', 'shadow', 'offline', 'match', 'listen_choose_vi', 'vi_to_en', 'typing', 'listening', 'speaking', 'writing', 'reading', 'grammar', 'vocab'];
   if ((guarded.includes(nav) || isArcadeGame) && !enforceWeeklyTest()) return;
   state.nav = nav;
   if (nav !== 'roadmaps') { state.openAtlasSlug = null; state.openAtlasPart = null; }
   if (nav !== 'courses') state.openCourseSlug = null;
+  scheduleProgressSave();
   render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -2634,6 +2681,8 @@ function openListeningModeGuide(vidId) {
 }
 
 function startListeningLesson(vidId, mode) {
+  if (!window.requireAuthForLearningV20('bài Luyện Nghe')) return;
+  state._userHasInteractedV20 = true;
   closeModal('listening-mode-modal');
   state.listeningId = vidId;
   state.listeningMode = mode || 'dictation';
@@ -2645,11 +2694,13 @@ function startListeningLesson(vidId, mode) {
   state.listeningQuizGraded = false;
   const savedMap = state.dictationLineAnswers[vidId] || {};
   state.dictationInput = savedMap[0] || '';
+  scheduleProgressSave();
   render();
   setTimeout(() => initListeningYoutubePlayerIfNeeded(), 120);
 }
 
 function selectListeningLine(idx, autoPlay = true) {
+  state._userHasInteractedV20 = true;
   const vid = state.listeningVideos.find(x => x.id === state.listeningId) || state.listeningVideos[0];
   if (!vid) return;
   const clamped = Math.max(0, Math.min(vid.lines.length - 1, idx));
@@ -2659,6 +2710,7 @@ function selectListeningLine(idx, autoPlay = true) {
   state.pronResult = null;
   const savedMap = state.dictationLineAnswers[vid.id] || {};
   state.dictationInput = savedMap[clamped] || '';
+  scheduleProgressSave();
   render();
   setTimeout(() => {
     initListeningYoutubePlayerIfNeeded(() => {
@@ -3099,8 +3151,8 @@ async function runOneLiveWhisperPassV18(forceEvenIfQuiet = false) {
       const mergedLive = [_uMicV16.committedText, cleanTxt].filter(Boolean).join(' ').trim();
       if (_uMicV16.onLiveCb) _uMicV16.onLiveCb(mergedLive);
 
-      // Nếu cửa sổ hiện tại đã dài > 22 giây và người nói vừa ngắt nghỉ hơi -> chốt đoạn này vào committedText để giữ tốc độ <0.4s!
-      if (_uMicV16.pcmWindowSamples > 16000 * 22 && _uMicV16.silentFramesCount >= 3) {
+      // Chốt nhanh mỗi 5.5 giây ngay khi có nhịp nghỉ ngắn để suy luận trên điện thoại luôn nhanh <0.5s!
+      if (_uMicV16.pcmWindowSamples > 16000 * 5.5 && _uMicV16.silentFramesCount >= 2) {
         _uMicV16.committedText = mergedLive;
         _uMicV16.liveWindowText = '';
         _uMicV16.pcmWindowBlocks = [];
@@ -3192,7 +3244,7 @@ async function startLiveStreamingPcmWhisperV18(mode) {
       }
     };
 
-    // Vòng lặp gõ văn bản TRỰC TIẾP mỗi 1.6 giây ngay khi người dùng đang nói!
+    // Vòng lặp gõ văn bản siêu nhạy mỗi 0.75 giây!
     clearInterval(_uMicV16.liveInferTimer);
     _uMicV16.liveInferTimer = setInterval(() => {
       if (!_uMicV16.active || !_uMicV16.usingFallbackRecorder) {
@@ -3200,7 +3252,7 @@ async function startLiveStreamingPcmWhisperV18(mode) {
         return;
       }
       runOneLiveWhisperPassV18(false);
-    }, 1600);
+    }, 750);
 
     updateAllExerciseMicButtonsSurgicalV16(15);
   } catch (err) {
@@ -3309,21 +3361,12 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  // TRÊN TRÌNH DUYỆT CỐC CỐC / OPERA / BRAVE (hoặc không có SR):
-  // Bỏ qua ngay webkitSpeechRecognition bị câm và bật thẳng Luồng Gõ Chữ Trực Tiếp Whisper 16kHz!
-  if (!SR || isNonGoogleSpeechBrowserV18()) {
+  // ƯU TIÊN SỐ 1: Dùng ngay Native SpeechRecognition (hiện chữ TỨC THÌ <0.1 giây theo từng âm tiết bạn vừa phát âm!)
+  // Chỉ chuyển sang Whisper WASM khi trình duyệt không có SR hoặc SR thật sự báo lỗi chặn dịch vụ (onerror)!
+  if (!SR || typeof window.__customLiveWhisperTranscriberV18 === 'function') {
     await startLiveStreamingPcmWhisperV18(mode);
     return;
   }
-
-  // Trên Chrome / Safari / Edge: chạy SpeechRecognition + đặt Watchdog 2.6 giây:
-  // Nếu sau 2.6 giây mà webkitSpeechRecognition câm lặng không nhả chữ nào (như trên một số ROM Android),
-  // tự động chuyển mượt sang Luồng Gõ Chữ Trực Tiếp Whisper 16kHz!
-  _uMicV16.srWatchdogTimer = setTimeout(() => {
-    if (_uMicV16.active && !_uMicV16.manualStop && !_uMicV16.usingFallbackRecorder && !_uMicV16.gotAnySrResult) {
-      startLiveStreamingPcmWhisperV18(mode);
-    }
-  }, 2600);
 
   const launchSrInstance = () => {
     if (!_uMicV16.active || _uMicV16.manualStop || _uMicV16.usingFallbackRecorder) return;
@@ -4171,6 +4214,8 @@ function speakSpeakingChatMsg(idx) {
 }
 
 function openSpeakingPracticeRoom(id, defaultMode = null) {
+  if (!window.requireAuthForLearningV20('bài Luyện Nói')) return;
+  state._userHasInteractedV20 = true;
   state.speakingId = id;
   state.speakingView = 'practice';
   if (defaultMode) state.speakingMode = defaultMode;
@@ -4178,6 +4223,7 @@ function openSpeakingPracticeRoom(id, defaultMode = null) {
   state.speakingResult = null;
   state.speakingChatScore = null;
   state.speakingSettingsOpen = false;
+  scheduleProgressSave();
   render();
 }
 
@@ -6134,8 +6180,11 @@ function openAtlasPartView(slug, partNo) {
       else saveUsers();
     }
   }
+  if (!window.requireAuthForLearningV20('Lộ trình từ vựng')) return;
+  state._userHasInteractedV20 = true;
   state.openAtlasSlug = slug;
   state.openAtlasPart = p;
+  scheduleProgressSave();
   render();
 }
 
@@ -6181,6 +6230,10 @@ function finishWholeRoadmap(slug) {
 }
 
 function renderRoadmaps(v) {
+  if (!state.currentUser) {
+    v.innerHTML = `<div class="max-w-lg mx-auto travel-card p-8 text-center space-y-4"><div class="text-4xl">🔐🧭</div><h2 class="text-lg font-black">Vui lòng Đăng nhập để học Lộ Trình 283 Chủ Đề</h2><p class="text-xs text-slate-600">Tạo tài khoản miễn phí chỉ mất 5 giây để mở khóa lộ trình và lưu tiến độ học trên mọi thiết bị.</p><button onclick="openAuth('login')" class="px-6 py-3 rounded-2xl bg-[var(--primary)] text-white text-xs font-black cursor-pointer shadow">🔐 Đăng nhập / Tạo tài khoản ngay</button></div>`;
+    return;
+  }
   const doneMap = getUserCompletedParts();
   if (state.openAtlasSlug && state.openAtlasPart) {
     const topic = ATLAS_TOPICS.find(t => t.slug === state.openAtlasSlug);
@@ -6357,7 +6410,19 @@ function toggleCourseLessonDone(courseSlug, lessonId) {
   render();
 }
 
+function openCourseDetailV20(slug) {
+  if (!window.requireAuthForLearningV20('Khóa học')) return;
+  state._userHasInteractedV20 = true;
+  state.openCourseSlug = slug;
+  scheduleProgressSave();
+  render();
+}
+
 function renderCourses(v) {
+  if (!state.currentUser) {
+    v.innerHTML = `<div class="max-w-lg mx-auto travel-card p-8 text-center space-y-4"><div class="text-4xl">🔐🎓</div><h2 class="text-lg font-black">Vui lòng Đăng nhập để học Hệ Thống Khóa Học</h2><p class="text-xs text-slate-600">Bạn cần đăng nhập tài khoản để mở khóa 8 Khóa học chuyên sâu và lưu % hoàn thành.</p><button onclick="openAuth('login')" class="px-6 py-3 rounded-2xl bg-[var(--primary)] text-white text-xs font-black cursor-pointer shadow">🔐 Đăng nhập / Tạo tài khoản ngay</button></div>`;
+    return;
+  }
   const doneLessons = (state.currentUser && state.currentUser.completedCourseLessons) || {};
   if (state.openCourseSlug) {
     const c = COURSES_LIST.find(x => x.slug === state.openCourseSlug);
@@ -6406,7 +6471,7 @@ function renderCourses(v) {
           const doneCnt = c.lessons.filter(l => doneLessons[`${c.slug}_${l.id}`]).length;
           const pct = Math.round((doneCnt / Math.max(1, c.lessons.length)) * 100);
           return `
-            <div onclick="state.openCourseSlug='${c.slug}';render()" class="hover-box travel-card p-5 cursor-pointer flex flex-col justify-between gap-3" style="--tile-c:#0d9488;">
+            <div onclick="openCourseDetailV20('${c.slug}')" class="hover-box travel-card p-5 cursor-pointer flex flex-col justify-between gap-3" style="--tile-c:#0d9488;">
               <div class="space-y-1.5">
                 <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">${c.lessons.length} bài học</span>
                 <h2 class="font-extrabold text-sm">${c.title}</h2>
@@ -8319,12 +8384,8 @@ function getDuelCandidatePoolV16() {
 function computeGlobalSystemDuelBracketV16() {
   const ri = buildDuelRankMapV16();
   const activeReal = state.users.filter(u => u && u.username && u.status === 'active' && !u.isAdmin);
-  const participants = activeReal.slice();
-  // Nếu Admin đang mở mục Đối Kháng, hệ thống cũng tự động đưa Admin vào thuật toán ghép cân sức (Admin KHÔNG được tự chọn!)
-  if (state.currentUser && state.currentUser.isAdmin && !participants.some(x => x.username === state.currentUser.username)) {
-    participants.push(state.currentUser);
-  }
-  const entries = participants.map(u => ({ u, m: getDuelMetricsV16(u, ri) }));
+  // Ghép cặp cố định 100% giữa các học viên thật để Cặp #1, #2, #3 luôn đồng nhất trên mọi thiết bị!
+  const entries = activeReal.map(u => ({ u, m: getDuelMetricsV16(u, ri) }));
   entries.sort((a, b) =>
     b.m.mmr - a.m.mmr ||
     b.m.studyScore - a.m.studyScore ||
@@ -8351,6 +8412,16 @@ function computeGlobalSystemDuelBracketV16() {
     const diff = Math.abs(last.m.mmr - near.m.mmr);
     assignedOf[last.u.username] = { partner: near.u, partnerMetrics: near.m, myMetrics: last.m, diff, pairNo: pairs.length + 1 };
     pairs.push({ a: near, b: last, diff, oddExtra: true });
+  }
+  // Nếu tài khoản đang xem là Admin, hệ thống tự động ghép Admin với học viên có MMR gần nhất mà không làm xê dịch bảng cặp của học viên!
+  if (state.currentUser && state.currentUser.isAdmin && entries.length > 0) {
+    const admM = getDuelMetricsV16(state.currentUser, ri);
+    let bestE = entries[0], bestDf = Math.abs(entries[0].m.mmr - admM.mmr);
+    entries.forEach(e => {
+      const df = Math.abs(e.m.mmr - admM.mmr);
+      if (df < bestDf) { bestDf = df; bestE = e; }
+    });
+    assignedOf[state.currentUser.username] = { partner: bestE.u, partnerMetrics: bestE.m, myMetrics: admM, diff: bestDf, pairNo: 0 };
   }
   return { entries, pairs, assignedOf, rankInfo: ri };
 }
@@ -8784,22 +8855,32 @@ function renderSystemBracketPreviewV16(bracket, me) {
   if (!bracket || !bracket.pairs || !bracket.pairs.length) return '';
   const shown = bracket.pairs.slice(0, 8);
   return `
-    <div class="travel-card p-5 text-xs space-y-3" id="duel-system-bracket">
+    <div class="travel-card p-4 sm:p-5 text-xs space-y-3 w-full max-w-full overflow-hidden" id="duel-system-bracket">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="font-black text-sm text-slate-900">🤖 Bảng Phân Cặp Tự Động Toàn Hệ Thống (Chỉ Xem — Không Cho Phép Chọn Tay)</div>
+        <div class="font-black text-sm text-slate-900 break-words">🤖 Bảng Phân Cặp Tự Động Toàn Hệ Thống (Chỉ Xem)</div>
         <span class="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-extrabold">🔒 Đã khóa chọn thủ công với mọi tài khoản & Admin</span>
       </div>
-      <div class="grid gap-2">
+      <div class="space-y-2 w-full">
         ${shown.map((p, idx) => {
           const isMine = me && (p.a.u.username === me.username || p.b.u.username === me.username);
-          return `<div class="px-3.5 py-2.5 rounded-2xl border ${isMine ? 'bg-teal-50/70 border-teal-400' : 'bg-[var(--content)] border-[var(--border)]'} flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-mono text-[10px] font-black">Cặp #${idx + 1}</span>
-              <span class="font-bold truncate">${escapeHtml(p.a.u.name)} <span class="font-mono text-teal-700">(${p.a.m.mmr} MMR)</span></span>
-              <span class="font-black text-orange-600">⚔️</span>
-              <span class="font-bold truncate">${escapeHtml(p.b.u.name)} <span class="font-mono text-orange-700">(${p.b.m.mmr} MMR)</span></span>
+          return `<div class="p-3 rounded-2xl border ${isMine ? 'bg-teal-50/70 border-teal-400' : 'bg-[var(--content)] border-[var(--border)]'} w-full max-w-full overflow-hidden space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-mono text-[10px] font-black shrink-0">Cặp #${idx + 1}</span>
+              <span class="font-mono text-[10px] text-[var(--muted-foreground)] truncate">Lệch ${p.diff} MMR${isMine ? ' • 👈 Cặp của bạn' : ''}</span>
             </div>
-            <span class="font-mono text-[10px] text-[var(--muted-foreground)]">Lệch ${p.diff} MMR${isMine ? ' • 👈 Cặp của bạn' : ''}</span>
+            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 w-full min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${avatarHtml(p.a.u, 22)}
+                <span class="font-bold truncate text-slate-900">${escapeHtml(p.a.u.name)}</span>
+                <span class="font-mono text-[10px] text-teal-700 shrink-0">(${p.a.m.mmr})</span>
+              </div>
+              <span class="font-black text-orange-600 px-1 shrink-0">⚔️</span>
+              <div class="flex items-center justify-end gap-1.5 min-w-0 text-right">
+                <span class="font-mono text-[10px] text-orange-700 shrink-0">(${p.b.m.mmr})</span>
+                <span class="font-bold truncate text-slate-900">${escapeHtml(p.b.u.name)}</span>
+                ${avatarHtml(p.b.u, 22)}
+              </div>
+            </div>
           </div>`;
         }).join('')}
       </div>
@@ -9361,8 +9442,9 @@ window.sendDuelChatMsgV19 = async function (e) {
   if (!me) { openAuth('login'); return; }
   if (!opp) { notify('⏳ Chưa có đối thủ được ghép để nhắn tin.'); return; }
   const inp = document.getElementById('duel-1v1-chat-inp');
-  const txt = String((inp && inp.value) || '').trim();
+  const txt = String((inp && inp.value) || state.duelChatDraft || '').trim();
   if (!txt) return;
+  state.duelChatDraft = '';
   if (inp) inp.value = '';
 
   const pk = makeDuelPairKeyV19(me.username, opp.username);
@@ -9476,12 +9558,12 @@ function renderDuel(v) {
   }
 
   v.innerHTML = `
-    <div class="max-w-4xl mx-auto space-y-4">
-      <div class="flex flex-wrap justify-between items-center gap-3 bg-white rounded-3xl border border-slate-200 p-4 shadow-sm">
-        <div class="space-y-1">
-          <div class="flex flex-wrap gap-1.5">
-            <span id="duel-system-badge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">⚖️ HỆ THỐNG TỰ ĐỘNG GHÉP CÂN SỨC 100% — KHÔNG AI ĐƯỢC CHỌN ĐỐI THỦ (KỂ CẢ ADMIN)</span>
-            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">📊 So sánh Học bài • Làm bài • Chuỗi đăng nhập & Chat 1–1</span>
+    <div class="max-w-4xl mx-auto space-y-4 w-full max-w-full overflow-hidden">
+      <div class="flex flex-wrap justify-between items-center gap-3 bg-white rounded-3xl border border-slate-200 p-4 shadow-sm w-full max-w-full overflow-hidden">
+        <div class="space-y-1.5 min-w-0 max-w-full">
+          <div class="flex flex-wrap gap-1.5 max-w-full">
+            <span id="duel-system-badge" class="text-[11px] font-extrabold px-2.5 py-1 rounded-xl bg-indigo-100 text-indigo-800 whitespace-normal break-words leading-snug">⚖️ HỆ THỐNG TỰ ĐỘNG GHÉP CÂN SỨC 100% — KHÔNG AI ĐƯỢC CHỌN ĐỐI THỦ (KỂ CẢ ADMIN)</span>
+            <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-800 whitespace-normal break-words leading-snug">📊 So sánh Học bài • Làm bài • Chuỗi đăng nhập & Chat 1–1</span>
           </div>
           <h1 class="text-xl font-black text-slate-900">⚔️ Đối Kháng 1 vs 1 — So Sánh Dữ Liệu Học Tập & Trò Chuyện</h1>
         </div>
@@ -9571,9 +9653,9 @@ function renderDuel(v) {
 
           <div id="duel-1v1-chat-list" class="max-h-64 min-h-32 overflow-y-auto space-y-2.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200"></div>
 
-          <form onsubmit="sendDuelChatMsgV19(event)" class="flex gap-2">
-            <input id="duel-1v1-chat-inp" type="text" required maxlength="400" placeholder="Nhắn tin giao lưu, khích lệ hoặc hẹn giờ học cùng ${escapeHtml(opp.name)}..." class="flex-1 px-4 py-2.5 rounded-2xl bg-white border border-slate-300 focus:outline-none focus:border-teal-500 font-medium" />
-            <button type="submit" class="px-5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold cursor-pointer shadow-sm">Gửi ↵</button>
+          <form onsubmit="sendDuelChatMsgV19(event)" class="flex items-center gap-2 w-full min-w-0">
+            <input id="duel-1v1-chat-inp" type="text" required maxlength="400" value="${escapeHtml(state.duelChatDraft || '')}" oninput="state.duelChatDraft=this.value" placeholder="Nhắn tin giao lưu cùng ${escapeHtml(opp.name)}..." class="min-w-0 flex-1 px-3.5 py-2.5 rounded-2xl bg-white border border-slate-300 focus:outline-none focus:border-teal-500 font-medium text-xs" />
+            <button type="submit" class="shrink-0 px-4 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold cursor-pointer shadow-sm">Gửi ↵</button>
           </form>
         </div>
       ` : ''}

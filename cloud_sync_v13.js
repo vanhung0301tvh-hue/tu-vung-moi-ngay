@@ -412,7 +412,7 @@
     if (!uname) return;
     clearTimeout(_v13ProgTimer);
     _v13ProgTimer = setTimeout(() => {
-      const payload = { ...snap, updatedAtMs: Date.now(), username: uname };
+      const payload = { ...snap, updatedAtMs: Number(snap.updatedAtMs) || Date.now(), username: uname };
       textDbPut(`tamn-prog13-${cloudUserSlug(uname)}`, payload).catch(() => {});
       if (getActiveCloudDbUrl()) {
         fbRequest(`progress/${safeFbKey(state.currentUser.accountCode)}`, 'PUT', payload).catch(() => {});
@@ -420,18 +420,30 @@
     }, 1200);
   };
 
-  window.pullProgressFromCloudForCurrentUser = async function () {
+  window.pullProgressFromCloudForCurrentUser = async function (onlyMergeCompleted = false) {
     if (!state.currentUser || state.currentUser.isAdmin) return false;
     const uname = String(state.currentUser.username || '').trim().toLowerCase();
     if (!uname) return false;
     try {
       const remote = await textDbGet(`tamn-prog13-${cloudUserSlug(uname)}`, 5500);
       if (!remote || typeof remote !== 'object') return false;
+
+      // Luôn gộp cộng dồn huy hiệu bài đã hoàn thành (không bao giờ ghi đè làm nhảy về Bài 1 khi đang học!)
+      if (remote.completedItems && typeof remote.completedItems === 'object') {
+        if (!state.completedItems) state.completedItems = {};
+        ['grammar', 'reading', 'listening', 'writing', 'speaking'].forEach(k => {
+          state.completedItems[k] = Object.assign({}, remote.completedItems[k] || {}, state.completedItems[k] || {});
+        });
+      }
+      if (onlyMergeCompleted || state._userHasInteractedV20) {
+        return false;
+      }
+
       const localKey = getProgressStorageKey();
       const localSnap = loadJson(localKey, null);
       const localTs = Number((localSnap && localSnap.updatedAtMs) || 0);
       const remoteTs = Number(remote.updatedAtMs || 0);
-      if (!localSnap || remoteTs > localTs) {
+      if (!localSnap || remoteTs > localTs + 2000) {
         applyProgressSnapshot(remote);
         saveJson(localKey, remote);
         return true;
@@ -597,7 +609,7 @@
       syncTopRankRewards();
       saveJson('tamn_real_users_v1', state.users);
       backupVaultAsync();
-      await pullProgressFromCloudForCurrentUser();
+      await pullProgressFromCloudForCurrentUser(true);
 
       state.cloud.status = 'connected';
       state.cloud.lastSyncAt = new Date().toLocaleTimeString('vi-VN');
@@ -607,7 +619,11 @@
       if (showToast) {
         notify(`🟢 Đã đồng bộ Đám mây đa thiết bị! Hiện có ${state.users.length} tài khoản đăng nhập được trên mọi Điện thoại & Laptop.`);
       }
-      if (JSON.stringify(state.users) !== prevJson) render();
+      if (JSON.stringify(state.users) !== prevJson) {
+        const safeFullRenderNavs = new Set(['home', 'leaderboard', 'admin', 'duel', 'pricing', 'settings']);
+        if (safeFullRenderNavs.has(state.nav)) render();
+        else if (typeof syncChromeUi === 'function') syncChromeUi();
+      }
       if (typeof window.syncAvatarsWithCloudV19 === 'function') {
         window.syncAvatarsWithCloudV19().catch(() => {});
       }
