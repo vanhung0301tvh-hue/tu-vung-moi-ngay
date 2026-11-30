@@ -280,6 +280,11 @@
       streak: Math.max(Number(a.streak || 0), Number(b.streak || 0)),
       coins: Math.max(Number(a.coins || 0), Number(b.coins || 0)),
       grindPts: Math.max(Number(a.grindPts || 0), Number(b.grindPts || 0)),
+      loginCount: Math.max(Number(a.loginCount || 0), Number(b.loginCount || 0)),
+      exercisesDone: Math.max(Number(a.exercisesDone || 0), Number(b.exercisesDone || 0)),
+      studyParts: Math.max(Number(a.studyParts || 0), Number(b.studyParts || 0)),
+      duelMatches: Math.max(Number(a.duelMatches || 0), Number(b.duelMatches || 0)),
+      duelWins: Math.max(Number(a.duelWins || 0), Number(b.duelWins || 0)),
       updatedAt: Math.max(aTs, bTs)
     };
   }
@@ -711,6 +716,7 @@
       setSessionCookie(ADMIN_CRED.username);
       backupVaultAsync();
       restoreSession();
+      if (typeof bumpLoginCountV16 === 'function') bumpLoginCountV16(true);
       closeModal('auth-modal');
       window.syncCloudAll(false);
       notify('🛡️ Đăng nhập Admin thành công! Toàn quyền quản trị đã mở khóa.');
@@ -726,7 +732,7 @@
       return isPasswordMatchAcrossDevices(x.password, pass);
     });
 
-    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const submitBtn = (e && e.target && e.target.querySelector) ? e.target.querySelector('button[type="submit"]') : null;
     const origBtnText = submitBtn ? submitBtn.textContent : '';
     if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '☁️ Đang kết nối Đám mây...'; }
 

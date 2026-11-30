@@ -146,6 +146,7 @@
     state.grLessonSubmitted[lessonId] = { right, total, pct, band };
     state.completedItems.grammar[lessonId] = band;
     if (typeof saveLearningProgressNow === 'function') saveLearningProgressNow();
+    if (typeof bumpExerciseCountV16 === 'function') bumpExerciseCountV16(1);
     if (state.currentUser && !isAdmin()) {
       state.currentUser.coins = (state.currentUser.coins || 0) + Math.max(8, right * 2);
       state.currentUser.grindPts = (state.currentUser.grindPts || 0) + Math.max(6, right);

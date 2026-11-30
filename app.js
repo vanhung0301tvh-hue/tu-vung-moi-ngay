@@ -726,6 +726,11 @@ function compactUserForAutoCloud(u) {
     ph: String(u.phone || '').slice(0, 18),
     pv: String(u.provider || 'Web').slice(0, 20),
     wk: String(u.weeklyQuizDone || ''),
+    lc: Number(u.loginCount || 0),
+    ex: Number(u.exercisesDone || 0),
+    sp: Number(u.studyParts || 0),
+    dm: Number(u.duelMatches || 0),
+    dw: Number(u.duelWins || 0),
     dt: String(u.createdAt || '26/11/2026'),
     ts: Number(u.updatedAt || Date.now())
   };
@@ -768,6 +773,11 @@ function expandUserFromAutoCloud(d) {
     gmailVerified: Boolean(d.em),
     phoneVerified: Boolean(d.ph),
     weeklyQuizDone: d.wk || '',
+    loginCount: Number(d.lc || 0),
+    exercisesDone: Number(d.ex || 0),
+    studyParts: Number(d.sp || 0),
+    duelMatches: Number(d.dm || 0),
+    duelWins: Number(d.dw || 0),
     dailyUsage: { date: getTodayKey(), vocab: 0, grammar: 0, speaking: 0, writing: 0 },
     completedAtlasParts: {},
     completedCourseLessons: {},
@@ -1104,6 +1114,11 @@ async function syncCloudAll(showToast = false) {
           streak: Math.max(Number(lu.streak || 0), Number(existingSameUser.streak || 0)),
           coins: Math.max(Number(lu.coins || 0), Number(existingSameUser.coins || 0)),
           grindPts: Math.max(Number(lu.grindPts || 0), Number(existingSameUser.grindPts || 0)),
+          loginCount: Math.max(Number(lu.loginCount || 0), Number(existingSameUser.loginCount || 0)),
+          exercisesDone: Math.max(Number(lu.exercisesDone || 0), Number(existingSameUser.exercisesDone || 0)),
+          studyParts: Math.max(Number(lu.studyParts || 0), Number(existingSameUser.studyParts || 0)),
+          duelMatches: Math.max(Number(lu.duelMatches || 0), Number(existingSameUser.duelMatches || 0)),
+          duelWins: Math.max(Number(lu.duelWins || 0), Number(existingSameUser.duelWins || 0)),
           updatedAt: Math.max(lTs, cTs)
         };
 
@@ -1391,6 +1406,9 @@ function buildProgressSnapshot() {
 let _saveProgTimer = null;
 function saveLearningProgressNow() {
   try {
+    if (typeof syncCurrentUserStudyAndExerciseMetricsV16 === 'function') {
+      syncCurrentUserStudyAndExerciseMetricsV16();
+    }
     const snap = buildProgressSnapshot();
     state.lastSavedProgressAt = snap.savedAt;
     const key = getProgressStorageKey();
@@ -1529,7 +1547,7 @@ function getTodayUsage() {
 }
 
 function checkAndConsumeQuota(kind, amount = 1) {
-  if (isAdmin()) return true;
+  if (isAdmin()) { if (kind !== 'vocab') bumpExerciseCountV16(1); return true; }
   const lim = getPlanLimits()[kind];
   if (lim === Infinity) return true;
   const usage = getTodayUsage();
@@ -1541,6 +1559,7 @@ function checkAndConsumeQuota(kind, amount = 1) {
     return false;
   }
   usage[kind] = used + amount;
+  if (state.currentUser && kind !== 'vocab') bumpExerciseCountV16(1);
   if (state.currentUser && !isAdmin()) saveUsers();
   else saveJson('tamn_guest_usage_v1', state.guestUsage);
   return true;
@@ -1663,6 +1682,8 @@ function restoreSession() {
       isAdmin: true, role: 'admin', planTier: 'ultra', basePlanTier: 'ultra',
       avatar: localStorage.getItem('tamn_admin_avatar_v1') || '',
       streak: 0, coins: 0, elo: 1200, status: 'active',
+      loginCount: Number(localStorage.getItem('tamn_admin_logins_v16')) || 1,
+      exercisesDone: Number(localStorage.getItem('tamn_admin_exercises_v16')) || 0,
       gmailVerified: true, phoneVerified: true,
       completedAtlasParts: loadJson('tamn_admin_parts_v1', {}),
       completedCourseLessons: loadJson('tamn_admin_courses_v1', {}),
@@ -1749,6 +1770,11 @@ function createRealUserRecord({ name, username, email = '', phone = '', pass, pr
     gmailVerified: Boolean(email && provider.includes('Gmail')),
     phoneVerified: false,
     weeklyQuizDone: '',
+    loginCount: 0,
+    exercisesDone: 0,
+    studyParts: 0,
+    duelMatches: 0,
+    duelWins: 0,
     dailyUsage: { date: getTodayKey(), vocab: 0, grammar: 0, speaking: 0, writing: 0 },
     completedAtlasParts: {},
     completedCourseLessons: {},
@@ -1773,6 +1799,7 @@ function loginAsUserObj(u) {
   closeModal('auth-modal');
   syncTopRankRewards();
   const restored = restoreLearningProgress();
+  bumpLoginCountV16(true);
   backupVaultAsync();
   notify(`🎉 Chào mừng ${u.name}! Mã ID riêng: ${u.accountCode} • Gói: ${u.planTier === 'free' ? 'Thường (Free)' : u.planTier.toUpperCase()}${restored ? ' • 💾 Đã khôi phục tiến độ học!' : ''}`);
   render();
@@ -1840,6 +1867,7 @@ async function webAccountLogin(e) {
     setSessionCookie(ADMIN_CRED.username);
     backupVaultAsync();
     restoreSession();
+    bumpLoginCountV16(true);
     closeModal('auth-modal');
     if (isCloudEnabled()) syncCloudAll(false);
     notify('🛡️ Đăng nhập Admin thành công! Toàn quyền quản trị đã mở khóa.');
@@ -1927,8 +1955,17 @@ function cleanup() {
     state.loungeCamOn = false;
     state.loungeMicOn = false;
   }
-  if (state.speakingRec) { try { state.speakingRec.stop(); } catch {} state.speakingRec = null; state.speakingListening = false; }
-  if (state.pronRec) { try { state.pronRec.stop(); } catch {} state.pronRec = null; state.pronListening = false; }
+  if (state.nav !== 'duel' && typeof window.leaveDuelV16Cleanup === 'function') {
+    try { window.leaveDuelV16Cleanup(); } catch {}
+  }
+  if (state.nav !== 'speaking' && (state.speakingListening || state.speakingRec)) {
+    if (typeof window.stopUniversalMicV16 === 'function') window.stopUniversalMicV16('nav');
+    else { try { state.speakingRec.stop(); } catch {} state.speakingRec = null; state.speakingListening = false; }
+  }
+  if (state.nav !== 'listening' && (state.pronListening || state.dictateListening || state.pronRec)) {
+    if (typeof window.stopUniversalMicV16 === 'function') window.stopUniversalMicV16('nav');
+    else { try { state.pronRec.stop(); } catch {} state.pronRec = null; state.pronListening = false; }
+  }
 }
 
 function syncChromeUi() {
@@ -2020,6 +2057,11 @@ function go(nav) {
 }
 
 function render() {
+  if (typeof _uMicV16 !== 'undefined' && (_uMicV16.active || _uMicV16.transcribing) && state._lastRenderedNav === state.nav) {
+    syncChromeUi();
+    updateAllExerciseMicButtonsSurgicalV16();
+    return;
+  }
   // Capture active input focus/caret and inner scroll positions BEFORE re-rendering so typing & clicking answers NEVER jumps or loses focus!
   const activeEl = document.activeElement;
   const savedFocus = (activeEl && activeEl.id && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA'))
@@ -2719,96 +2761,563 @@ function gradeDictationLine() {
   render();
 }
 
-function dictateByVoiceInsteadOfTyping() {
+// =========================================================================
+// v15.7 UNIVERSAL EXERCISE MICROPHONE ENGINE (SPEAKING • AI CHAT • SHADOWING • DICTATION)
+// Hoạt động 100% trên Cốc Cốc Android/PC, Chrome, Safari iOS, Edge, Opera, Firefox:
+//  1. Sửa triệt để lỗi render() -> cleanup() tự ngắt SpeechRecognition ngay khi vừa bấm!
+//  2. Tránh xung đột phần cứng AudioRecord trên Android (không giữ getUserMedia song song với SpeechRecognition).
+//  3. Tự động chuyển sang Thu Âm Trực Tiếp (MediaRecorder + AI Whisper WASM ngay trên trình duyệt)
+//     nếu Cốc Cốc / trình duyệt chặn dịch vụ Google Speech ('network' / 'service-not-allowed')!
+// =========================================================================
+const _uMicV16 = {
+  mode: '', // 'speaking_cue' | 'speaking_chat' | 'pron' | 'dictate'
+  active: false,
+  usingFallbackRecorder: false,
+  sr: null,
+  stream: null,
+  recorder: null,
+  chunks: [],
+  mimeType: '',
+  committedText: '',
+  interimText: '',
+  sec: 0,
+  secTimer: null,
+  meterRaf: null,
+  audioCtx: null,
+  whisperPipePromise: null,
+  transcribing: false,
+  manualStop: false,
+  onLiveCb: null,
+  onFinalCb: null
+};
+
+function isMobileBrowserV16() {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+}
+
+function pickSupportedAudioMimeV16() {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+  const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  for (const t of types) {
+    try { if (MediaRecorder.isTypeSupported(t)) return t; } catch {}
+  }
+  return '';
+}
+
+function stopUniversalMicHardwareOnlyV16() {
+  _uMicV16.manualStop = true;
+  clearInterval(_uMicV16.secTimer);
+  _uMicV16.secTimer = null;
+  if (_uMicV16.meterRaf) { cancelAnimationFrame(_uMicV16.meterRaf); _uMicV16.meterRaf = null; }
+  if (_uMicV16.sr) {
+    const oldSr = _uMicV16.sr;
+    _uMicV16.sr = null;
+    try { oldSr.onend = null; oldSr.onerror = null; oldSr.onresult = null; oldSr.stop(); } catch {}
+  }
+  if (_uMicV16.recorder && _uMicV16.recorder.state !== 'inactive') {
+    try { _uMicV16.recorder.stop(); } catch {}
+  }
+  _uMicV16.recorder = null;
+  if (_uMicV16.stream) {
+    _uMicV16.stream.getTracks().forEach(t => { try { t.stop(); } catch {} });
+    _uMicV16.stream = null;
+  }
+}
+
+window.stopUniversalMicV16 = function (reasonNav = '') {
+  if (!_uMicV16.active && !state.speakingListening && !state.pronListening && !state.dictateListening) return;
+  stopUniversalMicHardwareOnlyV16();
+  _uMicV16.active = false;
+  _uMicV16.usingFallbackRecorder = false;
+  _uMicV16.mode = '';
+  state.speakingListening = false;
+  state.pronListening = false;
+  state.dictateListening = false;
+  state.speakingRec = null;
+  state.pronRec = null;
+  if (!reasonNav) updateAllExerciseMicButtonsSurgicalV16();
+};
+
+function fmtMicSecV16(s) {
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function updateAllExerciseMicButtonsSurgicalV16(levelPct = 0) {
+  const spBtn = document.getElementById('sp-mic-btn');
+  if (spBtn) {
+    const on = state.speakingListening && _uMicV16.mode === 'speaking_cue';
+    spBtn.style.background = on ? '#dc2626' : '#0d9488';
+    spBtn.textContent = _uMicV16.transcribing && _uMicV16.mode === 'speaking_cue'
+      ? '⏳ AI đang chuyển giọng nói thành chữ...'
+      : (on ? `⏹ Dừng Micro (${fmtMicSecV16(_uMicV16.sec)})` : '🎙️ Bấm nói bằng Micro');
+  }
+  const spChatBtn = document.getElementById('sp-chat-mic-btn');
+  if (spChatBtn) {
+    const on = state.speakingListening && _uMicV16.mode === 'speaking_chat';
+    spChatBtn.style.background = on ? '#dc2626' : 'linear-gradient(135deg,#0d9488,#0284c7)';
+    spChatBtn.textContent = _uMicV16.transcribing && _uMicV16.mode === 'speaking_chat'
+      ? '⏳ AI đang nhận diện...'
+      : (on ? `⏹ Đang nghe ${fmtMicSecV16(_uMicV16.sec)}… bấm để gửi` : '🎙️ Bấm để nói với Gia sư');
+  }
+  const pronBtn = document.getElementById('ls-pron-mic-btn');
+  if (pronBtn) {
+    const on = state.pronListening;
+    pronBtn.style.background = on ? '#dc2626' : 'linear-gradient(135deg,#0d9488,#059669)';
+    pronBtn.textContent = _uMicV16.transcribing && _uMicV16.mode === 'pron'
+      ? '⏳ Đang chấm phát âm giọng bạn...'
+      : (on ? `⏹ Dừng & Chấm điểm (${fmtMicSecV16(_uMicV16.sec)})` : '🎙️ Bắt đầu ghi âm Shadowing');
+  }
+  const dictBtn = document.getElementById('ls-dict-mic-btn');
+  if (dictBtn) {
+    const on = Boolean(state.dictateListening);
+    dictBtn.className = on
+      ? 'px-3 py-1 rounded-xl bg-rose-600 border border-rose-700 text-white font-extrabold cursor-pointer animate-pulse'
+      : 'px-3 py-1 rounded-xl bg-sky-50 border border-sky-300 text-sky-800 font-bold cursor-pointer';
+    dictBtn.textContent = _uMicV16.transcribing && _uMicV16.mode === 'dictate'
+      ? '⏳ Đang chuyển chữ...'
+      : (on ? `⏹ Dừng nói (${fmtMicSecV16(_uMicV16.sec)})` : '🎙️ Nói thay gõ');
+  }
+
+  const liveBarWrap = document.getElementById('u-mic-live-strip');
+  if (liveBarWrap) {
+    const anyOn = _uMicV16.active || _uMicV16.transcribing;
+    liveBarWrap.classList.toggle('hidden', !anyOn);
+    const lbl = document.getElementById('u-mic-live-lbl');
+    if (lbl) {
+      lbl.textContent = _uMicV16.transcribing
+        ? '🤖 AI đang chuyển giọng nói tiếng Anh của bạn sang văn bản...'
+        : (_uMicV16.usingFallbackRecorder
+          ? `🔴 Đang thu âm Micro trực tiếp (${fmtMicSecV16(_uMicV16.sec)}) — Hãy nói tiếng Anh rồi bấm "⏹ Dừng" để nhận chữ!`
+          : `🎙️ Micro đang mở (${fmtMicSecV16(_uMicV16.sec)}) — Hãy nói tiếng Anh tự nhiên...`);
+    }
+    const fill = document.getElementById('u-mic-live-fill');
+    if (fill && levelPct > 0) fill.style.width = `${Math.min(100, Math.max(8, levelPct))}%`;
+  }
+}
+
+async function ensureExerciseMicPermissionV16() {
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
+  if (state.localStream && state.nav !== 'lounge') {
+    state.localStream.getTracks().forEach(t => { try { t.stop(); } catch {} });
+    state.localStream = null;
+  }
+  if (state._micPermVerifiedV16) return true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (!window.isSecureContext) {
+      notify('🔒 Trình duyệt yêu cầu mở qua HTTPS để bật Micro!');
+      return false;
+    }
+    return true; // Cho phép thử trực tiếp SpeechRecognition nếu trình duyệt ẩn getUserMedia
+  }
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach(t => { try { t.stop(); } catch {} });
+    state._micPermVerifiedV16 = true;
+    state.deviceMicOk = true;
+    if (typeof updateDeviceGateUi === 'function') updateDeviceGateUi();
+    // Chờ 150ms để hệ điều hành Android giải phóng hoàn toàn kênh AudioRecord trước khi mở SpeechRecognition
+    await new Promise(r => setTimeout(r, 150));
+    return true;
+  } catch (err) {
+    const name = (err && err.name) || '';
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      notify('⚠️ Thiết bị này chưa gắn Micro! Hãy cắm tai nghe có mic hoặc kiểm tra thiết bị âm thanh.');
+    } else {
+      notify('🔒 Trình duyệt đang chặn Micro! Bấm biểu tượng Ổ khóa 🔒 (hoặc nút Cài đặt bên trái thanh địa chỉ Cốc Cốc / Chrome) → Cho phép Micro rồi bấm lại nhé.');
+    }
+    return false;
+  }
+}
+
+async function transcribeAudioBlobInBrowserV16(blob) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return '';
+    const arrayBuf = await blob.arrayBuffer();
+    const decodeCtx = new AC();
+    let audioBuffer = null;
+    try {
+      audioBuffer = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
+    } finally {
+      try { decodeCtx.close(); } catch {}
+    }
+    if (!audioBuffer || audioBuffer.duration < 0.25) return '';
+
+    // Resample chuẩn 16,000 Hz Mono cho mô hình Whisper ONNX
+    const targetRate = 16000;
+    const frameCount = Math.max(1, Math.ceil(audioBuffer.duration * targetRate));
+    let pcm16k = null;
+    if (typeof OfflineAudioContext !== 'undefined') {
+      const off = new OfflineAudioContext(1, frameCount, targetRate);
+      const src = off.createBufferSource();
+      src.buffer = audioBuffer;
+      src.connect(off.destination);
+      src.start(0);
+      const rendered = await off.startRendering();
+      pcm16k = rendered.getChannelData(0);
+    } else {
+      pcm16k = audioBuffer.getChannelData(0);
+    }
+
+    if (!_uMicV16.whisperPipePromise) {
+      notify('⏳ Trình duyệt Cốc Cốc không dùng Google Speech — đang tải bộ AI nhận diện giọng nói trực tiếp (chỉ tải 1 lần đầu ~3 giây)...');
+      _uMicV16.whisperPipePromise = import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2')
+        .then(mod => {
+          if (mod.env) {
+            mod.env.allowLocalModels = false;
+            mod.env.useBrowserCache = true;
+          }
+          return mod.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en', { quantized: true });
+        });
+    }
+    const transcriber = await _uMicV16.whisperPipePromise;
+    const out = await transcriber(pcm16k, { chunk_length_s: 30, stride_length_s: 5 });
+    return String((out && out.text) || '').trim();
+  } catch (e) {
+    _uMicV16.whisperPipePromise = null;
+    return '';
+  }
+}
+
+async function startFallbackDirectRecorderV16(mode, onFinalText) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    _uMicV16.active = false;
+    state.speakingListening = false;
+    state.pronListening = false;
+    state.dictateListening = false;
+    updateAllExerciseMicButtonsSurgicalV16();
+    notify('⚠️ Trình duyệt hiện tại không hỗ trợ thu âm trực tiếp — bạn hãy mở bằng Chrome hoặc gõ văn bản để AI chấm nhé!');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+    _uMicV16.stream = stream;
+    _uMicV16.usingFallbackRecorder = true;
+    _uMicV16.chunks = [];
+    const mime = pickSupportedAudioMimeV16();
+    _uMicV16.mimeType = mime || 'audio/webm';
+    const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    _uMicV16.recorder = mr;
+
+    mr.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) _uMicV16.chunks.push(e.data);
+    };
+
+    mr.onstop = async () => {
+      stream.getTracks().forEach(t => { try { t.stop(); } catch {} });
+      clearInterval(_uMicV16.secTimer);
+      if (_uMicV16.meterRaf) { cancelAnimationFrame(_uMicV16.meterRaf); _uMicV16.meterRaf = null; }
+
+      if (!_uMicV16.chunks.length) {
+        _uMicV16.active = false;
+        state.speakingListening = false;
+        state.pronListening = false;
+        state.dictateListening = false;
+        updateAllExerciseMicButtonsSurgicalV16();
+        return;
+      }
+
+      const blob = new Blob(_uMicV16.chunks, { type: _uMicV16.mimeType || 'audio/webm' });
+      if (mode === 'pron') {
+        if (state.pronAudioUrl) { try { URL.revokeObjectURL(state.pronAudioUrl); } catch {} }
+        state.pronAudioUrl = URL.createObjectURL(blob);
+      } else if (mode === 'speaking_cue' || mode === 'speaking_chat') {
+        if (state.speakingAudioUrl) { try { URL.revokeObjectURL(state.speakingAudioUrl); } catch {} }
+        state.speakingAudioUrl = URL.createObjectURL(blob);
+      }
+
+      _uMicV16.active = false;
+      _uMicV16.transcribing = true;
+      state.speakingListening = false;
+      state.pronListening = false;
+      state.dictateListening = false;
+      updateAllExerciseMicButtonsSurgicalV16();
+
+      const recognized = await transcribeAudioBlobInBrowserV16(blob);
+      _uMicV16.transcribing = false;
+      updateAllExerciseMicButtonsSurgicalV16();
+
+      if (recognized) {
+        onFinalText(recognized, true);
+      } else {
+        notify('🎧 Đã thu xong giọng nói của bạn! Nếu môi trường hơi ồn chưa tách rõ từ, bạn có thể nói to gần Mic hơn hoặc chỉnh sửa trực tiếp trong ô nhé.');
+        render();
+      }
+    };
+
+    mr.start(250);
+
+    // Thanh đo âm lượng Micro thời gian thực để người dùng thấy rõ Mic đang thu tốt
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        if (!_uMicV16.audioCtx) _uMicV16.audioCtx = new AC();
+        if (_uMicV16.audioCtx.state === 'suspended') _uMicV16.audioCtx.resume().catch(() => {});
+        const src = _uMicV16.audioCtx.createMediaStreamSource(stream);
+        const an = _uMicV16.audioCtx.createAnalyser();
+        an.fftSize = 64;
+        src.connect(an);
+        const buf = new Uint8Array(an.frequencyBinCount);
+        const tickMeter = () => {
+          if (!_uMicV16.active || !_uMicV16.usingFallbackRecorder) return;
+          an.getByteFrequencyData(buf);
+          let s = 0;
+          for (let i = 0; i < buf.length; i++) s += buf[i];
+          const pct = Math.min(100, Math.round((s / Math.max(1, buf.length)) * 2.1));
+          updateAllExerciseMicButtonsSurgicalV16(pct);
+          _uMicV16.meterRaf = requestAnimationFrame(tickMeter);
+        };
+        _uMicV16.meterRaf = requestAnimationFrame(tickMeter);
+      }
+    } catch {}
+
+    updateAllExerciseMicButtonsSurgicalV16(25);
+    notify('🎙️ Đang thu âm bằng Micro! Nói xong câu tiếng Anh, hãy bấm "⏹ Dừng" để AI điền chữ & chấm điểm.');
+  } catch {
+    _uMicV16.active = false;
+    state.speakingListening = false;
+    state.pronListening = false;
+    state.dictateListening = false;
+    updateAllExerciseMicButtonsSurgicalV16();
+    notify('🔒 Không mở được Micro! Hãy kiểm tra biểu tượng Ổ khóa 🔒 trên thanh địa chỉ trình duyệt và Cho phép Micro.');
+  }
+}
+
+async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStopOnFirstUtterance = false, onLiveText, onFinalComplete }) {
+  stopUniversalMicHardwareOnlyV16();
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
+  if (state.localStream && state.nav !== 'lounge') {
+    state.localStream.getTracks().forEach(t => { try { t.stop(); } catch {} });
+    state.localStream = null;
+  }
+
+  _uMicV16.mode = mode;
+  _uMicV16.active = true;
+  _uMicV16.manualStop = false;
+  _uMicV16.usingFallbackRecorder = false;
+  _uMicV16.committedText = initialText ? String(initialText).trim() : '';
+  _uMicV16.interimText = '';
+  _uMicV16.sec = 0;
+  _uMicV16.onLiveCb = onLiveText || null;
+  _uMicV16.onFinalCb = onFinalComplete || null;
+
+  state.speakingListening = (mode === 'speaking_cue' || mode === 'speaking_chat');
+  state.pronListening = (mode === 'pron');
+  state.dictateListening = (mode === 'dictate');
+
+  clearInterval(_uMicV16.secTimer);
+  _uMicV16.secTimer = setInterval(() => {
+    if (!_uMicV16.active) { clearInterval(_uMicV16.secTimer); return; }
+    _uMicV16.sec++;
+    updateAllExerciseMicButtonsSurgicalV16(35 + (_uMicV16.sec % 3) * 15);
+  }, 1000);
+
+  updateAllExerciseMicButtonsSurgicalV16(30);
+
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { notify('⚠️ Trình duyệt chưa hỗ trợ nhận giọng nói — bạn gõ vào ô nhé!'); return; }
-  const rec = new SR();
-  rec.lang = 'en-US';
-  rec.interimResults = false;
-  rec.onresult = (ev) => {
-    const txt = (ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript) || '';
-    if (txt) {
-      state.dictationInput = txt;
-      notify('🎙️ Đã điền lời bạn nói. Sửa lại nếu cần rồi bấm Kiểm tra!');
-      render();
+
+  if (!SR) {
+    await startFallbackDirectRecorderV16(mode, (txt) => {
+      const merged = [_uMicV16.committedText, txt].filter(Boolean).join(' ').trim();
+      if (onLiveText) onLiveText(merged);
+      if (onFinalComplete) onFinalComplete(merged);
+    });
+    return;
+  }
+
+  const launchSrInstance = () => {
+    if (!_uMicV16.active || _uMicV16.manualStop || _uMicV16.usingFallbackRecorder) return;
+    let rec = null;
+    try {
+      rec = new SR();
+    } catch {
+      startFallbackDirectRecorderV16(mode, (txt) => {
+        const merged = [_uMicV16.committedText, txt].filter(Boolean).join(' ').trim();
+        if (onLiveText) onLiveText(merged);
+        if (onFinalComplete) onFinalComplete(merged);
+      });
+      return;
+    }
+    rec.lang = 'en-US';
+    // Trên điện thoại Android/Cốc Cốc: continuous=false + tự nối câu trong onend giúp chống lỗi lặp chữ & văng mic 100%!
+    const useContinuous = !autoStopOnFirstUtterance && !isMobileBrowserV16();
+    rec.continuous = useContinuous;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    _uMicV16.sr = rec;
+    if (mode === 'speaking_cue' || mode === 'speaking_chat') state.speakingRec = rec;
+    if (mode === 'pron') state.pronRec = rec;
+
+    rec.onresult = (ev) => {
+      let newFinal = '';
+      let interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const piece = (ev.results[i][0] && ev.results[i][0].transcript) || '';
+        if (ev.results[i].isFinal) newFinal += piece + ' ';
+        else interim += piece;
+      }
+      if (newFinal.trim()) {
+        _uMicV16.committedText = [_uMicV16.committedText, newFinal.trim()].filter(Boolean).join(' ').trim();
+      }
+      _uMicV16.interimText = interim.trim();
+      const fullNow = [_uMicV16.committedText, _uMicV16.interimText].filter(Boolean).join(' ').trim();
+      if (fullNow && onLiveText) onLiveText(fullNow);
+
+      if (autoStopOnFirstUtterance && newFinal.trim()) {
+        const doneTxt = _uMicV16.committedText;
+        window.stopUniversalMicV16();
+        if (onFinalComplete) onFinalComplete(doneTxt);
+      }
+    };
+
+    rec.onerror = (ev) => {
+      const errCode = (ev && ev.error) || '';
+      // Bỏ qua khoảng lặng nghỉ lấy hơi ('no-speech') hoặc khi người dùng chủ động bấm Dừng ('aborted')
+      if (errCode === 'no-speech' || errCode === 'aborted') return;
+
+      // Trên Cốc Cốc / Opera / Huawei, webkitSpeechRecognition có thể trả 'service-not-allowed', 'not-allowed' hoặc 'network'
+      // dù người dùng ĐÃ cho phép Micro! Luôn thử mở trực tiếp getUserMedia + MediaRecorder + Whisper AI trước khi báo lỗi!
+      if (_uMicV16.active && !_uMicV16.manualStop) {
+        try { rec.onend = null; rec.stop(); } catch {}
+        _uMicV16.sr = null;
+        startFallbackDirectRecorderV16(mode, (txt) => {
+          const merged = [_uMicV16.committedText, txt].filter(Boolean).join(' ').trim();
+          if (onLiveText) onLiveText(merged);
+          if (onFinalComplete) onFinalComplete(merged);
+        });
+      }
+    };
+
+    rec.onend = () => {
+      if (!_uMicV16.active || _uMicV16.manualStop || _uMicV16.usingFallbackRecorder) return;
+      if (autoStopOnFirstUtterance && _uMicV16.committedText) {
+        const doneTxt = _uMicV16.committedText;
+        window.stopUniversalMicV16();
+        if (onFinalComplete) onFinalComplete(doneTxt);
+        return;
+      }
+      // Tự động nối phiên nghe tiếp theo trên điện thoại khi người dùng vẫn đang bật Mic làm bài
+      setTimeout(() => {
+        if (_uMicV16.active && !_uMicV16.manualStop && !_uMicV16.usingFallbackRecorder) {
+          launchSrInstance();
+        }
+      }, 120);
+    };
+
+    try {
+      rec.start();
+    } catch {
+      startFallbackDirectRecorderV16(mode, (txt) => {
+        const merged = [_uMicV16.committedText, txt].filter(Boolean).join(' ').trim();
+        if (onLiveText) onLiveText(merged);
+        if (onFinalComplete) onFinalComplete(merged);
+      });
     }
   };
-  rec.onerror = () => notify('⚠️ Hãy cấp quyền Micro cho trình duyệt!');
-  rec.start();
-  notify('🎙️ Đang nghe… hãy đọc câu bạn vừa nghe được!');
+
+  launchSrInstance();
+}
+
+window.playRecordedSpeakingVoiceV16 = function () {
+  if (!state.speakingAudioUrl) return;
+  const a = new Audio(state.speakingAudioUrl);
+  a.play().catch(() => {});
+};
+
+
+window.finishActiveMicAndProcessV16 = function () {
+  if (!_uMicV16.active) return;
+  _uMicV16.manualStop = true;
+  if (_uMicV16.usingFallbackRecorder && _uMicV16.recorder && _uMicV16.recorder.state !== 'inactive') {
+    try { _uMicV16.recorder.stop(); } catch {}
+    return;
+  }
+  const finalTxt = [_uMicV16.committedText, _uMicV16.interimText].filter(Boolean).join(' ').trim();
+  const cbFinal = _uMicV16.onFinalCb;
+  const cbLive = _uMicV16.onLiveCb;
+  window.stopUniversalMicV16();
+  if (finalTxt) {
+    if (cbLive) cbLive(finalTxt);
+    if (cbFinal) cbFinal(finalTxt);
+  } else {
+    render();
+  }
+};
+
+function universalMicLiveStripHtmlV16() {
+  const show = _uMicV16.active || _uMicV16.transcribing;
+  return `
+    <div id="u-mic-live-strip" class="${show ? '' : 'hidden'} p-3 rounded-2xl bg-emerald-950 text-white border border-emerald-400/50 space-y-2 shadow-md">
+      <div class="flex items-center justify-between gap-2 text-xs font-extrabold">
+        <span id="u-mic-live-lbl" class="text-emerald-200">🎙️ Micro đang mở — Hãy nói tiếng Anh tự nhiên...</span>
+        <span class="px-2 py-0.5 rounded-full bg-rose-600 text-[10px] font-black animate-pulse">LIVE MIC</span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+        <div id="u-mic-live-fill" class="h-full bg-emerald-400 transition-all duration-100" style="width:30%"></div>
+      </div>
+    </div>`;
+}
+
+function dictateByVoiceInsteadOfTyping() {
+  if (state.dictateListening || (_uMicV16.active && _uMicV16.mode === 'dictate')) {
+    window.finishActiveMicAndProcessV16();
+    return;
+  }
+  startUniversalSpeechSessionV16({
+    mode: 'dictate',
+    initialText: state.dictationInput || '',
+    autoStopOnFirstUtterance: true,
+    onLiveText: (txt) => {
+      state.dictationInput = txt;
+      const inp = document.getElementById('ls-dict-inp');
+      if (inp) inp.value = txt;
+      scheduleProgressSave();
+    },
+    onFinalComplete: (txt) => {
+      state.dictationInput = txt;
+      scheduleProgressSave();
+      notify('🎙️ Đã điền lời bạn nói! Kiểm tra lại rồi bấm Enter nhé.');
+      render();
+      setTimeout(() => { if (typeof initListeningYoutubePlayerIfNeeded === 'function') initListeningYoutubePlayerIfNeeded(); }, 60);
+    }
+  });
+}
+
+function gradeShadowingSpokenTextV16(spoken) {
+  const vid = state.listeningVideos.find(x => x.id === state.listeningId) || state.listeningVideos[0];
+  if (!vid) return;
+  const line = vid.lines[state.listeningLineIdx] || vid.lines[0];
+  const cmp = compareWordsDetailed(line.en, spoken);
+  const band = pctToIeltsBand(cmp.pct);
+  const badWords = cmp.tokens.filter(t => t.status !== 'ok').map(t => t.w);
+  const ipaTips = getIpaArticulationTips(badWords.length ? badWords : normWords(line.en));
+  state.pronResult = { ...cmp, spoken, ieltsBand: band, ipaTips };
+  if (cmp.pct >= 75) state.completedItems.listening[vid.id] = band;
+  saveLearningProgressNow();
+  notify(`🎙️ Điểm phát âm Shadowing: ${cmp.pct}/100 (IELTS Band ${band})!`);
+  render();
+  setTimeout(() => { if (typeof initListeningYoutubePlayerIfNeeded === 'function') initListeningYoutubePlayerIfNeeded(); }, 60);
 }
 
 async function startListeningPronMic() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (state.pronListening) {
-    if (state.pronRec) { try { state.pronRec.stop(); } catch {} }
-    if (state.pronMediaRecorder && state.pronMediaRecorder.state !== 'inactive') {
-      try { state.pronMediaRecorder.stop(); } catch {}
-    }
-    state.pronListening = false;
-    render();
+  if (state.pronListening || (_uMicV16.active && _uMicV16.mode === 'pron')) {
+    window.finishActiveMicAndProcessV16();
     return;
   }
-  if (!SR) { notify('⚠️ Trình duyệt không hỗ trợ chấm phát âm trực tiếp — hãy mở bằng Chrome hoặc Edge!'); return; }
-
-  const vid = state.listeningVideos.find(x => x.id === state.listeningId) || state.listeningVideos[0];
-  const line = vid.lines[state.listeningLineIdx] || vid.lines[0];
-
-  // Also record real audio blob so learner can replay their own voice like luyennguphap!
-  try {
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
-      const chunks = [];
-      mr.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-      mr.onstop = () => {
-        stream.getTracks().forEach(t => t.stop());
-        if (chunks.length) {
-          if (state.pronAudioUrl) URL.revokeObjectURL(state.pronAudioUrl);
-          state.pronAudioUrl = URL.createObjectURL(new Blob(chunks, { type: 'audio/webm' }));
-          render();
-        }
-      };
-      mr.start();
-      state.pronMediaRecorder = mr;
+  await startUniversalSpeechSessionV16({
+    mode: 'pron',
+    initialText: '',
+    autoStopOnFirstUtterance: false,
+    onLiveText: () => {},
+    onFinalComplete: (spoken) => {
+      if (spoken && spoken.trim()) gradeShadowingSpokenTextV16(spoken.trim());
+      else render();
     }
-  } catch {}
-
-  const rec = new SR();
-  rec.lang = 'en-US';
-  rec.interimResults = false;
-  state.pronRec = rec;
-  state.pronListening = true;
-  rec.onresult = (ev) => {
-    const spoken = ev.results[0][0].transcript || '';
-    const cmp = compareWordsDetailed(line.en, spoken);
-    const band = pctToIeltsBand(cmp.pct);
-    const badWords = cmp.tokens.filter(t => t.status !== 'ok').map(t => t.w);
-    const ipaTips = getIpaArticulationTips(badWords.length ? badWords : normWords(line.en));
-    state.pronResult = { ...cmp, spoken, ieltsBand: band, ipaTips };
-    state.pronListening = false;
-    if (state.pronMediaRecorder && state.pronMediaRecorder.state !== 'inactive') {
-      try { state.pronMediaRecorder.stop(); } catch {}
-    }
-    if (cmp.pct >= 75) state.completedItems.listening[vid.id] = band;
-    saveLearningProgressNow();
-    notify(`🎙️ Điểm phát âm Shadowing: ${cmp.pct}/100 (IELTS Band ${band})!`);
-    render();
-  };
-  rec.onerror = () => {
-    state.pronListening = false;
-    if (state.pronMediaRecorder && state.pronMediaRecorder.state !== 'inactive') { try { state.pronMediaRecorder.stop(); } catch {} }
-    notify('⚠️ Không nhận được giọng nói. Kiểm tra quyền Micro rồi thử lại nhé!');
-    render();
-  };
-  rec.onend = () => {
-    state.pronListening = false;
-    if (state.pronMediaRecorder && state.pronMediaRecorder.state !== 'inactive') { try { state.pronMediaRecorder.stop(); } catch {} }
-    render();
-  };
-  rec.start();
-  notify('🎙️ Đang ghi âm… đọc to câu mẫu rồi bấm dừng để chấm!');
-  render();
+  });
 }
 
 function playRecordedUserPron() {
@@ -3277,7 +3786,7 @@ function renderListening(v) {
               </div>
               <div class="flex gap-1.5">
                 <button onclick="revealNextDictationHint()" class="px-3 py-1 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 font-bold cursor-pointer">💡 Gợi ý từ (${state.dictationHintCount})</button>
-                <button onclick="dictateByVoiceInsteadOfTyping()" class="px-3 py-1 rounded-xl bg-sky-50 border border-sky-300 text-sky-800 font-bold cursor-pointer">🎙️ Nói thay gõ</button>
+                <button id="ls-dict-mic-btn" onclick="dictateByVoiceInsteadOfTyping()" class="px-3 py-1 rounded-xl bg-sky-50 border border-sky-300 text-sky-800 font-bold cursor-pointer">🎙️ Nói thay gõ</button>
               </div>
             </div>
 
@@ -3288,6 +3797,7 @@ function renderListening(v) {
               ${state.listeningShowVi && line.vi ? `<div class="text-teal-800 font-semibold pt-1">🇻🇳 Nghĩa câu: ${escapeHtml(line.vi)}</div>` : ''}
             </div>
 
+            ${universalMicLiveStripHtmlV16()}
             <textarea id="ls-dict-inp" rows="3" onkeydown="onDictationKeyDown(event)" oninput="state.dictationInput=this.value;scheduleProgressSave()" placeholder="Gõ những gì bạn nghe được... (Nhấn Enter để Kiểm tra / sang câu tiếp)" class="w-full p-3.5 rounded-2xl bg-white border-2 border-teal-400 focus:outline-none focus:border-teal-600 font-mono text-sm">${escapeHtml(state.dictationInput)}</textarea>
 
             <div class="flex flex-wrap justify-between items-center gap-2">
@@ -3365,10 +3875,11 @@ function renderListening(v) {
                   <button onclick="selectListeningLine(${lineIdx - 1}, true)" ${lineIdx <= 0 ? 'disabled' : ''} class="px-3 py-2 rounded-xl bg-[var(--content)] font-bold cursor-pointer disabled:opacity-40">← Câu trước</button>
                   <button onclick="selectListeningLine(${lineIdx + 1}, true)" ${lineIdx >= vid.lines.length - 1 ? 'disabled' : ''} class="px-3 py-2 rounded-xl bg-[var(--content)] font-bold cursor-pointer disabled:opacity-40">Câu tiếp →</button>
                 </div>
-                <button onclick="startListeningPronMic()" class="px-6 py-3 rounded-2xl text-white font-black cursor-pointer shadow-lg" style="background:${state.pronListening ? '#dc2626' : 'linear-gradient(135deg,#0d9488,#059669)'};">
+                <button id="ls-pron-mic-btn" onclick="startListeningPronMic()" class="px-6 py-3 rounded-2xl text-white font-black cursor-pointer shadow-lg" style="background:${state.pronListening ? '#dc2626' : 'linear-gradient(135deg,#0d9488,#059669)'};">
                   ${state.pronListening ? '⏹ Bấm lần nữa để dừng & chấm điểm...' : '🎙️ Bắt đầu ghi âm Shadowing'}
                 </button>
               </div>
+              ${universalMicLiveStripHtmlV16()}
 
               <!-- Chú giải màu & Kết quả chấm phát âm chi tiết giống luyennguphap -->
               ${state.pronResult ? `
@@ -3631,34 +4142,42 @@ function buildSpeakingTurnCoachAnalysis(userText, topic) {
 }
 
 function toggleSpeakingMic(forChat = false) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { notify('⚠️ Trình duyệt không hỗ trợ nhận diện giọng nói — bạn hãy gõ câu trả lời để Gia sư AI chấm nhé!'); return; }
-  if (state.speakingListening && state.speakingRec) { state.speakingRec.stop(); state.speakingListening = false; render(); return; }
-  const rec = new SR();
-  rec.lang = 'en-US';
-  rec.continuous = !forChat;
-  rec.interimResults = !forChat;
-  state.speakingRec = rec;
-  state.speakingListening = true;
-  rec.onresult = (ev) => {
-    let txt = '';
-    for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript + ' ';
-    txt = txt.trim();
-    if (forChat) {
-      state.speakingListening = false;
-      sendAiSpeakingTurn(txt);
-    } else {
-      state.speakingTranscript = txt;
-      state.speakingDrafts[state.speakingId] = txt;
-      const ta = document.getElementById('sp-transcript-ta');
-      if (ta) ta.value = txt;
+  const targetMode = forChat ? 'speaking_chat' : 'speaking_cue';
+  if (state.speakingListening || (_uMicV16.active && (_uMicV16.mode === 'speaking_cue' || _uMicV16.mode === 'speaking_chat'))) {
+    window.finishActiveMicAndProcessV16();
+    return;
+  }
+  const curTa = document.getElementById('sp-transcript-ta');
+  const seedText = forChat ? '' : ((curTa ? curTa.value : state.speakingTranscript) || '');
+  startUniversalSpeechSessionV16({
+    mode: targetMode,
+    initialText: seedText,
+    autoStopOnFirstUtterance: Boolean(forChat),
+    onLiveText: (txt) => {
+      if (forChat) {
+        const inp = document.getElementById('sp-chat-inp');
+        if (inp) inp.value = txt;
+      } else {
+        state.speakingTranscript = txt;
+        state.speakingDrafts[state.speakingId] = txt;
+        const ta = document.getElementById('sp-transcript-ta');
+        if (ta) ta.value = txt;
+        scheduleProgressSave();
+      }
+    },
+    onFinalComplete: (txt) => {
+      if (forChat) {
+        if (txt && txt.trim()) sendAiSpeakingTurn(txt.trim());
+        else render();
+      } else {
+        state.speakingTranscript = txt;
+        state.speakingDrafts[state.speakingId] = txt;
+        scheduleProgressSave();
+        notify('✅ Đã ghi nhận bài nói của bạn! Bấm "🤖 AI Chấm Điểm 4 Tiêu Chí IELTS Band" để xem điểm nhé.');
+        render();
+      }
     }
-  };
-  rec.onerror = () => { state.speakingListening = false; notify('⚠️ Không mở được Micro. Kiểm tra quyền truy cập Micro rồi bấm lại nhé!'); render(); };
-  rec.onend = () => { state.speakingListening = false; render(); };
-  rec.start();
-  notify(forChat ? '🎙️ Đang thu âm… nói xong hệ thống sẽ tự gửi cho Gia sư AI!' : '🎙️ Đang ghi âm bài nói IELTS của bạn...');
-  render();
+  });
 }
 
 function gradeSpeakingNow() {
@@ -3968,9 +4487,10 @@ function renderSpeaking(v) {
           </div>
 
           <!-- Thanh Bấm Mic Nói + Nhập chữ gửi Gia sư -->
+          ${universalMicLiveStripHtmlV16()}
           <form onsubmit="submitSpeakingChatForm(event)" class="flex flex-wrap items-center gap-2 pt-1">
-            <button type="button" onclick="toggleSpeakingMic(true)" class="px-5 py-3 rounded-2xl text-white font-black cursor-pointer shadow-lg" style="background:${state.speakingListening ? '#dc2626' : 'linear-gradient(135deg,#0d9488,#0284c7)'};">
-              ${state.speakingListening ? '⏹ Đang nghe… bấm để dừng' : '🎙️ Bấm để nói với Gia sư'}
+            <button id="sp-chat-mic-btn" type="button" onclick="toggleSpeakingMic(true)" class="px-5 py-3 rounded-2xl text-white font-black cursor-pointer shadow-lg" style="background:${state.speakingListening ? '#dc2626' : 'linear-gradient(135deg,#0d9488,#0284c7)'};">
+              ${state.speakingListening ? '⏹ Đang nghe… bấm để gửi' : '🎙️ Bấm để nói với Gia sư'}
             </button>
             <input id="sp-chat-inp" placeholder="Hoặc gõ câu tiếng Anh để Gia sư sửa lỗi & hỏi tiếp..." class="flex-1 min-w-52 px-4 py-3 rounded-2xl bg-[var(--content)] focus:bg-white border border-[var(--border)]" />
             <button type="submit" class="px-5 py-3 rounded-2xl bg-slate-900 text-white font-extrabold cursor-pointer">Gửi</button>
@@ -3998,9 +4518,11 @@ function renderSpeaking(v) {
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="speakCurrentSpeakingSample()" class="px-4 py-2.5 rounded-xl bg-sky-600 text-white font-bold cursor-pointer">🔊 Nghe bài mẫu Band cao</button>
-            <button onclick="toggleSpeakingMic(false)" class="px-4 py-2.5 rounded-xl font-extrabold text-white cursor-pointer" style="background:${state.speakingListening ? '#dc2626' : '#0d9488'};">${state.speakingListening ? '⏹ Dừng Micro' : '🎙️ Bấm nói bằng Micro'}</button>
+            <button id="sp-mic-btn" onclick="toggleSpeakingMic(false)" class="px-4 py-2.5 rounded-xl font-extrabold text-white cursor-pointer" style="background:${state.speakingListening ? '#dc2626' : '#0d9488'};">${state.speakingListening ? '⏹ Dừng Micro' : '🎙️ Bấm nói bằng Micro'}</button>
+            ${state.speakingAudioUrl ? `<button onclick="playRecordedSpeakingVoiceV16()" class="px-3.5 py-2.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 font-bold cursor-pointer">🎧 Nghe lại giọng bạn</button>` : ''}
             <button onclick="fillCurrentSpeakingSample()" class="px-3.5 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] font-bold text-sky-800 cursor-pointer">📋 Xem & điền bài mẫu</button>
           </div>
+          ${universalMicLiveStripHtmlV16()}
           <textarea id="sp-transcript-ta" rows="5" oninput="onSpeakingDraftInput(this.value)" placeholder="Lời bạn nói qua Micro sẽ tự hiện tại đây (hoặc gõ bài trả lời để AI chấm 4 tiêu chí IELTS Speaking)..." class="w-full p-3.5 rounded-2xl bg-[var(--content)] focus:bg-white border border-[var(--border)] text-xs leading-relaxed">${escapeHtml(state.speakingTranscript)}</textarea>
           <div class="flex justify-end">
             <button onclick="gradeSpeakingNow()" class="px-6 py-2.5 rounded-xl bg-[var(--primary)] text-white font-extrabold cursor-pointer shadow">🤖 AI Chấm Điểm 4 Tiêu Chí IELTS Band</button>
@@ -5736,6 +6258,7 @@ function nextWeeklyQuizStep() {
   if (wq.idx + 1 < wq.questions.length) wq.idx++;
   else {
     wq.finished = true;
+    if (state.currentUser) bumpExerciseCountV16(1);
     if (wq.score >= 5 && state.currentUser && !isAdmin()) {
       state.currentUser.weeklyQuizDone = getCurrentWeekKey();
       state.currentUser.coins += 50; state.currentUser.streak += 1;
@@ -5811,6 +6334,7 @@ function getPersonalWordsList() {
 function addUserGamePts(pts) {
   const add = Number(pts) || 0;
   if (state.currentUser && !isAdmin() && add > 0) {
+    bumpExerciseCountV16(1);
     state.currentUser.grindPts = (state.currentUser.grindPts || 0) + add;
     state.currentUser.coins = (state.currentUser.coins || 0) + Math.max(2, Math.round(add / 3));
     saveUsers();
@@ -7407,46 +7931,809 @@ function renderLounge(v) {
     </div>`;
 }
 
-function getDuelDayInfo() {
-  const now = new Date();
-  const isDay1 = state.duelSimulateDay1 || now.getDate() === 1;
-  const nextFirst = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  const diffDays = isDay1 ? 0 : Math.ceil((nextFirst - now) / 86400000);
-  const nextDateStr = `01/${String(nextFirst.getMonth()+1).padStart(2,'0')}/${nextFirst.getFullYear()}`;
-  return { isDay1, diffDays, nextDateStr };
+// =========================================================================
+// v16 ĐỐI KHÁNG 1 vs 1 — HỆ THỐNG TỰ ĐỘNG GHÉP CÂN SỨC 100%
+// Quy tắc bắt buộc: Hệ thống TỰ ĐỘNG GHÉP dựa trên 4 tiêu chí:
+//   (1) Độ về học • (2) Làm bài • (3) Số lần đăng nhập • (4) Trong Top
+// Tuyệt đối KHÔNG ai được phép tự chọn hay đổi đối thủ — KỂ CẢ ADMIN!
+// =========================================================================
+const DUEL_V16_BROKER = 'wss://broker.emqx.io:8084/mqtt';
+const DUEL_V16_TOPIC = 'tamn_duel_queue_v16_1939eb1958fd';
+const DUEL_V16_QUESTIONS = 10;
+const DUEL_V16_SECONDS = 12;
+const DUEL_V16_CID = Math.random().toString(36).slice(2, 10);
+
+function duelV16State() {
+  if (!state.duelV16) {
+    state.duelV16 = {
+      phase: 'idle',
+      mode: '',
+      questions: [],
+      idx: 0,
+      myAns: [],
+      opAns: [],
+      timeLeft: DUEL_V16_SECONDS,
+      room: '',
+      opDone: false,
+      result: null,
+      queueSeen: {},
+      liveOpp: null,
+      opp: null
+    };
+  }
+  return state.duelV16;
 }
 
-function matchDuelDay1() {
-  const info = getDuelDayInfo();
-  if (!info.isDay1) { notify(`🔒 Chỉ được ghép trận mới vào ngày 01 hằng tháng (${info.nextDateStr}).`); return; }
-  const pool = state.users.filter(u => u.status === 'active' && (!state.currentUser || u.id !== state.currentUser.id));
-  if (!pool.length) { notify('⏳ Chưa có tài khoản học viên thật thứ 2 để ghép trận 1v1.'); return; }
-  state.duelOpponent = pool[Math.floor(Math.random() * pool.length)];
-  notify(`⚔️ Đã ghép đối thủ ngày 01: ${state.duelOpponent.name}!`);
+// Ghi nhận 1 lượt đăng nhập (đăng nhập bằng form = luôn +1; khôi phục phiên mở web = +1 mỗi phiên trình duyệt)
+function bumpLoginCountV16(force) {
+  const u = state.currentUser;
+  if (!u || !u.username) return;
+  const sessKey = 'tamn_login_counted_v16_' + u.username;
+  try {
+    if (!force && sessionStorage.getItem(sessKey)) return;
+    sessionStorage.setItem(sessKey, '1');
+  } catch {}
+  if (u.isAdmin) {
+    const n = (Number(localStorage.getItem('tamn_admin_logins_v16')) || 0) + 1;
+    localStorage.setItem('tamn_admin_logins_v16', String(n));
+    u.loginCount = n;
+    return;
+  }
+  if (!Number(u.loginCount)) u.loginCount = Math.max(0, Number(u.streak || 0));
+  u.loginCount = Number(u.loginCount) + 1;
+  u.lastLoginAt = Date.now();
+  saveUsers();
+  safePushDuelStatsToCloudV16(u.username, 2200);
+}
+
+// Đẩy chỉ số ghép trận lên Đám mây sau khi đã đồng bộ (bảo toàn 100% gói Pro/Ultra)
+function safePushDuelStatsToCloudV16(username, delayMs = 1500) {
+  if (!username) return;
+  setTimeout(async () => {
+    try {
+      if (typeof isCloudEnabled === 'function' && !isCloudEnabled()) return;
+      const before = state.users.find(x => x.username === username);
+      const keep = before ? {
+        loginCount: Number(before.loginCount || 0),
+        exercisesDone: Number(before.exercisesDone || 0),
+        studyParts: Number(before.studyParts || 0),
+        duelMatches: Number(before.duelMatches || 0),
+        duelWins: Number(before.duelWins || 0)
+      } : null;
+      const syncFn = window.syncCloudAll || (typeof syncCloudAll === 'function' ? syncCloudAll : null);
+      if (syncFn) await syncFn(false);
+      const fresh = state.users.find(x => x.username === username);
+      if (!fresh || fresh.isAdmin) return;
+      if (keep) Object.keys(keep).forEach(k => { fresh[k] = Math.max(Number(fresh[k] || 0), keep[k]); });
+      saveJson('tamn_real_users_v1', state.users);
+      if (typeof pushSingleUserToCloud === 'function') await pushSingleUserToCloud(fresh);
+    } catch {}
+  }, delayMs);
+}
+
+function countCompletedItemsTotalV16() {
+  const ci = state.completedItems || {};
+  return ['grammar', 'reading', 'listening', 'writing', 'speaking']
+    .reduce((sum, k) => sum + Object.keys(ci[k] || {}).length, 0);
+}
+
+function countStudyPartsV16(u) {
+  if (!u) return 0;
+  const atlas = Object.values(u.completedAtlasParts || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+  const courses = Object.keys(u.completedCourseLessons || {}).filter(k => u.completedCourseLessons[k]).length;
+  const pWords = Array.isArray(u.personalWords) ? Math.floor(u.personalWords.length / 5) : 0;
+  return Math.max(atlas + courses + pWords, Number(u.studyParts || 0));
+}
+
+// Đồng bộ tiến độ học & số bài làm thực tế vào hồ sơ người dùng hiện tại
+function syncCurrentUserStudyAndExerciseMetricsV16() {
+  const u = state.currentUser;
+  if (!u) return;
+  const ciTotal = countCompletedItemsTotalV16();
+  const spTotal = countStudyPartsV16(u);
+  if (u.isAdmin) {
+    const savedEx = Number(localStorage.getItem('tamn_admin_exercises_v16')) || 0;
+    const nextEx = Math.max(savedEx, ciTotal, Number(u.exercisesDone || 0));
+    u.exercisesDone = nextEx;
+    u.studyParts = spTotal;
+    localStorage.setItem('tamn_admin_exercises_v16', String(nextEx));
+    return;
+  }
+  u.exercisesDone = Math.max(Number(u.exercisesDone || 0), ciTotal);
+  u.studyParts = Math.max(Number(u.studyParts || 0), spTotal);
+}
+
+// Ghi nhận thêm số bài tập vừa hoàn thành (Ngữ pháp, Đọc, Nghe, Viết, Nói, Kiểm tra tuần, Game, Đối kháng)
+function bumpExerciseCountV16(n = 1) {
+  const u = state.currentUser;
+  if (!u) return;
+  const add = Math.max(1, Number(n) || 1);
+  if (u.isAdmin) {
+    const v = Math.max(Number(localStorage.getItem('tamn_admin_exercises_v16')) || 0, countCompletedItemsTotalV16()) + add;
+    localStorage.setItem('tamn_admin_exercises_v16', String(v));
+    u.exercisesDone = v;
+    u.studyParts = countStudyPartsV16(u);
+    return;
+  }
+  u.exercisesDone = Math.max(Number(u.exercisesDone || 0), countCompletedItemsTotalV16()) + add;
+  u.studyParts = countStudyPartsV16(u);
+  saveUsers();
+}
+
+function buildDuelRankMapV16() {
+  const ranked = getRankedRealUsers();
+  const map = {};
+  ranked.forEach((u, i) => { map[u.username] = i + 1; });
+  return { map, total: ranked.length };
+}
+
+// Tính 4 chỉ số gốc & Điểm Ghép Cân Sức (MMR 0–1000):
+// 35% Độ về học + 25% Làm bài + 15% Số lần đăng nhập + 25% Vị trí trong Top
+function getDuelMetricsV16(u, rankInfo) {
+  if (!u) return null;
+  if (state.currentUser && u.username === state.currentUser.username) {
+    syncCurrentUserStudyAndExerciseMetricsV16();
+  }
+  const ri = rankInfo || buildDuelRankMapV16();
+  const lg10 = (x, cap) => Math.min(1, Math.log10(1 + Math.max(0, x)) / Math.log10(1 + cap));
+
+  const streak = Number(u.streak || 0);
+  const studyParts = countStudyPartsV16(u);
+  const grind = Number(u.grindPts || 0);
+  const coins = Number(u.coins || 0);
+  const exercises = Number(u.exercisesDone || 0);
+  const duelMatches = Number(u.duelMatches || 0);
+  const duelWins = Number(u.duelWins || 0);
+  const logins = Math.max(1, Number(u.loginCount || u.streak || 1));
+  const rank = ri.map[u.username] || 0;
+  const total = ri.total;
+  const inTop3 = rank >= 1 && rank <= 3 && (streak > 0 || coins > 0 || grind > 0);
+  const inTop10 = rank >= 1 && rank <= 10 && (streak > 0 || coins > 0 || grind > 0);
+
+  // (1) Độ về học (0–100)
+  const studyScore = Math.round(100 * lg10(streak * 12 + studyParts * 10 + grind / 3 + coins / 18, 2800));
+  // (2) Làm bài (0–100)
+  const exerciseScore = Math.round(100 * lg10(exercises * 6 + duelMatches * 8 + duelWins * 6, 900));
+  // (3) Số lần đăng nhập (0–100)
+  const loginScore = Math.round(100 * lg10(logins, 240));
+  // (4) Trong Top (0–100): thứ hạng càng cao điểm Top càng lớn (Top 1 = 100, Top 2–3 cộng thưởng Top)
+  let rankScore = 25;
+  if (rank > 0) {
+    const baseRankPct = total <= 1 ? 100 : Math.round(100 * (1 - (rank - 1) / Math.max(1, total - 1)));
+    const topBonus = rank === 1 ? 15 : (rank === 2 ? 10 : (rank === 3 ? 6 : (rank <= 10 ? 3 : 0)));
+    rankScore = Math.min(100, Math.max(10, baseRankPct + topBonus));
+  } else if (u.isAdmin) {
+    rankScore = Math.min(100, Math.round((studyScore + exerciseScore + loginScore) / 3));
+  }
+
+  const mmr = Math.round(10 * (
+    0.35 * studyScore +
+    0.25 * exerciseScore +
+    0.15 * loginScore +
+    0.25 * rankScore
+  ));
+
+  return {
+    streak, studyParts, grind, coins,
+    exercises, duelMatches, duelWins,
+    logins, rank, total, inTop3, inTop10,
+    studyScore, exerciseScore, loginScore, rankScore, mmr
+  };
+}
+
+function getDuelCandidatePoolV16() {
+  const me = state.currentUser;
+  return state.users.filter(u => u && u.username && u.status === 'active' && !u.isAdmin && (!me || u.username !== me.username));
+}
+
+// Bảng ghép cặp tự động toàn hệ thống: Sắp xếp toàn bộ học viên theo MMR giảm dần và ghép từng cặp liền kề cân sức nhất
+function computeGlobalSystemDuelBracketV16() {
+  const ri = buildDuelRankMapV16();
+  const activeReal = state.users.filter(u => u && u.username && u.status === 'active' && !u.isAdmin);
+  const participants = activeReal.slice();
+  // Nếu Admin đang mở mục Đối Kháng, hệ thống cũng tự động đưa Admin vào thuật toán ghép cân sức (Admin KHÔNG được tự chọn!)
+  if (state.currentUser && state.currentUser.isAdmin && !participants.some(x => x.username === state.currentUser.username)) {
+    participants.push(state.currentUser);
+  }
+  const entries = participants.map(u => ({ u, m: getDuelMetricsV16(u, ri) }));
+  entries.sort((a, b) =>
+    b.m.mmr - a.m.mmr ||
+    b.m.studyScore - a.m.studyScore ||
+    b.m.exerciseScore - a.m.exerciseScore ||
+    b.m.logins - a.m.logins ||
+    b.m.rankScore - a.m.rankScore ||
+    String(a.u.username).localeCompare(String(b.u.username))
+  );
+
+  const pairs = [];
+  const assignedOf = {};
+  for (let i = 0; i + 1 < entries.length; i += 2) {
+    const A = entries[i];
+    const B = entries[i + 1];
+    const diff = Math.abs(A.m.mmr - B.m.mmr);
+    pairs.push({ a: A, b: B, diff });
+    assignedOf[A.u.username] = { partner: B.u, partnerMetrics: B.m, myMetrics: A.m, diff, pairNo: pairs.length };
+    assignedOf[B.u.username] = { partner: A.u, partnerMetrics: A.m, myMetrics: B.m, diff, pairNo: pairs.length };
+  }
+  // Nếu lẻ 1 người ở cuối danh sách (tổng >= 3), hệ thống tự ghép với người có MMR sát kề ngay phía trên
+  if (entries.length % 2 === 1 && entries.length >= 3) {
+    const last = entries[entries.length - 1];
+    const near = entries[entries.length - 2];
+    const diff = Math.abs(last.m.mmr - near.m.mmr);
+    assignedOf[last.u.username] = { partner: near.u, partnerMetrics: near.m, myMetrics: last.m, diff, pairNo: pairs.length + 1 };
+    pairs.push({ a: near, b: last, diff, oddExtra: true });
+  }
+  return { entries, pairs, assignedOf, rankInfo: ri };
+}
+
+// Hệ thống tự lấy đúng đối thủ cân sức nhất cho người dùng hiện tại (KHÔNG nhận bất kỳ tham số chọn tay nào!)
+function systemAutoAssignOpponentV16() {
+  const me = state.currentUser;
+  if (!me) return null;
+  const bracket = computeGlobalSystemDuelBracketV16();
+  const assigned = bracket.assignedOf[me.username];
+  if (assigned && assigned.partner) {
+    state.duelOpponent = assigned.partner;
+    return assigned;
+  }
+  // Dự phòng khi chỉ có 2 tài khoản
+  const pool = getDuelCandidatePoolV16().map(u => ({ u, m: getDuelMetricsV16(u, bracket.rankInfo) }));
+  if (!pool.length) return null;
+  const myM = getDuelMetricsV16(me, bracket.rankInfo);
+  pool.forEach(c => { c.diff = Math.abs(c.m.mmr - myM.mmr); });
+  pool.sort((a, b) => a.diff - b.diff || String(a.u.username).localeCompare(String(b.u.username)));
+  state.duelOpponent = pool[0].u;
+  return { partner: pool[0].u, partnerMetrics: pool[0].m, myMetrics: myM, diff: pool[0].diff, pairNo: 1 };
+}
+
+// Khóa chặn mọi lệnh chọn tay cũ nếu có ai gọi từ Console
+window.matchDuelDay1 = function () {
+  window.startSystemDuelMatchV16();
+};
+
+function seededRandV16(seedStr) {
+  let h = 1779033703 ^ String(seedStr).length;
+  for (let i = 0; i < String(seedStr).length; i++) {
+    h = Math.imul(h ^ String(seedStr).charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  let a = h >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildDuelQuestionsV16(seed) {
+  const rnd = seededRandV16(seed);
+  const pool = ALL_CURRICULUM_WORDS.filter(w => w && w.word && w.meaning);
+  const qs = [];
+  const used = new Set();
+  let guard = 0;
+  while (qs.length < DUEL_V16_QUESTIONS && guard++ < 500 && pool.length >= 4) {
+    const item = pool[Math.floor(rnd() * pool.length)];
+    if (used.has(item.word)) continue;
+    used.add(item.word);
+    const wrongs = [];
+    let g2 = 0;
+    while (wrongs.length < 3 && g2++ < 100) {
+      const w = pool[Math.floor(rnd() * pool.length)];
+      if (w.word !== item.word && w.meaning !== item.meaning && !wrongs.some(x => x.meaning === w.meaning)) wrongs.push(w);
+    }
+    const opts = [item, ...wrongs];
+    for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+    qs.push({ item, opts });
+  }
+  return qs;
+}
+
+// Mô phỏng câu trả lời dựa đúng theo năng lực MMR thực của đối thủ khi họ không online cùng giây đó
+function simulateGhostAnswersV16(oppMetrics, seed) {
+  const rnd = seededRandV16('ghost_' + seed);
+  const p = Math.max(0.38, Math.min(0.92, 0.36 + 0.54 * ((oppMetrics ? oppMetrics.mmr : 400) / 1000)));
+  const out = [];
+  for (let i = 0; i < DUEL_V16_QUESTIONS; i++) {
+    const ok = rnd() < p;
+    const used = 2 + Math.floor(rnd() * 8 * (1.15 - p));
+    const left = Math.max(0, DUEL_V16_SECONDS - used);
+    out.push({ ok, pts: ok ? 100 + left * 10 : 0 });
+  }
+  return out;
+}
+
+function duelSumV16(arr) { return (arr || []).reduce((a, x) => a + (x ? Number(x.pts) || 0 : 0), 0); }
+function duelCorrectV16(arr) { return (arr || []).filter(x => x && x.ok).length; }
+
+function stopDuelQueueV16() {
+  const d = duelV16State();
+  clearInterval(d._queueTimer); d._queueTimer = null;
+  clearTimeout(d._queueEnd); d._queueEnd = null;
+  clearTimeout(d._readyTimeout); d._readyTimeout = null;
+}
+function stopDuelMqttV16() {
+  const d = duelV16State();
+  stopDuelQueueV16();
+  if (d._mqtt) { try { d._mqtt.end(true); } catch {} d._mqtt = null; }
+}
+function stopDuelTimerV16() {
+  const d = duelV16State();
+  clearInterval(d._tick); d._tick = null;
+  clearTimeout(d._nextTm); d._nextTm = null;
+}
+window.leaveDuelV16Cleanup = function () {
+  const d = duelV16State();
+  stopDuelTimerV16();
+  if (d.phase === 'queue' || d.phase === 'pairing') { stopDuelMqttV16(); d.phase = 'idle'; }
+};
+
+function duelPublishV16(obj) {
+  const d = duelV16State();
+  if (!d._mqtt || !d._mqtt.connected) return;
+  try { d._mqtt.publish(obj.room ? `${DUEL_V16_TOPIC}/room/${obj.room}` : DUEL_V16_TOPIC, JSON.stringify(obj), { qos: 0 }); } catch {}
+}
+
+function handleDuelMqttMsgV16(topic, payload) {
+  const d = duelV16State();
+  let msg = null;
+  try { msg = JSON.parse(new TextDecoder().decode(payload)); } catch { return; }
+  if (!msg || msg.cid === DUEL_V16_CID) return;
+  if (msg.t === 'q' && d.phase === 'queue' && msg.u && (!state.currentUser || msg.u !== state.currentUser.username)) {
+    d.queueSeen[msg.cid] = msg;
+    return;
+  }
+  if (!d.room || topic !== `${DUEL_V16_TOPIC}/room/${d.room}`) return;
+  if (msg.t === 'ready' && d.mode === 'live' && ['play', 'waitop'].includes(d.phase)) {
+    duelPublishV16({ t: 'ready', cid: DUEL_V16_CID, room: d.room });
+    return;
+  }
+  if (msg.t === 'ready' && d.phase === 'pairing') {
+    d.liveReady = true;
+    duelPublishV16({ t: 'ready', cid: DUEL_V16_CID, room: d.room });
+    beginDuelBattleV16('live');
+  } else if (msg.t === 'ans' && typeof msg.i === 'number') {
+    d.opAns[msg.i] = { ok: Boolean(msg.ok), pts: Number(msg.pts) || 0 };
+    updateDuelLiveOpUiV16();
+  } else if (msg.t === 'done') {
+    d.opDone = true;
+    if (d.phase === 'waitop') finalizeDuelV16();
+    else updateDuelLiveOpUiV16();
+  }
+}
+
+// Bắt đầu trận Đối Kháng 1v1 — 100% do hệ thống tự ghép theo 4 chỉ số (KHÔNG nhận tham số chọn người!)
+window.startSystemDuelMatchV16 = function () {
+  const me = state.currentUser;
+  if (!me) { notify('🔐 Vui lòng đăng nhập để hệ thống tự động ghép trận Đối Kháng 1 vs 1.'); openAuth('login'); return; }
+  const d = duelV16State();
+  if (d.phase === 'queue' || d.phase === 'pairing' || d.phase === 'play') return;
+
+  const autoAssigned = systemAutoAssignOpponentV16();
+  if (!autoAssigned || !autoAssigned.partner) {
+    notify('⏳ Cần có ít nhất 2 tài khoản trên hệ thống để ghép cặp Đối Kháng 1 vs 1.');
+    return;
+  }
+
+  d.phase = 'queue';
+  d.queueSeen = {};
+  d.liveReady = false;
+  d.result = null;
+  d.opp = autoAssigned.partner;
+  render();
+
+  const myM = autoAssigned.myMetrics;
+  const myPkt = {
+    t: 'q',
+    cid: DUEL_V16_CID,
+    u: me.username,
+    n: me.name,
+    c: me.accountCode || '',
+    mmr: myM.mmr,
+    st: myM.streak,
+    sp: myM.studyParts,
+    ex: myM.exercises,
+    lc: myM.logins,
+    rk: myM.rank,
+    ts: Date.now()
+  };
+
+  const finishQueue = () => {
+    if (d.phase !== 'queue') return;
+    stopDuelQueueV16();
+    const now = Date.now();
+    const live = Object.values(d.queueSeen).filter(x => now - Number(x.ts || 0) < 5500);
+    // Nếu có người đang bấm thi đấu trực tuyến cùng lúc: hệ thống tự ghép cặp có MMR gần nhau nhất
+    const all = [myPkt, ...live].sort((a, b) => b.mmr - a.mmr || String(a.cid).localeCompare(String(b.cid)));
+    const pairs = {};
+    const free = all.slice();
+    while (free.length >= 2) {
+      let best = 0, bestDiff = Infinity;
+      for (let i = 0; i < free.length - 1; i++) {
+        const df = Math.abs(free[i + 1].mmr - free[i].mmr);
+        if (df < bestDiff) { bestDiff = df; best = i; }
+      }
+      const a = free[best], b = free[best + 1];
+      pairs[a.cid] = b; pairs[b.cid] = a;
+      free.splice(best, 2);
+    }
+    const partner = pairs[DUEL_V16_CID];
+    if (partner && d._mqtt && d._mqtt.connected) {
+      d.room = [DUEL_V16_CID, partner.cid].sort().join('_');
+      d.seed = `live_${d.room}`;
+      d.liveOpp = partner;
+      d.opp = state.users.find(u => u.username === partner.u) || {
+        username: partner.u,
+        name: partner.n || partner.u,
+        accountCode: partner.c || '',
+        status: 'active',
+        streak: partner.st || 0,
+        studyParts: partner.sp || 0,
+        exercisesDone: partner.ex || 0,
+        loginCount: partner.lc || 1
+      };
+      state.duelOpponent = d.opp;
+      d.phase = 'pairing';
+      try { d._mqtt.subscribe(`${DUEL_V16_TOPIC}/room/${d.room}`, { qos: 0 }); } catch {}
+      duelPublishV16({ t: 'ready', cid: DUEL_V16_CID, room: d.room });
+      const resend = setInterval(() => { if (d.phase !== 'pairing') { clearInterval(resend); return; } duelPublishV16({ t: 'ready', cid: DUEL_V16_CID, room: d.room }); }, 400);
+      d._readyTimeout = setTimeout(() => { clearInterval(resend); if (d.phase === 'pairing') launchAssignedSystemMatchV16(); }, 2500);
+      render();
+      return;
+    }
+    launchAssignedSystemMatchV16();
+  };
+
+  try {
+    if (typeof mqtt !== 'undefined') {
+      d._mqtt = mqtt.connect(DUEL_V16_BROKER, {
+        clientId: 'tamnduel_' + DUEL_V16_CID + '_' + Math.random().toString(36).slice(2, 6),
+        clean: true,
+        keepalive: 20,
+        reconnectPeriod: 0,
+        connectTimeout: 2500
+      });
+      d._mqtt.on('connect', () => {
+        try { d._mqtt.subscribe(DUEL_V16_TOPIC, { qos: 0 }); } catch {}
+        myPkt.ts = Date.now();
+        duelPublishV16(myPkt);
+      });
+      d._mqtt.on('message', handleDuelMqttMsgV16);
+      d._mqtt.on('error', () => {});
+    }
+  } catch {}
+  d._queueTimer = setInterval(() => { myPkt.ts = Date.now(); duelPublishV16(myPkt); }, 450);
+  d._queueEnd = setTimeout(finishQueue, 1800);
+};
+
+function launchAssignedSystemMatchV16() {
+  const d = duelV16State();
+  stopDuelMqttV16();
+  const assigned = systemAutoAssignOpponentV16();
+  if (!assigned || !assigned.partner) {
+    d.phase = 'idle';
+    notify('⏳ Chưa có học viên thứ 2 để hệ thống ghép trận.');
+    render();
+    return;
+  }
+  d.opp = assigned.partner;
+  d.seed = `sys_${state.currentUser.username}_${assigned.partner.username}_${Date.now()}`;
+  beginDuelBattleV16('ghost');
+}
+
+function beginDuelBattleV16(mode) {
+  const d = duelV16State();
+  stopDuelQueueV16();
+  clearTimeout(d._readyTimeout);
+  if (mode !== 'live') stopDuelMqttV16();
+  state.duelOpponent = d.opp;
+  d.mode = mode;
+  d.questions = buildDuelQuestionsV16(d.seed);
+  d.idx = 0;
+  d.myAns = [];
+  d.opAns = [];
+  d.opDone = false;
+  d.result = null;
+  d.timeLeft = DUEL_V16_SECONDS;
+  d.qStartMs = Date.now();
+  if (mode === 'ghost') {
+    const ri = buildDuelRankMapV16();
+    d.ghostAns = simulateGhostAnswersV16(getDuelMetricsV16(d.opp, ri), d.seed);
+  }
+  d.phase = 'play';
+  notify(mode === 'live'
+    ? `⚔️ Hệ thống đã tự ghép TRỰC TIẾP với ${d.opp.name} (cùng MMR gần nhất đang online)!`
+    : `⚔️ Hệ thống đã tự ghép đối thủ cân sức nhất: ${d.opp.name}!`);
   render();
 }
 
-function renderDuel(v) {
-  const info = getDuelDayInfo();
-  const me = state.currentUser, op = state.duelOpponent;
-  v.innerHTML = `
-    <div class="max-w-3xl mx-auto space-y-4">
-      <div class="flex flex-wrap justify-between items-center gap-2">
-        <div>
-          <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700">📅 CHỈ GHÉP TRẬN MỚI NGÀY 01 HẰNG THÁNG</span>
-          <h1 class="text-xl font-black mt-1">⚔️ Đối Kháng 1 vs 1</h1>
-        </div>
-        <div class="flex gap-2 text-xs">
-          <button onclick="matchDuelDay1()" ${info.isDay1?'':'disabled'} class="px-4 py-2 rounded-xl text-white font-extrabold cursor-pointer disabled:opacity-45" style="background:${info.isDay1?'#059669':'#64748b'};">${info.isDay1?'🎲 Ghép Ngay':`🔒 Mở ${info.nextDateStr} (${info.diffDays} ngày)`}</button>
-          <button onclick="state.duelSimulateDay1=!state.duelSimulateDay1;render()" class="px-3 py-2 rounded-xl bg-white border border-[var(--border)] font-bold cursor-pointer">${state.duelSimulateDay1?'📅 Về ngày thật':'🧪 Test Ngày 01'}</button>
-        </div>
+function startDuelTickV16() {
+  const d = duelV16State();
+  stopDuelTimerV16();
+  if (d.phase !== 'play') return;
+  d._tick = setInterval(() => {
+    if (state.nav !== 'duel' || d.phase !== 'play') { stopDuelTimerV16(); return; }
+    if (d.myAns[d.idx]) return;
+    const left = Math.max(0, DUEL_V16_SECONDS - Math.floor((Date.now() - d.qStartMs) / 1000));
+    d.timeLeft = left;
+    const el = document.getElementById('duel-timer');
+    if (el) el.textContent = `⏱️ ${left}s`;
+    const bar = document.getElementById('duel-timer-bar');
+    if (bar) bar.style.width = `${Math.round((left / DUEL_V16_SECONDS) * 100)}%`;
+    if (left <= 0) answerDuelV16(-1);
+  }, 250);
+}
+
+window.answerDuelV16 = function (oi) {
+  const d = duelV16State();
+  if (d.phase !== 'play') return;
+  const q = d.questions[d.idx];
+  if (!q || d.myAns[d.idx]) return;
+  const left = Math.max(0, DUEL_V16_SECONDS - Math.floor((Date.now() - d.qStartMs) / 1000));
+  const ok = oi >= 0 && q.opts[oi] && q.opts[oi].word === q.item.word;
+  d.myAns[d.idx] = { ok, pts: ok ? 100 + left * 10 : 0, picked: oi };
+  if (ok) { try { speak(q.item.word); } catch {} }
+  if (d.mode === 'ghost' && d.ghostAns) d.opAns[d.idx] = d.ghostAns[d.idx];
+  if (d.mode === 'live') duelPublishV16({ t: 'ans', cid: DUEL_V16_CID, room: d.room, i: d.idx, ok, pts: d.myAns[d.idx].pts });
+  stopDuelTimerV16();
+  d._nextTm = setTimeout(advanceDuelV16, 850);
+  render();
+};
+
+function advanceDuelV16() {
+  const d = duelV16State();
+  d._nextTm = null;
+  if (d.phase !== 'play') return;
+  if (d.idx + 1 < d.questions.length) {
+    d.idx++;
+    d.qStartMs = Date.now();
+    d.timeLeft = DUEL_V16_SECONDS;
+    if (state.nav === 'duel') render();
+  } else if (d.mode === 'live' && !d.opDone) {
+    duelPublishV16({ t: 'done', cid: DUEL_V16_CID, room: d.room });
+    d.phase = 'waitop';
+    d._waitTm = setTimeout(() => { if (d.phase === 'waitop') finalizeDuelV16(); }, 15000);
+    if (state.nav === 'duel') render();
+  } else {
+    if (d.mode === 'live') duelPublishV16({ t: 'done', cid: DUEL_V16_CID, room: d.room });
+    finalizeDuelV16();
+  }
+}
+
+function finalizeDuelV16() {
+  const d = duelV16State();
+  clearTimeout(d._waitTm);
+  stopDuelTimerV16();
+  if (d.mode === 'ghost' && d.ghostAns) d.opAns = d.ghostAns.slice();
+  const my = duelSumV16(d.myAns), op = duelSumV16(d.opAns);
+  const outcome = my > op ? 'win' : (my < op ? 'lose' : 'draw');
+  d.result = { my, op, myC: duelCorrectV16(d.myAns), opC: duelCorrectV16(d.opAns), outcome };
+  d.phase = 'done';
+  const me = state.currentUser;
+  if (me) {
+    if (me.isAdmin) {
+      me.duelMatches = (Number(me.duelMatches) || 0) + 1;
+      if (outcome === 'win') me.duelWins = (Number(me.duelWins) || 0) + 1;
+      bumpExerciseCountV16(1);
+    } else {
+      me.duelMatches = (Number(me.duelMatches) || 0) + 1;
+      if (outcome === 'win') me.duelWins = (Number(me.duelWins) || 0) + 1;
+      const pts = outcome === 'win' ? 30 : (outcome === 'draw' ? 15 : 6);
+      me.grindPts = (me.grindPts || 0) + pts;
+      me.coins = (me.coins || 0) + Math.round(pts / 2);
+      bumpExerciseCountV16(1);
+      syncTopRankRewards();
+      safePushDuelStatsToCloudV16(me.username, 300);
+    }
+  }
+  setTimeout(() => stopDuelMqttV16(), 1200);
+  if (state.nav === 'duel') render();
+}
+
+function updateDuelLiveOpUiV16() {
+  const d = duelV16State();
+  const el = document.getElementById('duel-op-live');
+  if (el) el.textContent = `${duelSumV16(d.opAns)} đ • ${d.opAns.filter(Boolean).length}/${DUEL_V16_QUESTIONS} câu${d.opDone ? ' • ✅ Xong' : ''}`;
+}
+
+window.resetDuelViewV16 = function () {
+  const d = duelV16State();
+  stopDuelTimerV16();
+  stopDuelMqttV16();
+  d.phase = 'idle';
+  d.result = null;
+  render();
+};
+
+function duelMetricRowV16(label, myVal, opVal, myScore, opScore) {
+  const myWin = myScore > opScore, opWin = opScore > myScore;
+  return `<div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-2.5 border-b border-[var(--border)] last:border-0">
+    <div class="text-right"><div class="font-mono font-black ${myWin ? 'text-teal-700' : ''}">${myVal}</div><div class="text-[10px] text-[var(--muted-foreground)]">Điểm tiêu chí: ${myScore}/100</div></div>
+    <div class="text-[11px] font-extrabold text-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 min-w-[138px]">${label}</div>
+    <div class="text-left"><div class="font-mono font-black ${opWin ? 'text-orange-600' : ''}">${opVal}</div><div class="text-[10px] text-[var(--muted-foreground)]">Điểm tiêu chí: ${opScore}/100</div></div>
+  </div>`;
+}
+
+function formatTopRankLabelV16(m, u) {
+  if (!m) return '—';
+  if (u && u.isAdmin) return '🛡️ Quản trị (Hệ thống tự xếp)';
+  if (!m.rank) return 'Chưa vào Top';
+  if (m.rank === 1) return `🥇 Top #1/${m.total}`;
+  if (m.rank === 2) return `🥈 Top #2/${m.total}`;
+  if (m.rank === 3) return `🥉 Top #3/${m.total}`;
+  return `🏅 Hạng #${m.rank}/${m.total}`;
+}
+
+function duelMetricsCardV16(me, opp, rankInfo) {
+  if (!me) return '';
+  const ri = rankInfo || buildDuelRankMapV16();
+  const a = getDuelMetricsV16(me, ri);
+  const b = opp ? getDuelMetricsV16(opp, ri) : null;
+  return `<div class="travel-card p-5 text-xs space-y-2.5" id="duel-metrics-card">
+    <div class="flex flex-wrap justify-between items-center gap-2 pb-1 border-b border-[var(--border)]">
+      <div class="font-black text-sm text-slate-900">📊 4 Tiêu Chí Hệ Thống Tự Động Xét Ghép Cặp 1 vs 1</div>
+      <div class="font-mono text-[11px] px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">
+        Điểm ghép cân sức (MMR): <strong class="text-teal-700">${a.mmr}</strong>${b ? ` ↔ <strong class="text-orange-600">${b.mmr}</strong> (chênh lệch chỉ ${Math.abs(a.mmr - b.mmr)} đ)` : ''}
       </div>
-      <div class="travel-card p-6 grid md:grid-cols-3 gap-4 items-center text-center">
-        <div class="p-4 rounded-2xl bg-[var(--content)] border-2 border-teal-500 flex flex-col items-center gap-1.5">${avatarHtml(me, 52)}<div class="font-bold text-sm">${me ? nameWithBadge(me) : 'Chưa đăng nhập'}</div><div class="text-lg font-mono font-black text-teal-700">${me?(me.grindPts||0):0} đ</div></div>
-        <div class="flex flex-col items-center"><div class="w-12 h-12 rounded-full flex items-center justify-center font-black text-amber-200 border-2 border-amber-400" style="background:linear-gradient(135deg,#0f172a,#ea580c);">VS</div></div>
-        <div class="p-4 rounded-2xl bg-[var(--content)] border border-[var(--border)] flex flex-col items-center gap-1.5">${op?`${avatarHtml(op,52)}<div class="font-bold text-sm">${nameWithBadge(op)}</div><div class="text-lg font-mono font-black text-orange-600">${op.grindPts||0} đ</div>`:`<div class="text-3xl">⏳</div><div class="text-xs text-[var(--muted-foreground)]">Chờ ghép ngày 01</div>`}</div>
+    </div>
+    <div class="grid grid-cols-[1fr_auto_1fr] text-[11px] font-extrabold text-[var(--muted-foreground)]">
+      <div class="text-right text-teal-700">🙋 ${escapeHtml(me.name)}</div>
+      <div class="min-w-[138px] text-center">Tiêu chí</div>
+      <div class="text-left text-orange-700">${b && opp ? `⚔️ ${escapeHtml(opp.name)} (Hệ thống tự ghép)` : 'Chờ có học viên thứ 2'}</div>
+    </div>
+    ${duelMetricRowV16('📚 1. Độ về học', `🔥 ${a.streak} ngày • ${a.studyParts} phần • ${a.grind} XP`, b ? `🔥 ${b.streak} ngày • ${b.studyParts} phần • ${b.grind} XP` : '—', a.studyScore, b ? b.studyScore : 0)}
+    ${duelMetricRowV16('📝 2. Làm bài', `${a.exercises} bài đã làm • ${a.duelMatches} trận`, b ? `${b.exercises} bài đã làm • ${b.duelMatches} trận` : '—', a.exerciseScore, b ? b.exerciseScore : 0)}
+    ${duelMetricRowV16('🔑 3. Số lần đăng nhập', `${a.logins} lần đăng nhập`, b ? `${b.logins} lần đăng nhập` : '—', a.loginScore, b ? b.loginScore : 0)}
+    ${duelMetricRowV16('🏆 4. Trong Top', formatTopRankLabelV16(a, me), b ? formatTopRankLabelV16(b, opp) : '—', a.rankScore, b ? b.rankScore : 0)}
+    <div class="text-[11px] text-[var(--muted-foreground)] leading-relaxed pt-1">
+      ⚙️ <strong>Thuật toán tự động 100%:</strong> MMR = 10 × (35% Độ về học + 25% Làm bài + 15% Số lần đăng nhập + 25% Vị trí trong Top). Hệ thống tự xếp cặp 2 người có MMR sát nhau nhất — <strong>không ai có quyền tự chọn hay đổi đối thủ (kể cả Admin)</strong>.
+    </div>
+  </div>`;
+}
+
+function renderSystemBracketPreviewV16(bracket, me) {
+  if (!bracket || !bracket.pairs || !bracket.pairs.length) return '';
+  const shown = bracket.pairs.slice(0, 8);
+  return `
+    <div class="travel-card p-5 text-xs space-y-3" id="duel-system-bracket">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="font-black text-sm text-slate-900">🤖 Bảng Phân Cặp Tự Động Toàn Hệ Thống (Chỉ Xem — Không Cho Phép Chọn Tay)</div>
+        <span class="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-extrabold">🔒 Đã khóa chọn thủ công với mọi tài khoản & Admin</span>
+      </div>
+      <div class="grid gap-2">
+        ${shown.map((p, idx) => {
+          const isMine = me && (p.a.u.username === me.username || p.b.u.username === me.username);
+          return `<div class="px-3.5 py-2.5 rounded-2xl border ${isMine ? 'bg-teal-50/70 border-teal-400' : 'bg-[var(--content)] border-[var(--border)]'} flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded-lg bg-slate-900 text-white font-mono text-[10px] font-black">Cặp #${idx + 1}</span>
+              <span class="font-bold truncate">${escapeHtml(p.a.u.name)} <span class="font-mono text-teal-700">(${p.a.m.mmr} MMR)</span></span>
+              <span class="font-black text-orange-600">⚔️</span>
+              <span class="font-bold truncate">${escapeHtml(p.b.u.name)} <span class="font-mono text-orange-700">(${p.b.m.mmr} MMR)</span></span>
+            </div>
+            <span class="font-mono text-[10px] text-[var(--muted-foreground)]">Lệch ${p.diff} MMR${isMine ? ' • 👈 Cặp của bạn' : ''}</span>
+          </div>`;
+        }).join('')}
       </div>
     </div>`;
+}
+
+function renderDuel(v) {
+  const me = state.currentUser;
+  const d = duelV16State();
+  const bracket = computeGlobalSystemDuelBracketV16();
+  const autoAssigned = me ? systemAutoAssignOpponentV16() : null;
+  const opp = (d.phase !== 'idle' && d.opp) ? d.opp : (autoAssigned ? autoAssigned.partner : null);
+
+  const playerBox = (u, isMe, scoreHtml) => {
+    const m = u ? getDuelMetricsV16(u, bracket.rankInfo) : null;
+    return `
+      <div class="p-4 rounded-2xl bg-[var(--content)] ${isMe ? 'border-2 border-teal-500' : 'border-2 border-orange-400/80'} flex flex-col items-center gap-1.5">
+        ${u ? `
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isMe ? 'bg-teal-100 text-teal-800' : 'bg-orange-100 text-orange-800'}">${isMe ? '🙋 BẠN' : '🤖 HỆ THỐNG TỰ GHÉP'}</span>
+          ${avatarHtml(u, 56)}
+          <div class="font-bold text-sm">${nameWithBadge(u)}</div>
+          ${u.accountCode ? `<div class="text-[10px] font-mono text-[var(--muted-foreground)]">ID: ${escapeHtml(u.accountCode)}</div>` : ''}
+          ${m ? `<div class="px-2.5 py-0.5 rounded-full bg-slate-900 text-amber-300 font-mono text-[11px] font-black">⚡ ${m.mmr} MMR • ${formatTopRankLabelV16(m, u)}</div>` : ''}
+          ${scoreHtml}
+        ` : `<div class="text-3xl">⏳</div><div class="text-xs text-[var(--muted-foreground)]">${isMe ? 'Đăng nhập để hệ thống tự ghép' : 'Đang chờ có học viên thứ 2'}</div>`}
+      </div>`;
+  };
+
+  let mainBtn = '';
+  if (!me) {
+    mainBtn = `<button onclick="openAuth('login')" class="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-white font-extrabold cursor-pointer shadow">🔐 Đăng nhập để Hệ thống Tự Ghép</button>`;
+  } else if (d.phase === 'queue') {
+    mainBtn = `<button disabled class="px-5 py-2.5 rounded-xl text-white font-extrabold animate-pulse" style="background:#d97706;">🔍 Hệ thống đang đồng bộ đối thủ cân sức...</button>`;
+  } else if (d.phase === 'pairing') {
+    mainBtn = `<button disabled class="px-5 py-2.5 rounded-xl text-white font-extrabold animate-pulse" style="background:#0284c7;">🤝 Đang vào phòng thi đấu trực tiếp...</button>`;
+  } else if (d.phase === 'play' || d.phase === 'waitop') {
+    mainBtn = `<span class="px-4 py-2 rounded-xl bg-rose-600 text-white font-extrabold">⚔️ Đang thi đấu 1 vs 1</span>`;
+  } else if (opp) {
+    mainBtn = `<button id="duel-start-btn" onclick="startSystemDuelMatchV16()" class="px-5 py-2.5 rounded-xl text-white font-extrabold cursor-pointer shadow-md hover:opacity-95 transition" style="background:#059669;">⚔️ Bắt Đầu Đấu 1 vs 1 Với Đối Thủ Hệ Thống Đã Ghép</button>`;
+  } else {
+    mainBtn = `<button id="duel-start-btn" disabled class="px-5 py-2.5 rounded-xl text-white font-extrabold opacity-50" style="background:#64748b;">⏳ Cần ít nhất 2 tài khoản để hệ thống tự ghép</button>`;
+  }
+
+  let battleHtml = '';
+  if (d.phase === 'play' || d.phase === 'waitop') {
+    const q = d.questions[d.idx];
+    const mine = d.myAns[d.idx];
+    battleHtml = `
+      <div class="travel-card p-5 space-y-4 text-xs border-2 border-teal-500">
+        <div class="flex flex-wrap justify-between items-center gap-2 font-bold">
+          <span>Câu ${Math.min(d.idx + 1, DUEL_V16_QUESTIONS)}/${DUEL_V16_QUESTIONS} • ${d.mode === 'live' ? '🟢 Đấu trực tiếp thời gian thực' : '⚡ Đấu với đối thủ hệ thống tự ghép (mô phỏng theo năng lực thật)'}</span>
+          <span id="duel-timer" class="font-mono text-rose-600 text-sm font-black">⏱️ ${d.timeLeft}s</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden"><div id="duel-timer-bar" class="h-full bg-rose-500 transition-all" style="width:${Math.round((d.timeLeft / DUEL_V16_SECONDS) * 100)}%"></div></div>
+        ${d.phase === 'waitop' ? `<div class="p-6 text-center font-bold">⏳ Bạn đã hoàn thành 10 câu! Đang chờ ${escapeHtml(d.opp ? d.opp.name : 'đối thủ')} nộp câu cuối...</div>` : q ? `
+        <div class="p-4 rounded-2xl bg-[var(--content)] text-center space-y-1">
+          <div class="text-2xl font-black">${escapeHtml(q.item.word)}</div>
+          <div class="font-mono text-[var(--muted-foreground)]">${escapeHtml(q.item.ipa || '')}</div>
+        </div>
+        <div class="grid gap-2">
+          ${q.opts.map((o, oi) => {
+            let cls = 'bg-[var(--content)] border-[var(--border)] hover:border-teal-500';
+            if (mine) {
+              if (o.word === q.item.word) cls = 'bg-emerald-100 border-emerald-500 text-emerald-900 font-bold';
+              else if (mine.picked === oi) cls = 'bg-rose-100 border-rose-500 text-rose-800';
+            }
+            return `<button onclick="answerDuelV16(${oi})" ${mine ? 'disabled' : ''} class="duel-opt text-left px-4 py-3 rounded-xl border font-semibold cursor-pointer ${cls}">${String.fromCharCode(65 + oi)}. ${escapeHtml(o.meaning)}</button>`;
+          }).join('')}
+        </div>` : ''}
+      </div>`;
+  } else if (d.phase === 'done' && d.result) {
+    const r = d.result;
+    battleHtml = `
+      <div class="travel-card p-6 text-center space-y-3 border-2 border-amber-400" id="duel-result">
+        <div class="text-4xl">${r.outcome === 'win' ? '🏆🎉' : r.outcome === 'draw' ? '🤝' : '💪📚'}</div>
+        <h2 class="text-xl font-black">${r.outcome === 'win' ? 'CHIẾN THẮNG CÂN SỨC!' : r.outcome === 'draw' ? 'HÒA KỊCH TÍNH!' : 'Sát nút — luyện thêm để bứt phá MMR!'}</h2>
+        <div class="font-mono text-sm">Bạn <strong>${r.my} đ</strong> (${r.myC}/${DUEL_V16_QUESTIONS} câu đúng) — ${escapeHtml(d.opp ? d.opp.name : 'Đối thủ')} <strong>${r.op} đ</strong> (${r.opC}/${DUEL_V16_QUESTIONS} câu đúng)</div>
+        <button onclick="resetDuelViewV16()" class="px-5 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-extrabold cursor-pointer">🔄 Tiếp tục về Sảnh Đối Kháng</button>
+      </div>`;
+  }
+
+  const inBattle = ['play', 'waitop', 'done'].includes(d.phase);
+  const myScoreHtml = inBattle
+    ? `<div class="text-lg font-mono font-black text-teal-700">${duelSumV16(d.myAns)} đ</div>`
+    : `<div class="text-xs font-mono text-teal-700 font-bold">Thắng ${me ? (me.duelWins || 0) : 0}/${me ? (me.duelMatches || 0) : 0} trận</div>`;
+  const opScoreHtml = inBattle
+    ? `<div id="duel-op-live" class="text-sm font-mono font-black text-orange-600">${duelSumV16(d.opAns)} đ • ${d.opAns.filter(Boolean).length}/${DUEL_V16_QUESTIONS} câu</div>`
+    : (opp ? `<div class="text-xs font-mono text-orange-700 font-bold">Thắng ${opp.duelWins || 0}/${opp.duelMatches || 0} trận</div>` : '');
+
+  v.innerHTML = `
+    <div class="max-w-4xl mx-auto space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-3 bg-white rounded-3xl border border-slate-200 p-4 shadow-sm">
+        <div class="space-y-1">
+          <div class="flex flex-wrap gap-1.5">
+            <span id="duel-system-badge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">⚖️ HỆ THỐNG TỰ ĐỘNG GHÉP CÂN SỨC 100% — KHÔNG ĐƯỢC LỰA CHỌN ĐỐI THỦ (KỂ CẢ ADMIN)</span>
+            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">📊 Độ học • Làm bài • Đăng nhập • Top</span>
+          </div>
+          <h1 class="text-xl font-black text-slate-900">⚔️ Đối Kháng 1 vs 1 (Tự Động Ghép Theo Năng Lực Thực)</h1>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          ${mainBtn}
+        </div>
+      </div>
+
+      <div class="travel-card p-6 grid md:grid-cols-3 gap-4 items-center text-center">
+        ${playerBox(me, true, myScoreHtml)}
+        <div class="flex flex-col items-center gap-2">
+          <div class="w-14 h-14 rounded-full flex items-center justify-center font-black text-lg text-amber-200 border-2 border-amber-400 shadow-lg" style="background:linear-gradient(135deg,#0f172a,#ea580c);">VS</div>
+          <div class="text-[11px] font-extrabold text-slate-600">🔒 Ghép tự động bởi Hệ thống</div>
+          ${isAdmin() ? `<div class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[10px] font-extrabold text-rose-700">🛡️ Tài khoản Admin cũng do hệ thống tự ghép (không được chọn đối thủ)</div>` : ''}
+        </div>
+        ${playerBox(opp, false, opScoreHtml)}
+      </div>
+
+      ${battleHtml}
+      ${me ? duelMetricsCardV16(me, opp, bracket.rankInfo) : ''}
+      ${renderSystemBracketPreviewV16(bracket, me)}
+    </div>`;
+
+  if (d.phase === 'play') {
+    if (!d.myAns[d.idx]) startDuelTickV16();
+    else if (!d._nextTm) d._nextTm = setTimeout(advanceDuelV16, 550);
+  }
 }
 
 function renderLeaderboard(v) {
@@ -8601,6 +9888,7 @@ function submitHippoChat(e) {
   applyIncomingSyncLinkIfAny();
   syncTopRankRewards();
   restoreLearningProgress();
+  bumpLoginCountV16(false);
   render();
   hydrateVaultAsync();
   startCloudAutoSyncLoop();
