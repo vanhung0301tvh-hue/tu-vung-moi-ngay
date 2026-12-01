@@ -436,6 +436,8 @@
   };
 
   window.gradeFullSectionsWriting = async function (topicId) {
+    if (typeof window.requireAuthForLearningV20 === 'function' && !window.requireAuthForLearningV20('chấm điểm Luyện Viết')) return;
+    state._userHasInteractedV20 = true;
     ensureWritingV13State();
     const topic = _wrTopics.find(x => x.id === topicId) || _wrTopics[0];
     if (!topic) return;

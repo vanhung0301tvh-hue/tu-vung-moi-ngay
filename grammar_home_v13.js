@@ -738,7 +738,7 @@
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             ${readingMascots.map(m => `
-              <div onclick="go('reading');if(typeof selectReadingHubCategory==='function')selectReadingHubCategory('${m.mode}');" class="bg-gradient-to-br ${m.bg} border rounded-3xl p-4 cursor-pointer hover:-translate-y-1 hover:shadow-lg transition flex flex-col justify-between gap-2">
+              <div onclick="if(typeof requireAuthForLearningV20==='function'&&!requireAuthForLearningV20('kho Luyện Đọc'))return;if(typeof selectReadingHubCategory==='function')selectReadingHubCategory('${m.mode}');go('reading');" class="bg-gradient-to-br ${m.bg} border rounded-3xl p-4 cursor-pointer hover:-translate-y-1 hover:shadow-lg transition flex flex-col justify-between gap-2">
                 <div class="flex items-center justify-between">
                   <span class="text-2xl">${m.icon}</span>
                   <span class="px-2 py-0.5 rounded-full ${m.badge} text-white text-[10px] font-extrabold">${m.count}</span>

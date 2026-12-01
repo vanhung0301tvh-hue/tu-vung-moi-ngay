@@ -680,6 +680,8 @@ function materializeReadingItem(item, toeicPartFilter = 'all') {
 // ĐIỀU HƯỚNG & MODAL CHỌN CHẾ ĐỘ (TOEIC PART 5-7 MODAL & IELTS IN-CARD FLIP)
 // =========================================================================
 function selectReadingHubCategory(catMode) {
+  if (typeof window.requireAuthForLearningV20 === 'function' && !window.requireAuthForLearningV20('kho Luyện Đọc')) return;
+  state._userHasInteractedV20 = true;
   state.rdCatMode = catMode; // 'home' | 'article' | 'thpt' | 'basic' | 'toeic' | 'ielts'
   state.readingView = 'list';
   state.readingPage = 1;

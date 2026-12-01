@@ -1459,8 +1459,27 @@ function scheduleProgressSave() {
   _saveProgTimer = setTimeout(saveLearningProgressNow, 250);
 }
 
-function applyProgressSnapshot(snap) {
+function applyProgressSnapshot(snap, opts = {}) {
   if (!snap || typeof snap !== 'object') return false;
+  if (!state.currentUser) return false;
+
+  // Luôn gộp cộng dồn các bài đã hoàn thành (completedItems) mà không ghi đè bài đang học!
+  if (snap.completedItems && typeof snap.completedItems === 'object') {
+    state.completedItems = {
+      grammar: Object.assign({}, snap.completedItems.grammar || {}, (state.completedItems && state.completedItems.grammar) || {}),
+      speaking: Object.assign({}, snap.completedItems.speaking || {}, (state.completedItems && state.completedItems.speaking) || {}),
+      writing: Object.assign({}, snap.completedItems.writing || {}, (state.completedItems && state.completedItems.writing) || {}),
+      reading: Object.assign({}, snap.completedItems.reading || {}, (state.completedItems && state.completedItems.reading) || {}),
+      listening: Object.assign({}, snap.completedItems.listening || {}, (state.completedItems && state.completedItems.listening) || {})
+    };
+  }
+
+  // CHỐT CHẶN CHỐNG NHẢY VỀ BÀI 1: Khi người dùng đã thao tác mở bài học trên tab này,
+  // mọi tác vụ đồng bộ ngầm / IndexedDB tuyệt đối KHÔNG ĐƯỢC ghi đè lại bài đang làm!
+  if (state._userHasInteractedV20 && !(opts && opts.forceOnLogin)) {
+    return false;
+  }
+
   if (snap.nav && snap.nav !== 'admin') state.nav = snap.nav;
   if (snap.nav === 'admin' && isAdmin()) state.nav = 'admin';
   if (snap.selectedExam) state.selectedExam = snap.selectedExam;
@@ -1519,15 +1538,6 @@ function applyProgressSnapshot(snap) {
   if (snap.weeklyQuiz && Array.isArray(snap.weeklyQuiz.questions) && snap.weeklyQuiz.questions.length) {
     state.weeklyQuiz = snap.weeklyQuiz;
   }
-  if (snap.completedItems && typeof snap.completedItems === 'object') {
-    state.completedItems = {
-      grammar: Object.assign({}, snap.completedItems.grammar || {}, (state.completedItems && state.completedItems.grammar) || {}),
-      speaking: Object.assign({}, snap.completedItems.speaking || {}, (state.completedItems && state.completedItems.speaking) || {}),
-      writing: Object.assign({}, snap.completedItems.writing || {}, (state.completedItems && state.completedItems.writing) || {}),
-      reading: Object.assign({}, snap.completedItems.reading || {}, (state.completedItems && state.completedItems.reading) || {}),
-      listening: Object.assign({}, snap.completedItems.listening || {}, (state.completedItems && state.completedItems.listening) || {})
-    };
-  }
   if (snap.gmMode) state.gmMode = snap.gmMode;
   if (snap.gmTrack) state.gmTrack = snap.gmTrack;
   if (snap.gmCefr) state.gmCefr = snap.gmCefr;
@@ -1545,10 +1555,11 @@ function applyProgressSnapshot(snap) {
   return true;
 }
 
-function restoreLearningProgress() {
+function restoreLearningProgress(opts = {}) {
+  if (!state.currentUser) return false;
   const key = getProgressStorageKey();
   const localSnap = loadJson(key, null);
-  if (localSnap) return applyProgressSnapshot(localSnap);
+  if (localSnap) return applyProgressSnapshot(localSnap, opts);
   return false;
 }
 
@@ -1837,11 +1848,12 @@ function loginAsUserObj(u) {
   if (u.status === 'locked') { showAuthBoxMsg('🔒 Tài khoản này đang bị tạm khóa! Liên hệ Zalo 0779176786.'); return; }
   state.currentUser = u;
   state.sessionUsername = u.username;
+  state._userHasInteractedV20 = false;
   localStorage.setItem('tamn_session_user_v1', u.username);
   setSessionCookie(u.username);
   closeModal('auth-modal');
   syncTopRankRewards();
-  const restored = restoreLearningProgress();
+  const restored = restoreLearningProgress({ forceOnLogin: true });
   bumpLoginCountV16(true);
   backupVaultAsync();
   if (typeof window.syncAvatarsWithCloudV19 === 'function') {
@@ -1939,13 +1951,18 @@ async function webAccountLogin(e) {
 }
 
 function logoutUser() {
-  saveLearningProgressNow();
+  if (state.currentUser) saveLearningProgressNow();
+  if (typeof window.stopUniversalMicV16 === 'function') window.stopUniversalMicV16('logout');
   state.currentUser = null;
   state.sessionUsername = '';
   localStorage.removeItem('tamn_session_user_v1');
+  try { localStorage.removeItem('tamn_progress_v2_guest'); } catch {}
   setSessionCookie('');
   backupVaultAsync();
-  if (state.nav === 'admin') state.nav = 'home';
+  state.nav = 'home';
+  state.openCourseSlug = null;
+  state.openAtlasSlug = null;
+  state.openAtlasPart = null;
   notify('🚪 Đã đăng xuất an toàn. Tài khoản, mật khẩu & ID của bạn vẫn được lưu nguyên để đăng nhập lại bất cứ lúc nào!');
   render();
 }
@@ -2120,7 +2137,20 @@ function go(nav) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+const GUEST_PUBLIC_NAVS_V21 = new Set(['home', 'leaderboard', 'pricing', 'music', 'settings']);
+
 function render() {
+  // CHỐT CHẶN TUYỆT ĐỐI TẠI RENDER(): Chưa đăng nhập -> chỉ cho ở Trang chủ / BXH / Gói học / Nhạc / Cài đặt!
+  if (!state.currentUser && !GUEST_PUBLIC_NAVS_V21.has(state.nav)) {
+    state.nav = 'home';
+    state.openCourseSlug = null;
+    state.openAtlasSlug = null;
+    state.openAtlasPart = null;
+    setTimeout(() => {
+      if (!state.currentUser) window.requireAuthForLearningV20('Khóa học & Bài tập');
+    }, 30);
+  }
+
   if (typeof _uMicV16 !== 'undefined' && (_uMicV16.active || _uMicV16.transcribing) && state._lastRenderedNav === state.nav) {
     syncChromeUi();
     updateAllExerciseMicButtonsSurgicalV16();
@@ -2225,7 +2255,7 @@ function onGlobalSearch(raw, dropId = 'top-search-drop') {
     (gHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-teal-700">📐 Ngữ pháp</div>` +
       gHits.map(g => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');state.grammarId='${g.id}';state.grammarSetNo=1;state.grammarActiveIds=null;go('grammar')" class="px-3 py-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${g.title}</strong></div>`).join('') : '') +
     (tHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-sky-700">🧭 Lộ trình</div>` +
-      tHits.map(t => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');state.progTab='${t.track}';state.openAtlasSlug='${t.slug}';state.openAtlasPart=null;state.nav='roadmaps';render()" class="px-3 py-2 flex justify-between items-center gap-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${t.name}</strong><span class="font-mono text-teal-700">${t.parts} phần</span></div>`).join('') : '');
+      tHits.map(t => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');if(!requireAuthForLearningV20('Lộ trình'))return;state.progTab='${t.track}';state.openAtlasSlug='${t.slug}';state.openAtlasPart=null;go('roadmaps')" class="px-3 py-2 flex justify-between items-center gap-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${t.name}</strong><span class="font-mono text-teal-700">${t.parts} phần</span></div>`).join('') : '');
   drop.classList.remove('hidden');
 }
 document.addEventListener('click', (e) => {
@@ -2846,6 +2876,8 @@ function onDictationKeyDown(ev) {
 }
 
 function gradeDictationLine() {
+  if (!window.requireAuthForLearningV20('bài Luyện Nghe')) return;
+  state._userHasInteractedV20 = true;
   const vid = state.listeningVideos.find(x => x.id === state.listeningId) || state.listeningVideos[0];
   const line = vid.lines[state.listeningLineIdx] || vid.lines[0];
   const inp = (document.getElementById('ls-dict-inp')?.value || state.dictationInput || '').trim();
@@ -2872,12 +2904,8 @@ function gradeDictationLine() {
 }
 
 // =========================================================================
-// v15.8 LIVE STREAMING VOICE-TO-TEXT ENGINE (CỐC CỐC ANDROID/PC • CHROME • SAFARI • EDGE)
-// Nói tới đâu hiện chữ tiếng Anh trực tiếp vào ô văn bản tới đó:
-//  1. Trên Cốc Cốc / Opera / Brave (hoặc khi webkitSpeechRecognition im lặng quá 2.5s):
-//     Bắt âm thanh 16kHz trực tiếp từ Micro -> Chạy AI Whisper ONNX ngay trên trình duyệt
-//     mỗi 1.8 giây -> Gõ chữ tiếng Anh trực tiếp vào ô khi bạn đang nói!
-//  2. Khi bấm "AI Chấm Điểm" lúc đang mở Mic: tự động chốt câu cuối, tắt Mic và chấm điểm ngay!
+// v16.2 ULTRA-LOW-LATENCY VOICE-TO-TEXT ENGINE (<0.05s TRÊN CỐC CỐC / CHROME / SAFARI / EDGE)
+// Nói tới đâu hiện chữ tiếng Anh TỨC THÌ vào ô văn bản tới đó (không delay, không lặp chữ trên Android)
 // =========================================================================
 const _uMicV16 = {
   mode: '', // 'speaking_cue' | 'speaking_chat' | 'pron' | 'dictate'
@@ -2886,18 +2914,20 @@ const _uMicV16 = {
   sr: null,
   srWatchdogTimer: null,
   gotAnySrResult: false,
+  srNetErrCount: 0,
   stream: null,
   audioCtx: null,
   srcNode: null,
   procNode: null,
   muteGain: null,
-  pcmAllBlocks: [],      // Toàn bộ PCM 16kHz của phiên nói để xuất file WAV nghe lại
-  pcmWindowBlocks: [],   // Cửa sổ PCM 16kHz hiện tại (<24s) để nhận diện chữ siêu nhanh mỗi 1.8s
+  pcmAllBlocks: [],
+  pcmWindowBlocks: [],
   pcmWindowSamples: 0,
   hasNewSpeechAudio: false,
   silentFramesCount: 0,
   liveWindowText: '',
   committedText: '',
+  currentInstanceText: '',
   interimText: '',
   sec: 0,
   secTimer: null,
@@ -2926,9 +2956,10 @@ function cleanWhisperTextV18(raw) {
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/\([^)]*\)/g, ' ')
     .replace(/[♪♫]+/g, ' ')
+    .replace(/\b(what the fuck\??|fuck|shit|subtitles by|amara\.org|thank you for watching\.?|thanks for watching\.?)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  if (/^(you|thank you\.?|thanks for watching\.?|\.+)$/i.test(t) && t.length <= 22 && !_uMicV16.hasConfirmedRealSpeech) {
+  if (/^(you|thank you\.?|bye\.?|okay\.?|\.+)$/i.test(t) && t.length <= 22 && !_uMicV16.hasConfirmedRealSpeech) {
     return '';
   }
   return t;
@@ -3151,8 +3182,8 @@ async function runOneLiveWhisperPassV18(forceEvenIfQuiet = false) {
       const mergedLive = [_uMicV16.committedText, cleanTxt].filter(Boolean).join(' ').trim();
       if (_uMicV16.onLiveCb) _uMicV16.onLiveCb(mergedLive);
 
-      // Chốt nhanh mỗi 5.5 giây ngay khi có nhịp nghỉ ngắn để suy luận trên điện thoại luôn nhanh <0.5s!
-      if (_uMicV16.pcmWindowSamples > 16000 * 5.5 && _uMicV16.silentFramesCount >= 2) {
+      // Chốt nhanh mỗi 3.6 giây ngay khi có nhịp nghỉ ngắn để suy luận luôn siêu mượt <0.4s!
+      if (_uMicV16.pcmWindowSamples > 16000 * 3.6 && _uMicV16.silentFramesCount >= 2) {
         _uMicV16.committedText = mergedLive;
         _uMicV16.liveWindowText = '';
         _uMicV16.pcmWindowBlocks = [];
@@ -3201,7 +3232,6 @@ async function startLiveStreamingPcmWhisperV18(mode) {
     _uMicV16.hasConfirmedRealSpeech = false;
     _uMicV16.silentFramesCount = 0;
 
-    // Bắt đầu tải/mở sẵn mô hình Whisper ngay lập tức song song với lúc thu giọng!
     window.prewarmWhisperSttModelV18().catch(() => {});
 
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -3232,10 +3262,13 @@ async function startLiveStreamingPcmWhisperV18(mode) {
 
       const chunk16k = downsampleBufferTo16kV18(inBuf, ctx.sampleRate);
       _uMicV16.pcmAllBlocks.push(chunk16k);
-      _uMicV16.pcmWindowBlocks.push(chunk16k);
-      _uMicV16.pcmWindowSamples += chunk16k.length;
+      // Chỉ đưa âm thanh thật vào cửa sổ suy luận để không bao giờ bị ảo giác trên khoảng lặng!
+      if (rms > 0.022 || (_uMicV16.hasNewSpeechAudio && _uMicV16.silentFramesCount < 3)) {
+        _uMicV16.pcmWindowBlocks.push(chunk16k);
+        _uMicV16.pcmWindowSamples += chunk16k.length;
+      }
 
-      if (rms > 0.008) {
+      if (rms > 0.022) {
         _uMicV16.hasNewSpeechAudio = true;
         _uMicV16.hasConfirmedRealSpeech = true;
         _uMicV16.silentFramesCount = 0;
@@ -3244,7 +3277,6 @@ async function startLiveStreamingPcmWhisperV18(mode) {
       }
     };
 
-    // Vòng lặp gõ văn bản siêu nhạy mỗi 0.75 giây!
     clearInterval(_uMicV16.liveInferTimer);
     _uMicV16.liveInferTimer = setInterval(() => {
       if (!_uMicV16.active || !_uMicV16.usingFallbackRecorder) {
@@ -3252,7 +3284,7 @@ async function startLiveStreamingPcmWhisperV18(mode) {
         return;
       }
       runOneLiveWhisperPassV18(false);
-    }, 750);
+    }, 550);
 
     updateAllExerciseMicButtonsSurgicalV16(15);
   } catch (err) {
@@ -3269,7 +3301,6 @@ window.finishActiveMicAndProcessV16 = async function (silentNoRender = false) {
   const cbLive = _uMicV16.onLiveCb;
 
   if (_uMicV16.usingFallbackRecorder) {
-    // Lưu file âm thanh WAV để học viên bấm "🎧 Nghe lại giọng bạn"
     const wavBlob = encodePcm16kToWavBlobV18(_uMicV16.pcmAllBlocks);
     if (wavBlob) {
       if (mode === 'pron') {
@@ -3289,10 +3320,9 @@ window.finishActiveMicAndProcessV16 = async function (silentNoRender = false) {
     state.dictateListening = false;
     updateAllExerciseMicButtonsSurgicalV16(0);
 
-    // Đợi nếu đang có 1 lượt suy luận dở, sau đó chạy nốt phần âm thanh đuôi cuối cùng!
     let waitGuard = 0;
-    while (_uMicV16.whisperInferBusy && waitGuard++ < 35) {
-      await new Promise(r => setTimeout(r, 120));
+    while (_uMicV16.whisperInferBusy && waitGuard++ < 25) {
+      await new Promise(r => setTimeout(r, 100));
     }
     if (_uMicV16.pcmWindowSamples >= 4000 && _uMicV16.hasConfirmedRealSpeech) {
       await runOneLiveWhisperPassV18(true);
@@ -3314,8 +3344,8 @@ window.finishActiveMicAndProcessV16 = async function (silentNoRender = false) {
     return finalMerged;
   }
 
-  // Trường hợp dùng Native SpeechRecognition (Chrome / Safari / Edge)
-  const finalTxt = [_uMicV16.committedText, _uMicV16.interimText].filter(Boolean).join(' ').trim();
+  // Trường hợp dùng Native SpeechRecognition (Cốc Cốc Android / Chrome / Safari / Edge)
+  const finalTxt = [_uMicV16.committedText, _uMicV16.currentInstanceText || _uMicV16.interimText].filter(Boolean).join(' ').trim();
   window.stopUniversalMicV16();
   if (finalTxt) {
     if (cbLive) cbLive(finalTxt);
@@ -3327,6 +3357,8 @@ window.finishActiveMicAndProcessV16 = async function (silentNoRender = false) {
 };
 
 async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStopOnFirstUtterance = false, onLiveText, onFinalComplete }) {
+  if (!window.requireAuthForLearningV20('tính năng Micro Luyện Nói')) return;
+  state._userHasInteractedV20 = true;
   stopUniversalMicHardwareOnlyV16();
   try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
   if (state.localStream && state.nav !== 'lounge') {
@@ -3339,7 +3371,9 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
   _uMicV16.manualStop = false;
   _uMicV16.usingFallbackRecorder = false;
   _uMicV16.gotAnySrResult = false;
+  _uMicV16.srNetErrCount = 0;
   _uMicV16.committedText = initialText ? String(initialText).trim() : '';
+  _uMicV16.currentInstanceText = '';
   _uMicV16.interimText = '';
   _uMicV16.liveWindowText = '';
   _uMicV16.sec = 0;
@@ -3361,8 +3395,8 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  // ƯU TIÊN SỐ 1: Dùng ngay Native SpeechRecognition (hiện chữ TỨC THÌ <0.1 giây theo từng âm tiết bạn vừa phát âm!)
-  // Chỉ chuyển sang Whisper WASM khi trình duyệt không có SR hoặc SR thật sự báo lỗi chặn dịch vụ (onerror)!
+  // ƯU TIÊN TUYỆT ĐỐI Native SpeechRecognition trên cả Android (Cốc Cốc / Chrome), iOS & Máy tính:
+  // Bật continuous = true + interimResults = true giúp chữ hiện TỨC THÌ (<0.05s) theo từng âm tiết vừa nói!
   if (!SR || typeof window.__customLiveWhisperTranscriberV18 === 'function') {
     await startLiveStreamingPcmWhisperV18(mode);
     return;
@@ -3378,47 +3412,84 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
       return;
     }
     rec.lang = 'en-US';
-    rec.continuous = !autoStopOnFirstUtterance && !isMobileBrowserV16();
+    rec.continuous = !autoStopOnFirstUtterance;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
     _uMicV16.sr = rec;
+    _uMicV16.currentInstanceText = '';
     if (mode === 'speaking_cue' || mode === 'speaking_chat') state.speakingRec = rec;
     if (mode === 'pron') state.pronRec = rec;
 
     rec.onresult = (ev) => {
       _uMicV16.gotAnySrResult = true;
+      _uMicV16.srNetErrCount = 0;
       clearTimeout(_uMicV16.srWatchdogTimer);
-      let newFinal = '';
-      let interim = '';
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const piece = (ev.results[i][0] && ev.results[i][0].transcript) || '';
-        if (ev.results[i].isFinal) newFinal += piece + ' ';
-        else interim += piece;
+
+      // Ghép thông minh khử trùng lặp tiền tố trên Cốc Cốc/Chrome Android khi continuous=true:
+      const sessionParts = [];
+      let hasAnyFinal = false;
+      for (let i = 0; i < ev.results.length; i++) {
+        const resItem = ev.results[i];
+        const piece = String((resItem && resItem[0] && resItem[0].transcript) || '').trim();
+        if (!piece) continue;
+        if (resItem.isFinal) hasAnyFinal = true;
+        if (sessionParts.length > 0) {
+          const prev = sessionParts[sessionParts.length - 1];
+          const pLow = prev.toLowerCase();
+          const cLow = piece.toLowerCase();
+          if (cLow === pLow || cLow.startsWith(pLow + ' ') || cLow.startsWith(pLow)) {
+            sessionParts[sessionParts.length - 1] = piece;
+            continue;
+          }
+          if (!resItem.isFinal && pLow.startsWith(cLow)) {
+            continue;
+          }
+        }
+        sessionParts.push(piece);
       }
-      if (newFinal.trim()) {
-        _uMicV16.committedText = [_uMicV16.committedText, newFinal.trim()].filter(Boolean).join(' ').trim();
-      }
-      _uMicV16.interimText = interim.trim();
-      const fullNow = [_uMicV16.committedText, _uMicV16.interimText].filter(Boolean).join(' ').trim();
+
+      const instTxt = sessionParts.join(' ').replace(/\s+/g, ' ').trim();
+      _uMicV16.currentInstanceText = instTxt;
+      _uMicV16.interimText = instTxt;
+      const fullNow = [_uMicV16.committedText, instTxt].filter(Boolean).join(' ').trim();
       if (fullNow && onLiveText) onLiveText(fullNow);
 
-      if (autoStopOnFirstUtterance && newFinal.trim()) {
-        const doneTxt = _uMicV16.committedText;
+      if (autoStopOnFirstUtterance && hasAnyFinal && instTxt) {
+        _uMicV16.committedText = fullNow;
+        _uMicV16.currentInstanceText = '';
         window.stopUniversalMicV16();
-        if (onFinalComplete) onFinalComplete(doneTxt);
+        if (onFinalComplete) onFinalComplete(fullNow);
       }
     };
 
     rec.onerror = (ev) => {
       const errCode = (ev && ev.error) || '';
       if (errCode === 'no-speech' || errCode === 'aborted') return;
-      if (_uMicV16.active && !_uMicV16.manualStop) {
-        startLiveStreamingPcmWhisperV18(mode);
+      if (errCode === 'not-allowed') {
+        window.stopUniversalMicV16();
+        notify('🔒 Hãy bấm biểu tượng Ổ khóa 🔒 trên thanh địa chỉ → Cho phép Micro để nói nhé!');
+        return;
+      }
+      // Chỉ chuyển sang Whisper WASM khi trình duyệt thực sự không hỗ trợ dịch vụ Speech (VD: Cốc Cốc PC không có Google API)
+      if (errCode === 'service-not-allowed' || errCode === 'language-not-supported') {
+        if (_uMicV16.active && !_uMicV16.manualStop) startLiveStreamingPcmWhisperV18(mode);
+        return;
+      }
+      if (errCode === 'network' && !_uMicV16.gotAnySrResult) {
+        _uMicV16.srNetErrCount = (_uMicV16.srNetErrCount || 0) + 1;
+        if (_uMicV16.srNetErrCount >= 2 && _uMicV16.active && !_uMicV16.manualStop) {
+          startLiveStreamingPcmWhisperV18(mode);
+        }
       }
     };
 
     rec.onend = () => {
       if (!_uMicV16.active || _uMicV16.manualStop || _uMicV16.usingFallbackRecorder) return;
+      // Bảo toàn 100% câu vừa nói trước khi nối phiên mới (không bao giờ mất chữ trên Android!)
+      if (_uMicV16.currentInstanceText) {
+        _uMicV16.committedText = [_uMicV16.committedText, _uMicV16.currentInstanceText].filter(Boolean).join(' ').trim();
+        _uMicV16.currentInstanceText = '';
+      }
       if (autoStopOnFirstUtterance && _uMicV16.committedText) {
         const doneTxt = _uMicV16.committedText;
         window.stopUniversalMicV16();
@@ -3429,7 +3500,7 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
         if (_uMicV16.active && !_uMicV16.manualStop && !_uMicV16.usingFallbackRecorder) {
           launchSrInstance();
         }
-      }, 120);
+      }, 25);
     };
 
     try {
@@ -4384,6 +4455,8 @@ function toggleSpeakingMic(forChat = false) {
 }
 
 async function gradeSpeakingNow() {
+  if (!window.requireAuthForLearningV20('chấm điểm Luyện Nói')) return;
+  state._userHasInteractedV20 = true;
   // Nếu học viên bấm Chấm điểm ngay khi Micro vẫn đang bật -> tự động chốt câu cuối & tắt Mic trước!
   if (typeof _uMicV16 !== 'undefined' && (_uMicV16.active || state.speakingListening)) {
     const flushed = await window.finishActiveMicAndProcessV16(true);

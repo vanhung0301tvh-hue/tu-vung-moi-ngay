@@ -620,8 +620,9 @@
         notify(`🟢 Đã đồng bộ Đám mây đa thiết bị! Hiện có ${state.users.length} tài khoản đăng nhập được trên mọi Điện thoại & Laptop.`);
       }
       if (JSON.stringify(state.users) !== prevJson) {
-        const safeFullRenderNavs = new Set(['home', 'leaderboard', 'admin', 'duel', 'pricing', 'settings']);
-        if (safeFullRenderNavs.has(state.nav)) render();
+        const safeFullRenderNavs = new Set(['home', 'leaderboard', 'admin', 'pricing', 'settings']);
+        const typingDuel = state.nav === 'duel' && document.activeElement && document.activeElement.id === 'duel-1v1-chat-inp';
+        if (safeFullRenderNavs.has(state.nav) || (state.nav === 'duel' && !typingDuel)) render();
         else if (typeof syncChromeUi === 'function') syncChromeUi();
       }
       if (typeof window.syncAvatarsWithCloudV19 === 'function') {
