@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <!-- TAMN_BUILD:16.2 -->
+  <!-- TAMN_BUILD:17.1 -->
   <script>
     (function () {
       var h = location.hostname;
@@ -15,12 +15,12 @@
           .then(function () { location.replace('https://' + location.host + location.pathname + location.search + location.hash); })
           .catch(function () {});
       }
-      var curBuild = '16.2';
+      var curBuild = '17.1';
       try {
         if ('caches' in window && localStorage.getItem('tamn_cache_purged_v') !== curBuild) {
           localStorage.setItem('tamn_cache_purged_v', curBuild);
           caches.keys().then(function (ks) {
-            ks.forEach(function (k) { caches.delete(k); });
+            ks.forEach(function (k) { if (k !== 'transformers-cache') caches.delete(k); });
           }).catch(function () {});
         }
       } catch (e) {}
@@ -32,7 +32,7 @@
             sessionStorage.setItem('tamn_reloaded_v', m[1]);
             if ('caches' in window) {
               caches.keys().then(function (ks) {
-                return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+                return Promise.all(ks.filter(function (k) { return k !== 'transformers-cache'; }).map(function (k) { return caches.delete(k); }));
               }).finally(function () {
                 location.replace(location.pathname + '?v=' + m[1] + location.hash);
               });
@@ -49,8 +49,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Tiếng Anh Mỗi Ngày" />
-  <link rel="manifest" href="manifest.json?v=16.2" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='44' fill='%230f766e'/%3E%3Ccircle cx='96' cy='98' r='64' fill='%23ffffff'/%3E%3Cellipse cx='62' cy='50' rx='14' ry='18' fill='%23bae6fd' stroke='%230f172a' stroke-width='5'/%3E%3Cellipse cx='130' cy='50' rx='14' ry='18' fill='%23bae6fd' stroke='%230f172a' stroke-width='5'/%3E%3Cellipse cx='96' cy='116' rx='46' ry='32' fill='%23e0f2fe' stroke='%230f172a' stroke-width='5'/%3E%3Ccircle cx='76' cy='82' r='7' fill='%230f172a'/%3E%3Ccircle cx='116' cy='82' r='7' fill='%230f172a'/%3E%3Ccircle cx='80' cy='115' r='5' fill='%230f766e'/%3E%3Ccircle cx='112' cy='115' r='5' fill='%230f766e'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.json?v=17.1" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=17.1" />
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=17.1" />
   <script>
     window._deferredPwaPrompt = null;
     window.addEventListener('beforeinstallprompt', function (e) {
@@ -69,28 +70,28 @@
         var jobs = [];
         regs.forEach(function (r) {
           var sUrl = (r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || '';
-          if (sUrl && sUrl.indexOf('v=16.2') === -1) {
+          if (sUrl && sUrl.indexOf('v=17.1') === -1) {
             hadLegacy = true;
             jobs.push(r.unregister());
           }
         });
         Promise.all(jobs).finally(function () {
-          navigator.serviceWorker.register('sw.js?v=16.2', { updateViaCache: 'none' }).then(function (reg) {
+          navigator.serviceWorker.register('sw.js?v=17.1', { updateViaCache: 'none' }).then(function (reg) {
             try { reg.update(); } catch (e) {}
-            if (hadLegacy && sessionStorage.getItem('tamn_sw_upgraded_16_2') !== '1') {
-              sessionStorage.setItem('tamn_sw_upgraded_16_2', '1');
-              location.replace(location.pathname + '?v=16.2' + location.hash);
+            if (hadLegacy && sessionStorage.getItem('tamn_sw_upgraded_17_1') !== '1') {
+              sessionStorage.setItem('tamn_sw_upgraded_17_1', '1');
+              location.replace(location.pathname + '?v=17.1' + location.hash);
             }
           }).catch(function () {});
         });
       }).catch(function () {
-        navigator.serviceWorker.register('sw.js?v=16.2', { updateViaCache: 'none' }).catch(function () {});
+        navigator.serviceWorker.register('sw.js?v=17.1', { updateViaCache: 'none' }).catch(function () {});
       });
     }
   </script>
   <title>Tiếng Anh Mỗi Ngày — Học 5 Kỹ Năng AI Chấm • IELTS • TOEIC • THPT</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="style.css?v=16.2" />
+  <link rel="stylesheet" href="style.css?v=17.1" />
 </head>
 <body class="antialiased m-0 p-0">
   <!-- Hidden Background Audio & YouTube Music Engine -->
@@ -533,23 +534,24 @@
     </div>
   </div>
 
-  <!-- Scripts at root with ?v=16.2 cache-busting for Vercel & GitHub Pages -->
+  <!-- Scripts at root with ?v=17.1 cache-busting for Vercel & GitHub Pages -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="config.js?v=16.2"></script>
-  <script src="data.js?v=16.2"></script>
-  <script src="listening_lnp.js?v=16.2"></script>
-  <script src="movies_listening_v14.js?v=16.2"></script>
-  <script src="grammar_lnp.js?v=16.2"></script>
-  <script src="seed_quizzes_lnp.js?v=16.2"></script>
-  <script src="app.js?v=16.2"></script>
-  <script src="cloud_sync_v13.js?v=16.2"></script>
-  <script src="ai_hydrogen_v13.js?v=16.2"></script>
-  <script src="reading_lnp_v13.js?v=16.2"></script>
-  <script src="games_arcade_v13.js?v=16.2"></script>
-  <script src="grammar_home_v13.js?v=16.2"></script>
-  <script src="writing_v13.js?v=16.2"></script>
-  <script src="listening_admin_v14.js?v=16.2"></script>
-  <script src="lounge_ometv_v15.js?v=16.2"></script>
+  <script src="config.js?v=17.1"></script>
+  <script src="data.js?v=17.1"></script>
+  <script src="listening_lnp.js?v=17.1"></script>
+  <script src="movies_listening_v14.js?v=17.1"></script>
+  <script src="grammar_lnp.js?v=17.1"></script>
+  <script src="seed_quizzes_lnp.js?v=17.1"></script>
+  <script src="app.js?v=17.1"></script>
+  <script src="cloud_sync_v13.js?v=17.1"></script>
+  <script src="ai_hydrogen_v13.js?v=17.1"></script>
+  <script src="reading_lnp_v13.js?v=17.1"></script>
+  <script src="games_arcade_v13.js?v=17.1"></script>
+  <script src="grammar_home_v13.js?v=17.1"></script>
+  <script src="writing_v13.js?v=17.1"></script>
+  <script src="listening_admin_v14.js?v=17.1"></script>
+  <script src="speaking_lnp_v17.js?v=17.1"></script>
+  <script src="lounge_ometv_v15.js?v=17.1"></script>
 </body>
 </html>

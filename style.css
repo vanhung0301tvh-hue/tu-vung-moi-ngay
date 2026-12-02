@@ -322,3 +322,596 @@ html { scroll-behavior: smooth; }
     height: 84px;
   }
 }
+
+/* ============================================================================
+ * v17.0 LUYỆN NÓI CHUẨN LUYENNGUPHAP.COM (KHÔNG TRỪ KIM CƯƠNG • MIC SIÊU NHẠY)
+ * ========================================================================== */
+.sp-lnp-wrap {
+  width: min(1240px, 100%);
+  max-width: 100%;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.sp-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sp-filter-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sp-filter-btn {
+  min-height: 38px;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #172026;
+  padding: 7px 16px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.sp-filter-btn:hover {
+  border-color: #16a34a;
+  color: #15803d;
+}
+.sp-filter-btn.is-active {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(22, 163, 74, 0.25);
+}
+.sp-my-topic-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 16px 6px 10px;
+  border: 1px solid #fdba74;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #c2410c;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.sp-my-topic-btn:hover {
+  border-color: #f97316;
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.sp-lesson-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 1024px) {
+  .sp-lesson-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .sp-lesson-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+}
+
+.sp-lesson-card {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 14px;
+  border: 1px solid #d7dde2;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #172026;
+  text-align: center;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+.sp-lesson-card:hover {
+  border-color: #f97316;
+  background: #fff7ed;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+}
+.sp-lesson-card.is-completed {
+  border-color: rgba(22, 163, 74, 0.45);
+  background: #f0fdf4;
+}
+.sp-lesson-image {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #eef2ff;
+}
+.sp-lesson-image img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.sp-lesson-level {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  min-width: 42px;
+  min-height: 28px;
+  padding: 3px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+  font-size: 12px;
+  font-weight: 900;
+}
+.sp-lesson-level--a1 { background: #dcfce7; color: #166534; }
+.sp-lesson-level--a2 { background: #dbeafe; color: #1d4ed8; }
+.sp-lesson-level--b1 { background: #ede9fe; color: #6d28d9; }
+.sp-lesson-level--b2 { background: #ffedd5; color: #c2410c; }
+.sp-lesson-level--c1 { background: #ccfbf1; color: #0f766e; }
+.sp-lesson-level--c2 { background: #fee2e2; color: #b91c1c; }
+
+.sp-lesson-completed-stamp {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1.5px solid #16a34a;
+  background: rgba(240, 253, 244, 0.95);
+  color: #15803d;
+  font-size: 10px;
+  font-weight: 900;
+  transform: rotate(-5deg);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+.sp-lesson-card-title {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+  padding: 10px 12px 0;
+  color: #172026;
+  overflow-wrap: anywhere;
+}
+.sp-lesson-card-sub {
+  font-size: 11px;
+  color: #64748b;
+  padding: 3px 12px 0;
+  line-height: 1.35;
+}
+
+/* Practice Room Shell (giống 100% luyennguphap.com/speaking) */
+.sp-practice-shell {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 24px;
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 175px);
+  max-width: 100%;
+  overflow: hidden;
+}
+.sp-practice-shell.is-savage {
+  border-color: #ddd6fe;
+  background: #fdfcff;
+}
+.sp-practice-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #ffffff;
+  z-index: 20;
+}
+.sp-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid #d7dde2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #172026;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sp-back-btn:hover {
+  border-color: #16a34a;
+  color: #15803d;
+}
+@media (max-width: 640px) {
+  .sp-back-btn {
+    width: 38px;
+    padding: 0;
+  }
+  .sp-back-label {
+    display: none;
+  }
+}
+.sp-settings-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #d7dde2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #172026;
+  cursor: pointer;
+}
+.sp-settings-btn.is-open {
+  border-color: #7c3aed;
+  color: #7c3aed;
+  background: #f5f3ff;
+}
+.sp-settings-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 12px;
+  z-index: 35;
+  width: min(305px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #d7dde2;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18);
+}
+.sp-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px 7px 8px;
+  border: 1px solid #d7dde2;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #172026;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sp-mode-toggle-track {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background-color 0.18s ease;
+  flex-shrink: 0;
+}
+.sp-mode-toggle-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.35);
+  transition: transform 0.18s ease;
+}
+.sp-mode-toggle.is-on-green {
+  border-color: #059669;
+  background: #ecfdf5;
+  color: #065f46;
+}
+.sp-mode-toggle.is-on-green .sp-mode-toggle-track { background: #059669; }
+.sp-mode-toggle.is-on-green .sp-mode-toggle-knob { transform: translateX(16px); }
+.sp-mode-toggle.is-on-purple {
+  border-color: #7c3aed;
+  background: #f5f3ff;
+  color: #5b21b6;
+}
+.sp-mode-toggle.is-on-purple .sp-mode-toggle-track { background: #7c3aed; }
+.sp-mode-toggle.is-on-purple .sp-mode-toggle-knob { transform: translateX(16px); }
+
+.sp-chat-log {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px clamp(12px, 3vw, 28px);
+  min-height: 320px;
+  max-height: calc(100vh - 340px);
+}
+@media (max-width: 640px) {
+  .sp-chat-log {
+    max-height: calc(100vh - 365px);
+    padding: 14px 12px;
+  }
+}
+.sp-chat-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+.sp-chat-row--assistant { justify-content: flex-start; }
+.sp-chat-row--user { justify-content: flex-end; }
+.sp-chat-avatar {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 640px) {
+  .sp-chat-avatar {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+.sp-tutor-line {
+  margin: 0;
+  max-width: min(82%, 680px);
+  padding: 12px 16px;
+  border-radius: 20px;
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.sp-tutor-line--assistant {
+  background: #eef1f4;
+  color: #172026;
+  border-bottom-left-radius: 6px;
+}
+.sp-practice-shell.is-savage .sp-tutor-line--assistant {
+  background: #f3e8ff;
+  color: #4c1d95;
+}
+.sp-tutor-line--user {
+  background: #7c3aed;
+  color: #ffffff;
+  border-bottom-right-radius: 6px;
+}
+.sp-tutor-line--user.is-partial {
+  opacity: 0.72;
+  font-style: italic;
+}
+
+.sp-tutor-speaker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-left: 8px;
+  vertical-align: middle;
+  border: 0;
+  border-radius: 999px;
+  background: #58cc02;
+  box-shadow: 0 2px 0 #46a302;
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.sp-tutor-speaker:active { transform: translateY(1px); }
+.sp-tutor-speaker.is-playing {
+  background: #e11d48;
+  box-shadow: 0 2px 0 #9f1239;
+}
+
+/* Khung NHẬN XÉT CÂU NÓI CỦA BẠN chuẩn luyennguphap.com */
+.sp-tutor-feedback {
+  align-self: flex-start;
+  margin: -2px 0 4px 50px;
+  max-width: min(82%, 680px);
+  padding: 11px 14px;
+  border-left: 4px solid #f59e0b;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #1e293b;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.sp-tutor-feedback-title {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #b45309;
+  margin-bottom: 4px;
+}
+@media (max-width: 640px) {
+  .sp-tutor-feedback,
+  .sp-tlt-wrap {
+    margin-left: 44px !important;
+    max-width: calc(100% - 44px) !important;
+  }
+}
+
+/* Dải điểm IELTS Band thu gọn dưới câu nói học viên (.ius) */
+.sp-ius {
+  align-self: flex-end;
+  margin: -4px 0 6px auto;
+  max-width: min(88%, 680px);
+  width: fit-content;
+}
+.sp-ius-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 14px;
+  padding: 6px 11px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.sp-ius-band {
+  font-size: 16px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 8px;
+}
+.sp-ius-band--good { background: #dcfce7; color: #15803d; }
+.sp-ius-band--ok { background: #fef3c7; color: #b45309; }
+.sp-ius-band--low { background: #fee2e2; color: #b91c1c; }
+.sp-ius-chip {
+  background: #eef2ff;
+  color: #3730a3;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Các nút trợ giúp dưới câu Gia sư (.tlt) */
+.sp-tlt-wrap {
+  align-self: flex-start;
+  margin: -2px 0 10px 50px;
+  max-width: min(84%, 680px);
+}
+.sp-tlt-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sp-tlt-btn {
+  border: 1px solid #c7d2fe;
+  background: #eef2ff;
+  color: #3730a3;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.sp-tlt-btn:hover,
+.sp-tlt-btn.is-open {
+  background: #4f46e5;
+  color: #ffffff;
+  border-color: #4f46e5;
+}
+.sp-tlt-panel {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* Khung Bấm Mic Gửi ở đáy chuẩn luyennguphap.com (KHÔNG CÓ - KIM CƯƠNG) */
+.sp-chat-composer {
+  display: grid;
+  gap: 10px;
+  margin: 0 clamp(10px, 2vw, 22px) 14px;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: #eff2f6;
+  border: 1px solid #e2e8f0;
+}
+.sp-chat-composer-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.sp-chat-composer-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+.sp-tutor-status {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #172026;
+  line-height: 1.35;
+}
+.sp-voice-bars {
+  width: 100%;
+  height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  display: block;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.sp-mic-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: #58cc02;
+  box-shadow: 0 4px 0 #46a302;
+  color: #ffffff;
+  font-size: 16.5px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease;
+  flex-shrink: 0;
+}
+.sp-mic-cta-btn:hover { filter: brightness(1.04); }
+.sp-mic-cta-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #46a302;
+}
+.sp-mic-cta-btn.is-recording {
+  background: #e11d48;
+  box-shadow: 0 4px 0 #9f1239;
+  animation: spMicPulseV17 1.35s ease-in-out infinite;
+}
+.sp-mic-cta-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+@keyframes spMicPulseV17 {
+  50% { filter: brightness(1.12); }
+}
+@media (max-width: 640px) {
+  .sp-chat-composer-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 11px;
+  }
+  .sp-mic-cta-btn {
+    width: 100%;
+  }
+}
+
