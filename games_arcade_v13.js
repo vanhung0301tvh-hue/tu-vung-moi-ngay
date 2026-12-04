@@ -1,7 +1,9 @@
 // =========================================================================
-// TIẾNG ANH MỖI NGÀY v13 — KHO 24 TRÒ CHƠI HỌC TIẾNG ANH ĐỒ HỌA HD CANVAS & NEON
-// 8 Game Kinh Điển Nâng Cấp Đồ Họa Mới + 16 Trò Chơi Mới Độc Đáo (Tổng = 24 Game)
-// Tích hợp 100% với bộ lọc Lộ trình → Chủ đề → Phần (25 từ) / Toàn bộ từ đã học & Bỏ từ đã nhớ
+// TIẾNG ANH MỖI NGÀY v18.0 — KHO 24 TRÒ CHƠI HD CANVAS & LUYỆN TỪ LUYENTU.COM
+// Tích hợp 100% với GameBatchV18:
+// - Chọn Bộ từ vựng • Bộ lọc • Thứ tự • Số lượng (5 / 10 / 15 / 20 / 25 / Tất cả)
+// - Trả lời đúng hết số từ đã chọn trong ván -> KẾT THÚC GAME NGAY (KHÔNG LẶP LẠI TỪ CŨ!)
+// - Ván tiếp theo tự động nạp các từ CHƯA CHƠI còn lại trong bộ 25 từ + cập nhật SRS!
 // =========================================================================
 
 const ALL_ARCADE_GAMES_V13 = [
@@ -9,42 +11,55 @@ const ALL_ARCADE_GAMES_V13 = [
   { id: 'silksong', cat: 'action', badge: 'HD REMASTER', icon: '🕷️', name: 'Hollow Knight: Silksong HD', desc: 'Đồ họa Pharloom đa lớp, hiệu ứng chém tơ lụa phát sáng & giải ấn điền từ', col: '#e11d48', diff: '★★★★☆' },
   { id: 'archery', cat: 'action', badge: 'HD REMASTER', icon: '🎯', name: 'Cung Thủ Hồng Tâm 3D', desc: 'Cung tên vật lý quỹ đạo cong, gió rừng hoàng hôn & nổ hạt Hồng Tâm', col: '#0284c7', diff: '★★★☆☆' },
   { id: 'shadow', cat: 'action', badge: 'HD REMASTER', icon: '🥷', name: 'Võ Đài Shadow Fight Dojo HD', desc: 'Võ đường hoa anh đào rơi, kiếm khí Katana & Bí kỹ Lôi Ảnh hạ Boss', col: '#d97706', diff: '★★★★☆' },
-  { id: 'offline', cat: 'reflex', badge: 'HD REMASTER', icon: '📡', name: 'Tam Đấu Offline: Nghe • Điền • Nói', desc: 'Vượt liên hoàn 3 ải Nghe sóng âm, Điền chữ & Thu âm giọng nói thật', col: '#0d9488', diff: '★★★☆☆' },
-  { id: 'match', cat: 'puzzle', badge: 'HD REMASTER', icon: '🔗', name: 'Ma Trận Nối Từ Điện Quang', desc: 'Ghép 6 cặp thẻ từ Anh – Việt phát tia năng lượng tính giờ kỷ lục', col: '#059669', diff: '★★☆☆☆' },
-  { id: 'listen_choose_vi', cat: 'reflex', badge: 'HD REMASTER', icon: '🎧', name: 'Sóng Âm Phản Xạ (Audio Radar)', desc: 'Phổ nhạc sóng âm trực tiếp + nghe giọng chuẩn/chậm chọn nhanh nghĩa Việt', col: '#2563eb', diff: '★★☆☆☆' },
-  { id: 'vi_to_en', cat: 'reflex', badge: 'HD REMASTER', icon: '🇻🇳', name: 'Đấu Trường Việt → Anh Tốc Độ', desc: 'Đồng hồ áp lực đếm ngược, khiên bảo vệ chuỗi thắng & chọn từ chuẩn IPA', col: '#16a34a', diff: '★★☆☆☆' },
-  { id: 'typing', cat: 'reflex', badge: 'HD REMASTER', icon: '⌨️', name: 'Bàn Phím Cầu Vồng (Neon WPM)', desc: 'Phím cơ phát sáng từng ký tự, đo tốc độ gõ WPM & pháo hoa cầu vồng', col: '#db2777', diff: '★★☆☆☆' },
+  { id: 'offline', cat: 'reflex', badge: 'HD REMASTER', icon: '📡', name: 'Tam Đấu Offline: Nghe • Điền • Nói', desc: 'Vượt liên hoàn 3 ải Nghe sóng âm, Điền chữ & Xác nhận phát âm chuẩn', col: '#0d9488', diff: '★★★☆☆' },
+  { id: 'match', cat: 'puzzle', badge: 'HD REMASTER', icon: '🔗', name: 'Ma Trận Nối Từ Điện Quang', desc: 'Ghép cặp thẻ từ Anh – Việt phát tia năng lượng hoàn thành trọn lô từ', col: '#059669', diff: '★★☆☆☆' },
+  { id: 'listen_choose_vi', cat: 'reflex', badge: 'HD REMASTER', icon: '🎧', name: 'Sóng Âm Phản Xạ (Audio Radar)', desc: 'Nghe giọng chuẩn 1.0x / chậm 0.7x và chọn nhanh nghĩa tiếng Việt', col: '#2563eb', diff: '★★☆☆☆' },
+  { id: 'vi_to_en', cat: 'reflex', badge: 'HD REMASTER', icon: '🇻🇳', name: 'Đấu Trường Việt → Anh Tốc Độ', desc: 'Nhìn nghĩa tiếng Việt chọn nhanh từ tiếng Anh chuẩn IPA', col: '#16a34a', diff: '★★☆☆☆' },
+  { id: 'typing', cat: 'reflex', badge: 'HD REMASTER', icon: '⌨️', name: 'Bàn Phím Cầu Vồng (Neon WPM)', desc: 'Phím cơ phát sáng từng ký tự & pháo hoa cầu vồng khi gõ đúng từ', col: '#db2777', diff: '★★☆☆☆' },
 
   // 16 BRAND NEW GAMES (#9 -> #24)
-  { id: 'galaxy_shooter', cat: 'action', badge: 'NEW v13', icon: '🚀', name: 'Phi Thuyền Ngân Hà Bắn Từ', desc: 'Điều khiển chiến hạm không gian bắn tia Plasma nổ tung thiên thạch đúng nghĩa', col: '#7c3aed', diff: '★★★★☆' },
-  { id: 'f1_racer', cat: 'action', badge: 'NEW v13', icon: '🏎️', name: 'Đua Xe F1 Nitro Từ Vựng', desc: 'Đường đua tốc độ cao giả lập 3D, trả lời đúng kích hoạt bình Nitro vượt đối thủ', col: '#dc2626', diff: '★★★☆☆' },
-  { id: 'deep_fishing', cat: 'action', badge: 'NEW v13', icon: '🎣', name: 'Câu Cá Đại Dương Săn Từ', desc: 'Bấm thả lưỡi câu bắt đúng chú cá nhiệt đới mang từ vựng mục tiêu dưới rạn san hô', col: '#0891b2', diff: '★★☆☆☆' },
-  { id: 'wizard_td', cat: 'action', badge: 'NEW v13', icon: '🏰', name: 'Thủ Thành Pháp Sư Chữ', desc: 'Niệm chú cầu lửa phép thuật tiêu diệt quái vật trước khi chạm pha lê thành trì', col: '#9333ea', diff: '★★★★☆' },
-  { id: 'bubble_pop', cat: 'action', badge: 'NEW v13', icon: '🫧', name: 'Bắn Bong Bóng Xà Phòng', desc: 'Chạm nổ ngay trên màn hình Canvas các bong bóng ánh kim mang từ đúng', col: '#06b6d4', diff: '★★☆☆☆' },
-  { id: 'brick_breaker', cat: 'action', badge: 'NEW v13', icon: '🧱', name: 'Phá Gạch Năng Lượng Từ Vựng', desc: 'Di chuyển thanh đỡ hứng bóng phá vỡ tường gạch Neon và mở rương câu hỏi', col: '#f59e0b', diff: '★★★☆☆' },
-  { id: 'dino_runner', cat: 'action', badge: 'NEW v13', icon: '🦖', name: 'Khủng Long Cyber Vượt Rào', desc: 'Nhảy qua xương rồng Neon tốc độ tăng dần & nạp khiên bất tử bằng từ vựng', col: '#10b981', diff: '★★★☆☆' },
-  { id: 'word_snake', cat: 'puzzle', badge: 'NEW v13', icon: '🐍', name: 'Rắn Săn Chữ Cái Neon', desc: 'Điều khiển rắn ánh sáng ăn lần lượt từng chữ cái theo đúng thứ tự từ tiếng Anh', col: '#22c55e', diff: '★★★★☆' },
-  { id: 'vocab_wordle', cat: 'puzzle', badge: 'NEW v13', icon: '🟩', name: 'Wordle Giải Mã Ô Chữ', desc: 'Đoán từ tiếng Anh trong 6 lượt với ô màu Xanh (đúng vị trí) & Vàng (sai vị trí)', col: '#15803d', diff: '★★★★☆' },
-  { id: 'memory_flip', cat: 'puzzle', badge: 'NEW v13', icon: '🃏', name: 'Lật Thẻ Ký Ức Hoàng Gia', desc: 'Ghi nhớ vị trí 12 lá bài mạ vàng để lật khớp cặp Từ tiếng Anh & Nghĩa tiếng Việt', col: '#b45309', diff: '★★★☆☆' },
-  { id: 'word_scramble', cat: 'puzzle', badge: 'NEW v13', icon: '🧩', name: 'Bậc Thầy Xếp Chữ (Anagram)', desc: 'Sắp xếp các viên gạch chữ cái bị xáo trộn về đúng từ vựng hoàn chỉnh', col: '#4f46e5', diff: '★★☆☆☆' },
-  { id: 'hippo_rescue', cat: 'puzzle', badge: 'NEW v13', icon: '🦛', name: 'Giải Cứu Khinh Khí Cầu Hà Mã', desc: 'Đoán chữ cái A–Z trước khi 6 quả bóng bay nổ để cứu Bé Hà Mã Bò Sữa', col: '#ec4899', diff: '★★★☆☆' },
-  { id: 'sentence_tornado', cat: 'puzzle', badge: 'NEW v13', icon: '🌪️', name: 'Lốc Xoáy Sắp Xếp Câu', desc: 'Bấm chọn các mảnh từ bị cuốn bay để ghép lại thành câu tiếng Anh hoàn chỉnh', col: '#0369a1', diff: '★★★☆☆' },
-  { id: 'bomb_defuse', cat: 'reflex', badge: 'NEW v13', icon: '💣', name: 'Gỡ Bom Từ Vựng Đếm Ngược', desc: 'Dây cháy chậm đang xẹt lửa — cắt đúng dây đáp án trước khi đồng hồ về 0!', col: '#ef4444', diff: '★★★★☆' },
-  { id: 'millionaire', cat: 'puzzle', badge: 'NEW v13', icon: '👑', name: 'Ai Là Triệu Phú Tiếng Anh', desc: 'Leo 15 nấc thang giải thưởng với 3 quyền trợ giúp: 50:50, Khán giả & Tổ tư vấn AI', col: '#1d4ed8', diff: '★★★★☆' },
-  { id: 'blitz_tf', cat: 'reflex', badge: 'NEW v13', icon: '⚡', name: 'Đúng Hay Sai 60 Giây (Blitz)', desc: 'Phản xạ cực đại trong 60 giây: bấm ĐÚNG hoặc SAI liên hoàn lập kỷ lục điểm số', col: '#ea580c', diff: '★★☆☆☆' }
+  { id: 'galaxy_shooter', cat: 'action', badge: 'HD 60FPS', icon: '🚀', name: 'Phi Thuyền Ngân Hà Bắn Từ', desc: 'Điều khiển chiến hạm không gian bắn tia Plasma nổ tung thiên thạch đúng nghĩa', col: '#7c3aed', diff: '★★★★☆' },
+  { id: 'f1_racer', cat: 'action', badge: 'HD 60FPS', icon: '🏎️', name: 'Đua Xe F1 Nitro Từ Vựng', desc: 'Đường đua tốc độ cao giả lập 3D, trả lời đúng kích hoạt bình Nitro vượt đối thủ', col: '#dc2626', diff: '★★★☆☆' },
+  { id: 'deep_fishing', cat: 'action', badge: 'HD 60FPS', icon: '🎣', name: 'Câu Cá Đại Dương Săn Từ', desc: 'Bấm thả lưỡi câu bắt đúng chú cá nhiệt đới mang từ vựng mục tiêu dưới rạn san hô', col: '#0891b2', diff: '★★☆☆☆' },
+  { id: 'wizard_td', cat: 'action', badge: 'HD 60FPS', icon: '🏰', name: 'Thủ Thành Pháp Sư Chữ', desc: 'Niệm chú cầu lửa phép thuật tiêu diệt quái vật trước khi chạm pha lê thành trì', col: '#9333ea', diff: '★★★★☆' },
+  { id: 'bubble_pop', cat: 'action', badge: 'HD 60FPS', icon: '🫧', name: 'Bắn Bong Bóng Xà Phòng', desc: 'Chạm nổ ngay trên màn hình Canvas các bong bóng ánh kim mang từ đúng', col: '#06b6d4', diff: '★★☆☆☆' },
+  { id: 'brick_breaker', cat: 'action', badge: 'HD 60FPS', icon: '🧱', name: 'Phá Gạch Năng Lượng Từ Vựng', desc: 'Di chuyển thanh đỡ hứng bóng phá vỡ tường gạch Neon và giải rương câu hỏi', col: '#f59e0b', diff: '★★★☆☆' },
+  { id: 'dino_runner', cat: 'action', badge: 'HD 60FPS', icon: '🦖', name: 'Khủng Long Cyber Vượt Rào', desc: 'Nhảy qua xương rồng Neon tốc độ tăng dần & nạp khiên bất tử bằng từ vựng', col: '#10b981', diff: '★★★☆☆' },
+  { id: 'word_snake', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🐍', name: 'Rắn Săn Chữ Cái Neon', desc: 'Điều khiển rắn ánh sáng ăn lần lượt từng chữ cái theo đúng thứ tự từ tiếng Anh', col: '#22c55e', diff: '★★★★☆' },
+  { id: 'vocab_wordle', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🟩', name: 'Wordle Giải Mã Ô Chữ', desc: 'Đoán từ tiếng Anh trong 6 lượt với ô màu Xanh (đúng vị trí) & Vàng (sai vị trí)', col: '#15803d', diff: '★★★★☆' },
+  { id: 'memory_flip', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🃏', name: 'Lật Thẻ Ký Ức Hoàng Gia', desc: 'Ghi nhớ vị trí các lá bài mạ vàng để lật khớp cặp Từ tiếng Anh & Nghĩa tiếng Việt', col: '#b45309', diff: '★★★☆☆' },
+  { id: 'word_scramble', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🧩', name: 'Bậc Thầy Xếp Chữ (Anagram)', desc: 'Sắp xếp các viên gạch chữ cái bị xáo trộn về đúng từ vựng hoàn chỉnh', col: '#4f46e5', diff: '★★☆☆☆' },
+  { id: 'hippo_rescue', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🦛', name: 'Giải Cứu Khinh Khí Cầu Hà Mã', desc: 'Đoán chữ cái A–Z trước khi 6 quả bóng bay nổ để cứu Bé Hà Mã Bò Sữa', col: '#ec4899', diff: '★★★☆☆' },
+  { id: 'sentence_tornado', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🌪️', name: 'Lốc Xoáy Sắp Xếp Câu', desc: 'Bấm chọn các mảnh từ bị cuốn bay để ghép lại thành câu tiếng Anh hoàn chỉnh', col: '#0369a1', diff: '★★★☆☆' },
+  { id: 'bomb_defuse', cat: 'reflex', badge: 'SPEED REFLEX', icon: '💣', name: 'Gỡ Bom Từ Vựng Đếm Ngược', desc: 'Dây cháy chậm đang xẹt lửa — cắt đúng dây đáp án trước khi đồng hồ về 0!', col: '#ef4444', diff: '★★★★☆' },
+  { id: 'millionaire', cat: 'puzzle', badge: 'QUIZ SHOW', icon: '👑', name: 'Ai Là Triệu Phú Tiếng Anh', desc: 'Chinh phục tháp giải thưởng với 3 quyền trợ giúp: 50:50, Khán giả & Tổ tư vấn AI', col: '#1d4ed8', diff: '★★★★☆' },
+  { id: 'blitz_tf', cat: 'reflex', badge: 'SPEED REFLEX', icon: '⚡', name: 'Đúng Hay Sai Tốc Độ (Blitz)', desc: 'Phản xạ cực đại: bấm ĐÚNG hoặc SAI liên hoàn hoàn thành trọn lô từ vựng', col: '#ea580c', diff: '★★☆☆☆' }
 ];
 
-const ARCADE_ROUTE_IDS = new Set(ALL_ARCADE_GAMES_V13.map(g => g.id));
+const ARCADE_ROUTE_IDS = new Set([
+  'games',
+  'flashcard_lt',
+  'quiz_lt',
+  'dictation_lt',
+  'special_lt',
+  'srs_review',
+  ...ALL_ARCADE_GAMES_V13.map(g => g.id)
+]);
 
 function getGameDistractors(targetWord, count = 3) {
-  const pool = (ALL_CURRICULUM_WORDS && ALL_CURRICULUM_WORDS.length > 10) ? ALL_CURRICULUM_WORDS : getActiveGameWords();
+  const rawPool = (typeof window.getRawSetWordsUniqueV18 === 'function')
+    ? window.getRawSetWordsUniqueV18(state.gameSourceKey)
+    : getActiveGameWords();
+  const pool = (rawPool && rawPool.length >= count + 1)
+    ? rawPool
+    : ((ALL_CURRICULUM_WORDS && ALL_CURRICULUM_WORDS.length > 10) ? ALL_CURRICULUM_WORDS : getActiveGameWords());
   const out = [];
-  const targetLow = String(targetWord.word || '').toLowerCase();
+  const targetLow = String((targetWord && targetWord.word) || '').toLowerCase();
   let tries = 0;
-  while (out.length < count && tries < 80) {
+  while (out.length < count && tries < 100) {
     tries++;
     const cand = pool[Math.floor(Math.random() * pool.length)];
-    if (cand && String(cand.word || '').toLowerCase() !== targetLow && !out.some(x => x.word === cand.word)) {
+    if (cand && String(cand.word || '').toLowerCase() !== targetLow && !out.some(x => String(x.word || '').toLowerCase() === String(cand.word || '').toLowerCase())) {
       out.push(cand);
     }
   }
@@ -52,173 +67,37 @@ function getGameDistractors(targetWord, count = 3) {
 }
 
 function arcadeTopBarHtml(icon, title, rightStatsHtml) {
+  const sess = window._activeBatchSessV18;
+  const progBadge = sess
+    ? `<span id="gm18-batch-prog" class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-700 font-extrabold">🎯 Đúng ${sess.masteredSet.size}/${sess.total} từ</span>`
+    : '';
+  const srcTitle = sess ? sess.sourceTitle : (typeof getActiveGameTitle === 'function' ? getActiveGameTitle() : '');
   return `
     <div class="travel-card p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2 border-2 border-slate-900/10 bg-white/95">
       <div class="flex items-center gap-2 min-w-0">
-        <button onclick="go('games')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer shrink-0">← Kho 24 Game</button>
+        <button onclick="if(window._activeBatchSessV18)window._activeBatchSessV18.cleanup();go('games')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer shrink-0">← Luyện Từ & Game</button>
         <span class="text-lg shrink-0">${icon}</span>
         <div class="min-w-0">
           <div class="font-black text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(title)}</div>
-          <div class="text-[10px] text-teal-700 font-bold truncate">Nguồn từ: ${escapeHtml(getActiveGameTitle())}</div>
+          <div class="text-[10px] text-teal-700 font-bold truncate">Nguồn từ: ${escapeHtml(srcTitle)}</div>
         </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2 text-xs font-mono font-extrabold">${rightStatsHtml}</div>
+      <div class="flex flex-wrap items-center gap-2 text-xs font-mono font-extrabold">${progBadge}${rightStatsHtml || ''}</div>
     </div>`;
 }
 
-// =========================================================================
-// GIAO DIỆN KHO 24 GAME LỘNG LẪY (HUB)
-// =========================================================================
 function renderGamesHubV13(v) {
-  syncGmSource();
-  const curCat = state.gmHubCat || 'all';
-  const searchQ = (state.gmHubSearch || '').trim().toLowerCase();
-  const shownGames = ALL_ARCADE_GAMES_V13.filter(g =>
-    (curCat === 'all' || g.cat === curCat) &&
-    (!searchQ || (g.name + ' ' + g.desc).toLowerCase().includes(searchQ))
-  );
-
-  const cefrMap = { IELTS: ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'], TOEIC: ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1'], THPT: ['ALL', 'A1', 'A2', 'B1', 'B2'], GENERAL: ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'] };
-  const cefrs = cefrMap[state.gmTrack] || ['ALL'];
-  const topicList = ATLAS_TOPICS.filter(t => t.track === state.gmTrack && (state.gmCefr === 'ALL' || t.cefr === state.gmCefr));
-  const curTopic = ATLAS_TOPICS.find(t => t.slug === state.gmTopicSlug) || topicList[0];
-  const rawWords = getRawSourceWords(state.gameSourceKey);
-  const activeWords = getActiveGameWords();
-  const skippedCnt = rawWords.filter(w => state.excludedWords[String(w.word || '').toLowerCase()]).length;
-
-  v.innerHTML = `
-    <div class="space-y-5">
-      <!-- Neon Arcade Hero Banner -->
-      <div class="rounded-3xl p-5 sm:p-6 text-white shadow-2xl relative overflow-hidden" style="background:linear-gradient(125deg,#090d16 0%,#1e1b4b 48%,#0f766e 100%);">
-        <div class="relative z-10 flex flex-wrap justify-between items-center gap-4">
-          <div class="space-y-1.5 max-w-2xl">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-[11px] font-extrabold">
-              <span>🕹️ TRUNG TÂM 24 GAME HỌC TỪ VỰNG HD</span>
-              <span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">8 REMASTER + 16 GAME MỚI</span>
-            </div>
-            <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Đấu Trường Từ Vựng Đa Vũ Trụ (24 Trò Chơi)</h1>
-            <p class="text-xs sm:text-sm text-teal-100/90">Chọn chính xác Lộ trình → Chủ đề → Từng phần (25 từ), Toàn bộ từ đã học hoặc Sổ từ cá nhân • Có quyền loại bỏ từ đã thuộc để tập trung từ khó!</p>
-          </div>
-          <div class="rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 px-4 py-3 text-xs space-y-1">
-            <div class="text-teal-200 font-bold">ĐANG NẠP VÀO 24 GAME:</div>
-            <div class="font-extrabold text-sm text-amber-300">${escapeHtml(getActiveGameTitle())}</div>
-            <div class="font-mono text-[11px] text-white/90">Từ đang chơi: <strong>${activeWords.length}</strong> / ${rawWords.length} từ • Đã bỏ nhớ: <strong>${skippedCnt}</strong></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Bộ chọn Nguồn Từ Vựng + Bỏ Từ Đã Nhớ (Giữ nguyên 100% tính năng gốc) -->
-      <div class="travel-card p-4 sm:p-5 space-y-3.5 border-l-4 border-teal-600">
-        <div class="flex flex-wrap justify-between items-center gap-2 pb-3 border-b border-[var(--border)]">
-          <div class="flex flex-wrap gap-2">
-            <button onclick="state.gmMode='roadmap';syncGmSource();render()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${state.gmMode==='roadmap'?'bg-[var(--primary)] text-white shadow':'bg-[var(--content)] border border-[var(--border)]'}">🎯 Chọn Lộ trình → Chủ đề → Từng phần (25 từ)</button>
-            <button onclick="state.gmMode='learned';state.gameSourceKey='learned';render()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${state.gmMode==='learned'&&state.gameSourceKey==='learned'?'bg-[var(--primary)] text-white shadow':'bg-[var(--content)] border border-[var(--border)]'}">✅ Toàn bộ từ đã học (${getLearnedWordsList().length} từ)</button>
-            <button onclick="state.gmMode='learned';state.gameSourceKey='myvocab';render()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer ${state.gmMode==='learned'&&state.gameSourceKey==='myvocab'?'bg-amber-500 text-slate-950 shadow':'bg-[var(--content)] border border-[var(--border)]'}">⭐ Sổ từ cá nhân (${getPersonalWordsList().length} từ)</button>
-          </div>
-        </div>
-
-        ${state.gmMode === 'roadmap' ? `
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-xs font-bold text-[var(--muted-foreground)]">Lọc Level CEFR:</span>
-            ${cefrs.map(lv => `<button onclick="state.gmCefr='${lv}';syncGmSource();render()" class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer border ${state.gmCefr===lv?'bg-slate-900 text-white border-transparent':'bg-[var(--content)] border-[var(--border)]'}">${lv==='ALL'?'Tất cả':lv}</button>`).join('')}
-          </div>
-          <div class="grid md:grid-cols-3 gap-2.5">
-            <div>
-              <label class="block text-xs font-bold mb-1">1️⃣ Bước 1: Chọn Lộ Trình</label>
-              <select onchange="state.gmTrack=this.value;state.gmCefr='ALL';syncGmSource();render()" class="w-full px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs font-semibold">
-                <option value="IELTS" ${state.gmTrack==='IELTS'?'selected':''}>🌍 IELTS A1–C2 (108 Chủ đề)</option>
-                <option value="TOEIC" ${state.gmTrack==='TOEIC'?'selected':''}>💼 TOEIC A1–C1 (55 Chủ đề)</option>
-                <option value="THPT" ${state.gmTrack==='THPT'?'selected':''}>🎓 THPT A1–B2 (84 Chủ đề)</option>
-                <option value="GENERAL" ${state.gmTrack==='GENERAL'?'selected':''}>📚 Đa lĩnh vực (36 Chủ đề)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1">2️⃣ Bước 2: Chọn Chủ Đề (${topicList.length} chủ đề)</label>
-              <select onchange="state.gmTopicSlug=this.value;state.gmPart=1;syncGmSource();render()" class="w-full px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs font-semibold">
-                ${topicList.map(t => `<option value="${t.slug}" ${t.slug===state.gmTopicSlug?'selected':''}>${t.name} (${t.parts} phần)</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1">3️⃣ Bước 3: Chọn Phần Của Chủ Đề (25 từ/phần)</label>
-              <select onchange="state.gmPart=Number(this.value)||1;syncGmSource();render()" class="w-full px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs font-mono font-semibold">
-                ${Array.from({ length: Math.min(curTopic?.parts || 1, 60) }, (_, i) => {
-                  const p = i + 1;
-                  return `<option value="${p}" ${state.gmPart===p?'selected':''}>Phần ${p} (25 từ vựng)</option>`;
-                }).join('')}
-              </select>
-            </div>
-          </div>
-        ` : ''}
-
-        <div class="pt-2.5 border-t border-[var(--border)] flex flex-wrap justify-between items-center gap-2 text-xs">
-          <label class="flex items-center gap-2 font-bold cursor-pointer">
-            <input type="checkbox" ${state.excludeMemorized?'checked':''} onchange="state.excludeMemorized=this.checked;render()" />
-            <span>✓ Bỏ qua các từ đã nhớ (Đang nạp <strong>${activeWords.length}/${rawWords.length}</strong> từ • Đã bỏ ${skippedCnt} từ)</span>
-          </label>
-          <button onclick="state.gmChecklistOpen=!state.gmChecklistOpen;render()" class="px-3 py-1.5 rounded-xl bg-[var(--content)] hover:bg-teal-50 border border-[var(--border)] font-bold cursor-pointer">
-            ${state.gmChecklistOpen ? '▲ Thu gọn danh sách từ' : '📋 Bấm chọn từ Đã nhớ để bỏ khỏi game'}
-          </button>
-        </div>
-
-        ${state.gmChecklistOpen ? `
-          <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto p-2 rounded-xl bg-[var(--content)] border border-[var(--border)]">
-            ${rawWords.map(w => {
-              const ex = Boolean(state.excludedWords[w.word.toLowerCase()]);
-              return `
-                <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs ${ex?'opacity-60 line-through':''}">
-                  <div class="truncate"><strong>${escapeHtml(w.word)}</strong> — ${escapeHtml(w.meaning)}</div>
-                  <button onclick="toggleExcludeWord('${w.word.replace(/'/g,"\\'")}')" class="px-2 py-0.5 rounded bg-[var(--content)] font-bold shrink-0 cursor-pointer">${ex?'↩ Học lại':'✓ Đã nhớ'}</button>
-                </div>`;
-            }).join('')}
-          </div>` : ''}
-      </div>
-
-      <!-- Bộ lọc Thể loại Game & Tìm kiếm -->
-      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex flex-wrap gap-1.5">
-          ${[
-            ['all', `🔥 Tất cả (${ALL_ARCADE_GAMES_V13.length} Game)`],
-            ['action', '⚔️ Hành Động & Canvas 60FPS (10)'],
-            ['puzzle', '🧠 Giải Đố & Trí Tuệ (8)'],
-            ['reflex', '⚡ Phản Xạ Siêu Tốc (6)']
-          ].map(([k, lbl]) => `
-            <button onclick="state.gmHubCat='${k}';render()" class="px-3.5 py-2 rounded-full font-extrabold cursor-pointer border ${curCat===k?'bg-slate-900 text-white border-transparent shadow':'bg-white border-[var(--border)] hover:border-teal-500'}">${lbl}</button>`).join('')}
-        </div>
-        <input type="text" value="${escapeHtml(state.gmHubSearch || '')}" oninput="state.gmHubSearch=this.value;render()" placeholder="🔍 Tìm tên trò chơi..." class="px-3.5 py-2 rounded-xl bg-white border border-[var(--border)] w-60" />
-      </div>
-
-      <!-- Lưới 24 Thẻ Game Đồ Họa Mới -->
-      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        ${shownGames.map((m, idx) => `
-          <div onclick="go('${m.id}')" class="hover-box travel-card overflow-hidden cursor-pointer flex flex-col justify-between group" style="--tile-c:${m.col};">
-            <div>
-              <div class="p-4 text-white flex items-start justify-between gap-2 relative overflow-hidden" style="background:linear-gradient(135deg,${m.col},#0f172a);">
-                <span class="text-3xl transform group-hover:scale-115 transition duration-200">${m.icon}</span>
-                <div class="text-right">
-                  <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${m.badge.includes('NEW')?'bg-amber-300 text-slate-950':'bg-white/20 text-white'}">${m.badge}</span>
-                  <div class="text-[10px] font-mono opacity-85 mt-1">${m.diff}</div>
-                </div>
-              </div>
-              <div class="p-4 space-y-1.5">
-                <div class="font-extrabold text-sm text-slate-900 group-hover:text-teal-700 transition">${idx + 1}. ${escapeHtml(m.name)}</div>
-                <p class="text-xs text-slate-500 leading-relaxed">${escapeHtml(m.desc)}</p>
-              </div>
-            </div>
-            <div class="px-4 pb-3.5 pt-2 border-t border-slate-100 flex justify-between items-center text-xs font-extrabold" style="color:${m.col};">
-              <span>🎮 Vào chơi ngay</span>
-              <span class="group-hover:translate-x-1 transition">→</span>
-            </div>
-          </div>`).join('')}
-      </div>
-    </div>`;
+  if (typeof window.renderGamesHubV18 === 'function') {
+    return window.renderGamesHubV18(v);
+  }
 }
 
 // =========================================================================
 // 1. HOLLOW KNIGHT: SILKSONG HD REMASTER
 // =========================================================================
 function renderSilksongHD(v) {
-  const words = getActiveGameWords();
-  const ss = { idx: 0, score: 0, combo: 0, masks: 5, silk: 0, dash: 0, shake: 0, bossHp: 100, motes: Array.from({ length: 28 }, () => ({ x: Math.random() * 780, y: Math.random() * 220, s: 1 + Math.random() * 2.5, v: 0.3 + Math.random() * 0.8 })) };
+  const sess = window.GameBatchV18.start(v, { gameId: 'silksong', gameName: 'Hollow Knight: Silksong HD', icon: '🕷️', rewardCoins: 15 });
+  const ss = { score: 0, combo: 0, masks: 5, silk: 0, dash: 0, shake: 0, bossHp: 100, motes: Array.from({ length: 28 }, () => ({ x: Math.random() * 780, y: Math.random() * 220, s: 1 + Math.random() * 2.5, v: 0.3 + Math.random() * 0.8 })) };
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🕷️', 'Hollow Knight: Silksong HD Remaster', `<span id="ss-m">🤍🤍🤍🤍🤍</span><span id="ss-c" class="text-orange-600">🔥 x0</span><span id="ss-p" class="text-rose-600">0 PTS</span>`)}
@@ -237,7 +116,7 @@ function renderSilksongHD(v) {
 
   const cv = document.getElementById('ss-cv'), ctx = cv.getContext('2d');
   function loop(now) {
-    if (!document.body.contains(cv)) return;
+    if (!document.body.contains(cv) || sess.finished) return;
     state.rafs.push(requestAnimationFrame(loop));
     const t = now * 0.001;
     if (ss.dash > 0) ss.dash = Math.max(0, ss.dash - 0.042);
@@ -245,49 +124,41 @@ function renderSilksongHD(v) {
     ctx.save();
     if (ss.shake > 0) ctx.translate((Math.random() - 0.5) * ss.shake, (Math.random() - 0.5) * ss.shake);
 
-    // Deep gothic cavern gradient
     const bg = ctx.createLinearGradient(0, 0, 0, 230);
     bg.addColorStop(0, '#070410'); bg.addColorStop(0.55, '#1e0924'); bg.addColorStop(1, '#4c0519');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, 800, 230);
 
-    // Background gothic pillars & vertical silk threads
     ctx.strokeStyle = 'rgba(253,164,175,0.16)'; ctx.lineWidth = 1;
     for (let i = 0; i < 12; i++) {
       const px = 40 + i * 68;
       ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px + Math.sin(t + i) * 3, 190); ctx.stroke();
     }
 
-    // Floating luminescent silk motes
     ss.motes.forEach(m => {
       m.y -= m.v; if (m.y < 0) { m.y = 225; m.x = Math.random() * 800; }
       ctx.fillStyle = 'rgba(254,205,211,0.75)';
       ctx.beginPath(); ctx.arc(m.x + Math.sin(t * 2 + m.y * 0.05) * 6, m.y, m.s, 0, 6.28); ctx.fill();
     });
 
-    // Citadel floor + glowing crimson trim
     ctx.fillStyle = '#090612'; ctx.fillRect(0, 188, 800, 42);
     const fl = ctx.createLinearGradient(0, 186, 800, 186);
     fl.addColorStop(0, '#f43f5e'); fl.addColorStop(0.5, '#fde047'); fl.addColorStop(1, '#f43f5e');
     ctx.fillStyle = fl; ctx.fillRect(0, 186, 800, 2.5);
 
-    // Glowing Weaver Rune Seal & Boss
     ctx.save();
     ctx.translate(615, 128 + Math.sin(t * 2.8) * 6);
     ctx.strokeStyle = 'rgba(251,113,133,0.7)'; ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.arc(0, 0, 42 + Math.sin(t * 4) * 3, 0, 6.28); ctx.stroke();
     ctx.beginPath(); ctx.arc(0, 0, 30, t, t + 4.5); ctx.stroke();
-    // Boss body & glowing eyes
     ctx.fillStyle = '#1e1b4b'; ctx.beginPath(); ctx.ellipse(0, 6, 24, 34, 0, 0, 6.28); ctx.fill();
     ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(0, -16, 15, 0, 6.28); ctx.fill();
     ctx.fillStyle = '#f43f5e';
     ctx.beginPath(); ctx.arc(-5, -17, 3, 0, 6.28); ctx.arc(5, -17, 3, 0, 6.28); ctx.fill();
     ctx.restore();
 
-    // Boss HP bar on canvas
     ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(555, 62, 120, 6);
     ctx.fillStyle = '#fb7185'; ctx.fillRect(555, 62, 1.2 * ss.bossHp, 6);
 
-    // Hornet HD character + Silk Dash arc
     const hx = 155 + (ss.dash > 0 ? Math.sin(ss.dash * Math.PI) * 410 : 0);
     const hy = 186 + Math.sin(t * 5) * 2;
     if (ss.dash > 0) {
@@ -296,17 +167,14 @@ function renderSilksongHD(v) {
       ctx.strokeStyle = sg; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(155, hy - 30); ctx.lineTo(hx + 30, hy - 34); ctx.stroke();
     }
-    // Hornet Crimson Cloak
     ctx.fillStyle = '#e11d48';
     ctx.beginPath(); ctx.moveTo(hx, hy - 44); ctx.lineTo(hx - 24 - Math.sin(t * 6) * 4, hy - 3); ctx.lineTo(hx + 20, hy - 3); ctx.closePath(); ctx.fill();
-    // Hornet White Curved Horns Mask
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.moveTo(hx - 11, hy - 43); ctx.quadraticCurveTo(hx - 16, hy - 76, hx - 5, hy - 78);
     ctx.lineTo(hx, hy - 54); ctx.lineTo(hx + 5, hy - 78);
     ctx.quadraticCurveTo(hx + 16, hy - 76, hx + 11, hy - 43); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.ellipse(hx + 3, hy - 52, 2.5, 4.5, 0.2, 0, 6.28); ctx.fill();
-    // Gleaming Needle Weapon
     ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3.5;
     ctx.beginPath(); ctx.moveTo(hx - 14, hy - 28); ctx.lineTo(hx + 54 + ss.dash * 22, hy - 32); ctx.stroke();
     ctx.restore();
@@ -314,40 +182,45 @@ function renderSilksongHD(v) {
   state.rafs.push(requestAnimationFrame(loop));
 
   function drawQ() {
-    const w = words[ss.idx % words.length];
+    if (sess.finished) return;
+    const w = sess.currentWord();
     const blank = (w.ex || `Practice "${w.word}" every day.`).replace(new RegExp(w.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '________');
-    document.getElementById('ss-box').innerHTML = `
-      <div class="text-xs font-extrabold text-rose-600">📜 ẤN KÝ CỔ NGỮ #${ss.idx + 1} • ${w.word.length} chữ cái • ${escapeHtml(w.ipa || '')}</div>
+    const box = document.getElementById('ss-box');
+    if (!box) return;
+    box.innerHTML = `
+      <div class="text-xs font-extrabold text-rose-600">📜 ẤN KÝ CỔ NGỮ (${sess.masteredSet.size + 1}/${sess.total}) • ${w.word.length} chữ cái • ${escapeHtml(w.ipa || '')}</div>
       <div class="font-bold text-sm sm:text-base text-slate-900">"${escapeHtml(blank)}"</div>
       <div class="text-xs text-slate-600">Nghĩa tiếng Việt: <strong class="text-teal-700 text-sm">${escapeHtml(w.meaning)}</strong> • Chữ cái đầu: <code class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold">${escapeHtml(w.word[0])}</code></div>
       <div id="ss-fx" class="min-h-11 rounded-2xl bg-[var(--content)] border border-[var(--border)] flex items-center justify-center font-mono text-lg font-black"></div>
       <form id="ss-f" class="flex flex-wrap justify-center gap-2 max-w-lg mx-auto">
         <input id="ss-in" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh để Hornet phóng kim phá ấn..." class="flex-1 min-w-48 px-4 py-2.5 rounded-xl bg-white border-2 border-rose-300 focus:border-rose-600 outline-none font-mono text-sm text-center font-bold" />
-        <button type="button" onclick="speak('${w.word.replace(/'/g, "\\'")}')" class="px-3 py-2.5 rounded-xl bg-slate-100 font-bold text-xs cursor-pointer">🔊 Gợi ý âm</button>
+        <button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)})" class="px-3 py-2.5 rounded-xl bg-slate-100 font-bold text-xs cursor-pointer">🔊 Gợi ý âm</button>
         <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-black text-white cursor-pointer shadow-lg" style="background:linear-gradient(135deg,#be123c,#e11d48);">⚔️ Phóng Kim</button>
       </form>`;
     const inp = document.getElementById('ss-in');
     inp.oninput = () => { burstSparks(inp, 6); document.getElementById('ss-fx').innerHTML = inp.value.split('').map((c, i) => `<span class="fx-ch" style="color:${COLORS[i % COLORS.length]}">${escapeHtml(c)}</span>`).join(''); };
     const solve = (ok, storm = false) => {
+      let pts = 0;
       if (ok) {
         ss.combo++; ss.dash = 1; ss.shake = 12;
-        ss.score += storm ? 60 : 35 * ss.combo;
+        pts = storm ? 60 : 35 * ss.combo;
+        ss.score += pts;
         ss.silk = storm ? 0 : Math.min(100, ss.silk + 35);
-        ss.bossHp = Math.max(0, ss.bossHp - (storm ? 45 : 25));
-        if (ss.bossHp <= 0) { ss.bossHp = 100; ss.score += 120; notify('🏆 HẠ GỤC BOSS WEAVER! Thưởng nóng +120 PTS!'); }
+        ss.bossHp = Math.max(0, ss.bossHp - Math.ceil(100 / Math.max(1, sess.total)));
         addUserGamePts(25);
         if (ss.combo >= 2 || storm) triggerStreakFx(Math.max(2, ss.combo), storm ? '⚡ BÃO TƠ LỤA XUYÊN PHÁ!' : `Hornet phá ấn "${w.word}"!`);
         else notify(`⚔️ Chính xác: "${w.word}"!`);
       } else {
         ss.combo = 0; ss.masks = Math.max(1, ss.masks - 1); ss.shake = 14;
-        notify(`✕ Ấn ký đúng là "${w.word}" (${w.meaning})!`);
+        notify(`✕ Ấn ký đúng là "${w.word}" (${w.meaning}) — sẽ hỏi lại ở cuối lượt!`);
       }
-      speak(w.word); ss.idx++;
+      playLtWordAudioV18(w.word);
+      if (sess.recordResult(w, ok, pts).finished) return;
       document.getElementById('ss-m').textContent = '🤍'.repeat(ss.masks) + '🖤'.repeat(5 - ss.masks);
       document.getElementById('ss-c').textContent = `🔥 x${ss.combo}`;
       document.getElementById('ss-p').textContent = `${ss.score} PTS`;
       const bl = document.getElementById('ss-boss-lbl'); if (bl) bl.textContent = `BOSS WEAVER: ${ss.bossHp}%`;
-      const sb = document.getElementById('ss-storm'); sb.disabled = ss.silk < 100; sb.textContent = ss.silk >= 100 ? '⚡ KÍCH HOẠT BÃO TƠ!' : `🕸️ Tơ Lụa ${ss.silk}%`;
+      const sb = document.getElementById('ss-storm'); if (sb) { sb.disabled = ss.silk < 100; sb.textContent = ss.silk >= 100 ? '⚡ KÍCH HOẠT BÃO TƠ!' : `🕸️ Tơ Lụa ${ss.silk}%`; }
       drawQ();
     };
     document.getElementById('ss-storm').onclick = () => { if (ss.silk >= 100) solve(true, true); };
@@ -360,8 +233,8 @@ function renderSilksongHD(v) {
 // 2. CUNG THỦ HỒNG TÂM 3D (ARCHERY PRO REMASTER)
 // =========================================================================
 function renderArcheryHD(v) {
-  const words = getActiveGameWords();
-  const ar = { idx: 0, score: 0, combo: 0, bulls: 0, ty: 110, arrow: null, shake: 0, particles: [] };
+  const sess = window.GameBatchV18.start(v, { gameId: 'archery', gameName: 'Cung Thủ Hồng Tâm 3D', icon: '🎯', rewardCoins: 15 });
+  const ar = { score: 0, combo: 0, bulls: 0, ty: 110, arrow: null, shake: 0, particles: [] };
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🎯', 'Cung Thủ Hồng Tâm 3D (Archery Pro)', `<span>🎯 Hồng tâm: <strong id="ar-b" class="text-amber-600">0</strong></span><span id="ar-c" class="text-orange-600">🔥 x0</span><span id="ar-p" class="text-sky-700">0 PTS</span>`)}
@@ -370,7 +243,7 @@ function renderArcheryHD(v) {
     </div>`;
   const cv = document.getElementById('ar-cv'), ctx = cv.getContext('2d');
   function loop(now) {
-    if (!document.body.contains(cv)) return;
+    if (!document.body.contains(cv) || sess.finished) return;
     state.rafs.push(requestAnimationFrame(loop));
     const t = now * 0.001;
     ar.ty = 110 + Math.sin(t * 2.3) * 52;
@@ -378,24 +251,19 @@ function renderArcheryHD(v) {
     ctx.save();
     if (ar.shake > 0) ctx.translate((Math.random() - 0.5) * ar.shake, (Math.random() - 0.5) * ar.shake);
 
-    // Golden-hour sunset sky & mountains
     const sky = ctx.createLinearGradient(0, 0, 0, 225);
     sky.addColorStop(0, '#0f172a'); sky.addColorStop(0.5, '#0369a1'); sky.addColorStop(1, '#fb923c');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, 800, 225);
     ctx.fillStyle = 'rgba(253,224,71,0.85)'; ctx.beginPath(); ctx.arc(430, 68, 28, 0, 6.28); ctx.fill();
-    // Distant mountains
     ctx.fillStyle = '#1e293b';
     ctx.beginPath(); ctx.moveTo(0, 182); ctx.lineTo(150, 110); ctx.lineTo(310, 165); ctx.lineTo(490, 98); ctx.lineTo(680, 160); ctx.lineTo(800, 120); ctx.lineTo(800, 185); ctx.closePath(); ctx.fill();
-    // Meadow grass
     ctx.fillStyle = '#065f46'; ctx.fillRect(0, 182, 800, 43);
 
-    // Composite Recurve Bow + Bowstring
     ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.arc(92, 120, 42, -1.22, 1.22); ctx.stroke();
     ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(106, 81); ctx.lineTo(ar.arrow ? 106 : 82, 120); ctx.lineTo(106, 159); ctx.stroke();
 
-    // 3D Concentric Target
     const rings = [{ r: 42, c: '#f8fafc' }, { r: 33, c: '#0f172a' }, { r: 24, c: '#0284c7' }, { r: 15, c: '#e11d48' }, { r: 7.5, c: '#facc15' }];
     rings.forEach(rg => { ctx.fillStyle = rg.c; ctx.beginPath(); ctx.arc(685, ar.ty, rg.r, 0, 6.28); ctx.fill(); });
 
@@ -426,8 +294,11 @@ function renderArcheryHD(v) {
   state.rafs.push(requestAnimationFrame(loop));
 
   function drawQ() {
-    const w = words[ar.idx % words.length];
-    document.getElementById('ar-box').innerHTML = `
+    if (sess.finished) return;
+    const w = sess.currentWord();
+    const box = document.getElementById('ar-box');
+    if (!box) return;
+    box.innerHTML = `
       <div class="text-xl font-black text-sky-800">${escapeHtml(w.meaning)}</div>
       <div class="text-xs font-mono text-slate-500">${escapeHtml(w.ipa || '')} • ${w.word.length} chữ cái • Chữ đầu: <strong class="text-sky-700">${escapeHtml(w.word[0])}</strong></div>
       <div id="ar-fx" class="min-h-11 rounded-2xl bg-[var(--content)] border border-[var(--border)] flex items-center justify-center font-mono text-lg font-black"></div>
@@ -440,17 +311,19 @@ function renderArcheryHD(v) {
     document.getElementById('ar-f').onsubmit = (e) => {
       e.preventDefault();
       const ok = inp.value.trim().toLowerCase() === w.word.toLowerCase();
+      let pts = 0;
       if (ok) {
         ar.combo++; const bull = Math.abs(ar.ty - 110) < 28; if (bull) ar.bulls++;
-        const pts = (bull ? 100 : 65) * ar.combo; ar.score += pts; addUserGamePts(20);
+        pts = (bull ? 100 : 65) * ar.combo; ar.score += pts; addUserGamePts(20);
         ar.arrow = { p: 0, ty: ar.ty };
         if (bull || ar.combo >= 2) triggerStreakFx(Math.max(2, ar.combo), bull ? `🎯 XUYÊN HỒNG TÂM +${pts} PTS!` : `✓ Trúng đích +${pts} PTS!`);
         else notify(`🎯 Trúng bia "${w.word}" +${pts} PTS!`);
       } else {
         ar.combo = 0; ar.arrow = { p: 0, ty: 28 };
-        notify(`✕ Trượt mục tiêu! Từ đúng là "${w.word}"`);
+        notify(`✕ Trượt mục tiêu! Từ đúng là "${w.word}" — sẽ hỏi lại ở cuối lượt!`);
       }
-      speak(w.word); ar.idx++;
+      playLtWordAudioV18(w.word);
+      if (sess.recordResult(w, ok, pts).finished) return;
       document.getElementById('ar-b').textContent = ar.bulls;
       document.getElementById('ar-c').textContent = `🔥 x${ar.combo}`;
       document.getElementById('ar-p').textContent = `${ar.score} PTS`;
@@ -464,8 +337,8 @@ function renderArcheryHD(v) {
 // 3. SHADOW FIGHT DOJO HD REMASTER
 // =========================================================================
 function renderShadowFightHD(v) {
-  const words = getActiveGameWords();
-  const sf = { pHp: 100, eHp: 100, energy: 0, combo: 0, idx: 0, pAtk: 0, eAtk: 0, petals: Array.from({ length: 22 }, () => ({ x: Math.random() * 800, y: Math.random() * 220, vx: -0.7 - Math.random(), vy: 0.5 + Math.random() * 0.7 })) };
+  const sess = window.GameBatchV18.start(v, { gameId: 'shadow', gameName: 'Võ Đài Shadow Fight Dojo HD', icon: '🥷', rewardCoins: 15 });
+  const sf = { pHp: 100, eHp: 100, energy: 0, combo: 0, pAtk: 0, eAtk: 0, petals: Array.from({ length: 22 }, () => ({ x: Math.random() * 800, y: Math.random() * 220, vx: -0.7 - Math.random(), vy: 0.5 + Math.random() * 0.7 })) };
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🥷', 'Võ Đài Shadow Fight Dojo HD', `<span id="sf-combo" class="text-orange-600">🔥 Combo x0</span>`)}
@@ -495,13 +368,11 @@ function renderShadowFightHD(v) {
     const lunge = atk > 0 ? dir * 95 * Math.sin(atk * Math.PI) : 0;
     ctx.translate(x + lunge, y);
     ctx.scale(dir, 1);
-    // Shadow body + conical samurai hat
     ctx.fillStyle = '#09090b';
     ctx.beginPath(); ctx.arc(0, -60, 12, 0, 6.28); ctx.fill();
     ctx.beginPath(); ctx.moveTo(-22, -64); ctx.lineTo(0, -80); ctx.lineTo(22, -64); ctx.closePath(); ctx.fill();
     ctx.fillRect(-10, -48, 20, 32);
     ctx.fillRect(-12, -16, 8, 16); ctx.fillRect(4, -16, 8, 16);
-    // Glowing headband & katana arc
     ctx.strokeStyle = accent; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(-10, -62); ctx.lineTo(-28, -56); ctx.stroke();
     ctx.strokeStyle = atk > 0 ? '#fef08a' : '#e2e8f0'; ctx.lineWidth = 4;
@@ -513,18 +384,16 @@ function renderShadowFightHD(v) {
     ctx.restore();
   }
   function loop() {
-    if (!document.body.contains(cv)) return;
+    if (!document.body.contains(cv) || sess.finished) return;
     state.rafs.push(requestAnimationFrame(loop));
     if (sf.pAtk > 0) sf.pAtk = Math.max(0, sf.pAtk - 0.048);
     if (sf.eAtk > 0) sf.eAtk = Math.max(0, sf.eAtk - 0.048);
     const g = ctx.createLinearGradient(0, 0, 0, 220);
     g.addColorStop(0, '#451a03'); g.addColorStop(0.6, '#c2410c'); g.addColorStop(1, '#fb923c');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 800, 220);
-    // Glowing Crimson Sun & Shoji grid
     ctx.fillStyle = 'rgba(254,240,138,0.85)'; ctx.beginPath(); ctx.arc(400, 115, 58, 0, 6.28); ctx.fill();
     ctx.strokeStyle = 'rgba(28,25,23,0.28)'; ctx.lineWidth = 3;
     for (let x = 100; x < 800; x += 100) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 184); ctx.stroke(); }
-    // Sakura petals
     ctx.fillStyle = '#fecdd3';
     sf.petals.forEach(p => {
       p.x += p.vx; p.y += p.vy;
@@ -538,22 +407,24 @@ function renderShadowFightHD(v) {
   state.rafs.push(requestAnimationFrame(loop));
 
   function nextT() {
-    const w = words[sf.idx % words.length]; sf.idx++;
+    if (sess.finished) return;
+    const w = sess.currentWord();
     const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
     document.getElementById('sf-word').textContent = `${w.word} ${w.ipa || ''}`;
-    document.getElementById('sf-speak').onclick = () => speak(w.word);
+    document.getElementById('sf-speak').onclick = () => playLtWordAudioV18(w.word);
     const box = document.getElementById('sf-choices');
     box.innerHTML = opts.map((o, i) => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="sf-o text-left p-3.5 rounded-2xl bg-[var(--content)] border-2 border-[var(--border)] hover:border-amber-500 text-xs font-extrabold cursor-pointer transition">${String.fromCharCode(65 + i)}. ${escapeHtml(o.meaning)}</button>`).join('');
     box.querySelectorAll('.sf-o').forEach(b => b.onclick = () => {
-      if (b.dataset.ok === '1') {
-        sf.combo++; sf.pAtk = 1; sf.eHp = Math.max(0, sf.eHp - 25); sf.energy = Math.min(100, sf.energy + 35);
-        addUserGamePts(20); speak(w.word);
+      const ok = b.dataset.ok === '1';
+      if (ok) {
+        sf.combo++; sf.pAtk = 1; sf.eHp = Math.max(0, sf.eHp - Math.ceil(100 / Math.max(1, sess.total))); sf.energy = Math.min(100, sf.energy + 35);
+        addUserGamePts(20); playLtWordAudioV18(w.word);
         if (sf.combo >= 2) triggerStreakFx(sf.combo, 'Trảm Kiếm Liên Hoàn!');
       } else {
         sf.combo = 0; sf.eAtk = 1; sf.pHp = Math.max(10, sf.pHp - 18);
         notify(`✕ Đáp án đúng của "${w.word}" là: ${w.meaning}`);
       }
-      if (sf.eHp <= 0) { notify('🏆 HẠ GỤC TƯỚNG QUÂN LYNX! Sang hiệp mới (+50 Xu)!'); sf.eHp = 100; }
+      if (sess.recordResult(w, ok, ok ? 25 * sf.combo : 0).finished) return;
       document.getElementById('sf-php').style.width = sf.pHp + '%';
       document.getElementById('sf-ehp').style.width = sf.eHp + '%';
       document.getElementById('sf-php-txt').textContent = sf.pHp + '/100';
@@ -567,7 +438,6 @@ function renderShadowFightHD(v) {
   document.getElementById('sf-fury-btn').onclick = () => {
     sf.energy = 0; sf.pAtk = 1; sf.eHp = Math.max(0, sf.eHp - 50);
     triggerStreakFx(5, '⚡ BÍ KỸ LÔI ẢNH BÓNG TỐI!');
-    if (sf.eHp <= 0) sf.eHp = 100;
     document.getElementById('sf-ehp').style.width = sf.eHp + '%';
     document.getElementById('sf-eng').style.width = '0%';
     document.getElementById('sf-fury-btn').disabled = true;
@@ -576,14 +446,204 @@ function renderShadowFightHD(v) {
 }
 
 // =========================================================================
+// 4–8. 5 GAME KINH ĐIỂN REMASTER CÓ KẾT THÚC LÔ TỪ DỨT ĐIỂM (OFFLINE • MATCH • LISTEN • VI->EN • TYPING)
+// =========================================================================
+function renderOfflineRemasterV18(v) {
+  const sess = window.GameBatchV18.start(v, { gameId: 'offline', gameName: 'Tam Đấu Offline: Nghe • Điền • Nói', icon: '📡', rewardCoins: 15 });
+  const oq = { score: 0, combo: 0 };
+  const skills = ['listen', 'fill', 'speak'];
+  v.innerHTML = `
+    <div class="space-y-3 max-w-3xl mx-auto">
+      ${arcadeTopBarHtml('📡', 'Tam Đấu Offline: Nghe • Điền • Nói', `<span class="text-orange-600">🔥 x<span id="oq-c">0</span></span><span id="oq-s" class="text-teal-700">0 PTS</span>`)}
+      <div id="oq-box" class="travel-card p-6 text-center space-y-4"></div>
+    </div>`;
+  function step() {
+    if (sess.finished) return;
+    const w = sess.currentWord();
+    const sk = skills[sess.attempts % 3];
+    const host = document.getElementById('oq-box');
+    if (!host) return;
+    const award = (ok, pts, lbl) => {
+      if (ok) {
+        oq.combo++; oq.score += pts * oq.combo; addUserGamePts(pts);
+        if (oq.combo >= 2) triggerStreakFx(oq.combo, `Offline ${lbl} +${pts * oq.combo} PTS!`);
+        else notify(`✓ Vượt ải ${lbl}: "${w.word}"!`);
+      } else {
+        oq.combo = 0; notify(`✕ Đáp án đúng: "${w.word}" (${w.meaning})`);
+      }
+      if (sess.recordResult(w, ok, ok ? pts * oq.combo : 0).finished) return;
+      document.getElementById('oq-c').textContent = oq.combo;
+      document.getElementById('oq-s').textContent = oq.score + ' PTS';
+      step();
+    };
+    if (sk === 'listen') {
+      const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
+      host.innerHTML = `<span class="text-xs font-black px-3 py-1 rounded-full bg-teal-50 text-teal-700">🎧 ẢI NGHE</span>
+        <div class="flex justify-center gap-2"><button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)},false)" class="px-4 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">🔊 Nghe chuẩn</button><button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)},true)" class="px-4 py-2.5 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer">🐢 Nghe chậm</button></div>
+        <div class="grid sm:grid-cols-2 gap-2.5 text-left">${opts.map(o => `<button class="ol p-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 hover:border-teal-500 text-xs font-extrabold cursor-pointer" data-ok="${o.word === w.word ? '1' : '0'}">${escapeHtml(o.word)} — ${escapeHtml(o.meaning)}</button>`).join('')}</div>`;
+      playLtWordAudioV18(w.word, false);
+      host.querySelectorAll('.ol').forEach(b => b.onclick = () => award(b.dataset.ok === '1', 15, 'NGHE'));
+    } else if (sk === 'fill') {
+      host.innerHTML = `<span class="text-xs font-black px-3 py-1 rounded-full bg-indigo-50 text-indigo-700">✍️ ẢI ĐIỀN TỪ</span>
+        <div class="font-black text-lg text-slate-900">${escapeHtml(w.meaning)} <span class="text-xs font-mono text-slate-400">(${w.word.length} chữ cái • Bắt đầu "${escapeHtml(w.word[0])}")</span></div>
+        <form id="of-f" class="flex justify-center gap-2 max-w-md mx-auto"><input id="of-i" autofocus autocomplete="off" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 border-2 border-indigo-300 font-mono text-sm text-center font-bold outline-none" placeholder="Điền từ tiếng Anh..." /><button class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black cursor-pointer">Gửi</button></form>`;
+      document.getElementById('of-f').onsubmit = (e) => { e.preventDefault(); playLtWordAudioV18(w.word); award(document.getElementById('of-i').value.trim().toLowerCase() === w.word.toLowerCase(), 20, 'ĐIỀN'); };
+    } else {
+      host.innerHTML = `<span class="text-xs font-black px-3 py-1 rounded-full bg-orange-50 text-orange-700">🎙️ ẢI ĐỌC PHÁT ÂM</span>
+        <div class="text-2xl font-black font-mono text-slate-900">${escapeHtml(w.word)}</div>
+        <div class="text-xs font-mono text-slate-500">${escapeHtml(w.ipa || '')} • ${escapeHtml(w.meaning)}</div>
+        <div class="flex justify-center gap-2 flex-wrap"><button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)})" class="px-4 py-2.5 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer">🔊 Nghe mẫu</button><button type="button" id="os-ok" class="px-5 py-2.5 rounded-xl text-xs font-black text-white cursor-pointer bg-orange-600">🎙️ Đã đọc chuẩn (+30 PTS)</button></div>`;
+      playLtWordAudioV18(w.word);
+      document.getElementById('os-ok').onclick = () => award(true, 30, 'NÓI');
+    }
+  }
+  step();
+}
+
+function renderMatchRemasterV18(v) {
+  const sess = window.GameBatchV18.start(v, { gameId: 'match', gameName: 'Nối Từ Với Nghĩa', icon: '🔗', rewardCoins: 10 });
+  let pairs = [], left = [], right = [], selL = null, matched = new Set(), combo = 0;
+
+  function setupSubBoard() {
+    pairs = sess.peekSlice(5);
+    left = [...pairs].sort(() => Math.random() - 0.5);
+    right = [...pairs].sort(() => Math.random() - 0.5);
+    selL = null;
+    matched = new Set();
+  }
+  setupSubBoard();
+
+  function draw() {
+    if (sess.finished) return;
+    v.innerHTML = `
+      <div class="space-y-4 max-w-3xl mx-auto">
+        ${arcadeTopBarHtml('🔗', 'Nối Từ Với Nghĩa (Match Pairs)', `<span class="text-purple-700">Bảng hiện tại: ${matched.size}/${pairs.length}</span>`)}
+        <div class="bg-white rounded-3xl p-5 border-2 border-purple-200 shadow-lg grid sm:grid-cols-2 gap-3">
+          <div class="space-y-2">${left.map(w => `<button class="ml w-full text-left p-3.5 rounded-2xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer transition ${matched.has(w.word) ? 'opacity-35 bg-emerald-50 border-emerald-300' : selL === w.word ? 'bg-purple-600 text-white border-purple-600 shadow-md' : 'bg-slate-50 border-slate-200 hover:border-purple-400'}" data-w="${escapeHtml(w.word)}" ${matched.has(w.word) ? 'disabled' : ''}>${escapeHtml(w.word)} <span class="font-mono font-normal opacity-75 text-xs">${escapeHtml(w.ipa || '')}</span></button>`).join('')}</div>
+          <div class="space-y-2">${right.map(w => `<button class="mr w-full text-left p-3.5 rounded-2xl border-2 text-xs sm:text-sm font-bold cursor-pointer transition ${matched.has(w.word) ? 'opacity-35 bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200 hover:border-purple-400'}" data-w="${escapeHtml(w.word)}" ${matched.has(w.word) ? 'disabled' : ''}>${escapeHtml(w.meaning)}</button>`).join('')}</div>
+        </div>
+      </div>`;
+    v.querySelectorAll('.ml').forEach(b => b.onclick = () => { selL = b.dataset.w; playLtWordAudioV18(selL); draw(); });
+    v.querySelectorAll('.mr').forEach(b => b.onclick = () => {
+      if (!selL) return notify('👆 Hãy bấm chọn 1 từ tiếng Anh ở cột bên trái trước!');
+      const wObj = pairs.find(x => x.word === selL);
+      if (selL === b.dataset.w && wObj) {
+        matched.add(selL); selL = null; combo++; addUserGamePts(12);
+        if (combo >= 2) triggerStreakFx(combo, 'Nối từ siêu tốc!');
+        if (sess.recordResult(wObj, true, 15).finished) return;
+        if (matched.size === pairs.length && sess.queue.length > 0) {
+          setupSubBoard();
+        }
+      } else {
+        combo = 0; selL = null;
+        if (wObj) window.updateSrsWordV18(wObj, false);
+        notify('✕ Chưa khớp nghĩa — thử lại nhé!');
+      }
+      draw();
+    });
+  }
+  draw();
+}
+
+function renderListenChooseViRemasterV18(v) {
+  const sess = window.GameBatchV18.start(v, { gameId: 'listen_choose_vi', gameName: 'Sóng Âm Phản Xạ (Nghe → Nghĩa)', icon: '🎧', rewardCoins: 12 });
+  let combo = 0, score = 0;
+  function draw() {
+    if (sess.finished) return;
+    const w = sess.currentWord();
+    const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
+    v.innerHTML = `
+      <div class="max-w-xl mx-auto space-y-4">
+        ${arcadeTopBarHtml('🎧', 'Nghe Tiếng Anh → Chọn Nghĩa Việt', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-blue-700">${score} PTS</span>`)}
+        <div class="bg-white border-2 border-blue-200 rounded-3xl p-6 text-center space-y-4 shadow-lg">
+          <div class="flex justify-center gap-2"><button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)},false)" class="px-5 py-2.5 rounded-2xl bg-blue-600 text-white text-xs font-black cursor-pointer">🔊 Nghe phát âm (1.0×)</button><button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)},true)" class="px-4 py-2.5 rounded-2xl bg-slate-100 text-xs font-bold cursor-pointer">🐢 Nghe chậm (0.7×)</button></div>
+          <div class="grid sm:grid-cols-2 gap-2.5 text-left">${opts.map((o, i) => `<button class="lcv p-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 hover:border-blue-500 text-xs sm:text-sm font-extrabold cursor-pointer" data-ok="${o.word === w.word ? '1' : '0'}">${i + 1}. ${escapeHtml(o.meaning)}</button>`).join('')}</div>
+        </div>
+      </div>`;
+    playLtWordAudioV18(w.word, false);
+    v.querySelectorAll('.lcv').forEach(b => b.onclick = () => {
+      const ok = b.dataset.ok === '1';
+      if (ok) { combo++; score += 20 * combo; addUserGamePts(15); }
+      else { combo = 0; notify(`✕ Từ vừa đọc là "${w.word}" (${w.meaning})`); }
+      if (sess.recordResult(w, ok, ok ? 20 * combo : 0).finished) return;
+      draw();
+    });
+  }
+  draw();
+}
+
+function renderViToEnRemasterV18(v) {
+  const sess = window.GameBatchV18.start(v, { gameId: 'vi_to_en', gameName: 'Đấu Trường Việt → Anh Tốc Độ', icon: '🇻🇳', rewardCoins: 12 });
+  let combo = 0, score = 0;
+  function draw() {
+    if (sess.finished) return;
+    const w = sess.currentWord();
+    const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
+    v.innerHTML = `
+      <div class="max-w-xl mx-auto space-y-4">
+        ${arcadeTopBarHtml('🇻🇳', 'Từ Việt → Chọn Từ Vựng Anh', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-emerald-700">${score} PTS</span>`)}
+        <div class="bg-white border-2 border-emerald-200 rounded-3xl p-6 text-center space-y-4 shadow-lg">
+          <div class="text-2xl font-black text-emerald-800">${escapeHtml(w.meaning)}</div>
+          <div class="grid sm:grid-cols-2 gap-2.5 text-left">${opts.map((o, i) => `<button class="vte p-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 hover:border-emerald-500 text-xs sm:text-sm font-extrabold cursor-pointer" data-ok="${o.word === w.word ? '1' : '0'}">${i + 1}. ${escapeHtml(o.word)} <span class="font-mono font-normal text-slate-400 text-xs">${escapeHtml(o.ipa || '')}</span></button>`).join('')}</div>
+        </div>
+      </div>`;
+    v.querySelectorAll('.vte').forEach(b => b.onclick = () => {
+      const ok = b.dataset.ok === '1';
+      playLtWordAudioV18(w.word);
+      if (ok) { combo++; score += 20 * combo; addUserGamePts(15); }
+      else { combo = 0; notify(`✕ Đáp án đúng là "${w.word}"!`); }
+      if (sess.recordResult(w, ok, ok ? 20 * combo : 0).finished) return;
+      draw();
+    });
+  }
+  draw();
+}
+
+function renderTypingRemasterV18(v) {
+  const sess = window.GameBatchV18.start(v, { gameId: 'typing', gameName: 'Gõ Từ Vựng (Neon WPM)', icon: '⌨️', rewardCoins: 12 });
+  let combo = 0, score = 0;
+  function draw() {
+    if (sess.finished) return;
+    const cur = sess.currentWord();
+    v.innerHTML = `
+      <div class="max-w-xl mx-auto space-y-4">
+        ${arcadeTopBarHtml('⌨️', 'Gõ Từ Vựng Cầu Vồng (Typing)', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-pink-600">${score} PTS</span>`)}
+        <div class="bg-white border-2 border-orange-200 rounded-3xl p-6 space-y-4 text-center shadow-lg">
+          <div class="text-2xl font-black text-slate-900">${escapeHtml(cur.meaning)}</div>
+          <div class="text-xs font-mono text-slate-500">${escapeHtml(cur.ipa || '')} • ${cur.word.length} ký tự • Chữ đầu: <strong class="text-orange-600">${escapeHtml(cur.word[0])}</strong> <button type="button" onclick="playLtWordAudioV18(${JSON.stringify(cur.word)})" class="ml-1 px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 font-bold cursor-pointer">🔊 Gợi ý âm</button></div>
+          <div id="fx-st" class="min-h-12 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center font-mono text-2xl font-black"></div>
+          <form id="ty-f" class="flex gap-2"><input id="ty-i" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh (${cur.word.length} chữ cái)..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border-2 border-orange-300 focus:border-orange-500 text-center font-mono text-sm font-bold outline-none" /><button class="px-5 py-3 rounded-2xl bg-orange-600 text-white text-xs font-black cursor-pointer">Kiểm tra</button></form>
+        </div>
+      </div>`;
+    const inp = document.getElementById('ty-i'), st = document.getElementById('fx-st');
+    inp.oninput = () => { burstSparks(inp, 7); st.innerHTML = inp.value.split('').map((c, i) => `<span class="fx-ch" style="color:${COLORS[i % COLORS.length]}">${escapeHtml(c)}</span>`).join(''); };
+    document.getElementById('ty-f').onsubmit = (e) => {
+      e.preventDefault();
+      const ok = inp.value.trim().toLowerCase() === cur.word.toLowerCase();
+      playLtWordAudioV18(cur.word);
+      if (ok) {
+        combo++; score += 25 * combo; addUserGamePts(18);
+        if (combo >= 2) triggerStreakFx(combo, `Gõ chuẩn "${cur.word}"!`);
+      } else {
+        combo = 0; notify(`✕ Chính tả đúng là "${cur.word}" — sẽ nhắc lại ở cuối lượt!`);
+      }
+      if (sess.recordResult(cur, ok, ok ? 25 * combo : 0).finished) return;
+      draw();
+    };
+  }
+  draw();
+}
+
+// =========================================================================
 // 9. PHI THUYỀN NGÂN HÀ BẮN TỪ (GALAXY WORD SHOOTER — CANVAS 60FPS)
 // =========================================================================
 function renderGalaxyShooter(v) {
-  const words = getActiveGameWords();
-  const gs = { score: 0, combo: 0, hp: 3, target: words[0], meteors: [], lasers: [], stars: Array.from({ length: 45 }, () => ({ x: Math.random() * 800, y: Math.random() * 280, s: 1 + Math.random() * 2 })), shipX: 400 };
+  const sess = window.GameBatchV18.start(v, { gameId: 'galaxy_shooter', gameName: 'Phi Thuyền Ngân Hà Bắn Từ', icon: '🚀', rewardCoins: 15 });
+  const gs = { score: 0, combo: 0, hp: 3, target: sess.currentWord(), meteors: [], lasers: [], stars: Array.from({ length: 45 }, () => ({ x: Math.random() * 800, y: Math.random() * 280, s: 1 + Math.random() * 2 })), shipX: 400 };
 
   function spawnWave() {
-    gs.target = words[Math.floor(Math.random() * words.length)];
+    if (sess.finished) return;
+    gs.target = sess.currentWord();
     const opts = [gs.target, ...getGameDistractors(gs.target, 3)].sort(() => Math.random() - 0.5);
     gs.meteors = opts.map((w, i) => ({
       w,
@@ -608,20 +668,22 @@ function renderGalaxyShooter(v) {
     </div>`;
 
   function fireAtMeteor(m) {
-    if (!m || m.hit) return;
+    if (!m || m.hit || sess.finished) return;
     gs.shipX = m.x;
     gs.lasers.push({ x1: m.x, y1: 255, x2: m.x, y2: m.y, life: 1 });
-    speak(m.w.word);
-    if (m.w.word === gs.target.word) {
+    playLtWordAudioV18(m.w.word);
+    const ok = m.w.word === gs.target.word;
+    let pts = 0;
+    if (ok) {
       m.hit = true;
-      gs.combo++; gs.score += 50 * gs.combo; addUserGamePts(25);
+      gs.combo++; pts = 50 * gs.combo; gs.score += pts; addUserGamePts(25);
       if (gs.combo >= 2) triggerStreakFx(gs.combo, `🚀 Bắn hạ "${m.w.word}"!`);
-      spawnWave(); renderQuickBtns();
     } else {
       gs.combo = 0; gs.hp = Math.max(1, gs.hp - 1);
       notify(`💥 Bắn nhầm! "${gs.target.meaning}" = "${gs.target.word}"`);
-      spawnWave(); renderQuickBtns();
     }
+    if (sess.recordResult(gs.target, ok, pts).finished) return;
+    spawnWave(); renderQuickBtns();
     document.getElementById('gx-hp').textContent = '❤️'.repeat(gs.hp);
     document.getElementById('gx-cb').textContent = `🔥 x${gs.combo}`;
     document.getElementById('gx-sc').textContent = `${gs.score} PTS`;
@@ -647,13 +709,12 @@ function renderGalaxyShooter(v) {
   spawnWave(); renderQuickBtns();
 
   function loop() {
-    if (!document.body.contains(cv)) return;
+    if (!document.body.contains(cv) || sess.finished) return;
     state.rafs.push(requestAnimationFrame(loop));
     ctx.fillStyle = '#050816'; ctx.fillRect(0, 0, 800, 290);
     ctx.fillStyle = '#e2e8f0';
     gs.stars.forEach(s => { s.y = (s.y + 0.6) % 290; ctx.fillRect(s.x, s.y, s.s, s.s); });
 
-    // Meteors
     gs.meteors.forEach(m => {
       m.y += m.vy;
       if (m.y > 240) { m.y = 35; }
@@ -665,7 +726,6 @@ function renderGalaxyShooter(v) {
       ctx.fillText(m.w.word, m.x, m.y + 4);
     });
 
-    // Lasers
     for (let i = gs.lasers.length - 1; i >= 0; i--) {
       const l = gs.lasers[i]; l.life -= 0.08;
       if (l.life <= 0) { gs.lasers.splice(i, 1); continue; }
@@ -673,7 +733,6 @@ function renderGalaxyShooter(v) {
       ctx.beginPath(); ctx.moveTo(l.x1, l.y1); ctx.lineTo(l.x2, l.y2); ctx.stroke();
     }
 
-    // Starship
     const sx = gs.shipX;
     ctx.fillStyle = '#38bdf8';
     ctx.beginPath(); ctx.moveTo(sx, 242); ctx.lineTo(sx - 22, 278); ctx.lineTo(sx + 22, 278); ctx.closePath(); ctx.fill();
@@ -687,8 +746,8 @@ function renderGalaxyShooter(v) {
 // 10. ĐUA XE F1 NITRO TỪ VỰNG (TURBO VOCAB F1 — CANVAS 60FPS)
 // =========================================================================
 function renderF1Racer(v) {
-  const words = getActiveGameWords();
-  const rc = { idx: 0, score: 0, combo: 0, myX: 160, aiX: 160, nitro: 0, roadOff: 0 };
+  const sess = window.GameBatchV18.start(v, { gameId: 'f1_racer', gameName: 'Đua Xe F1 Nitro Từ Vựng', icon: '🏎️', rewardCoins: 15 });
+  const rc = { score: 0, combo: 0, myX: 140, aiX: 140, nitro: 0, roadOff: 0 };
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🏎️', 'Đua Xe F1 Nitro Từ Vựng (Turbo F1)', `<span id="f1-cb" class="text-orange-600">🔥 Nitro x0</span><span id="f1-sc" class="text-rose-600">0 PTS</span>`)}
@@ -707,11 +766,11 @@ function renderF1Racer(v) {
     ctx.restore();
   }
   function loop() {
-    if (!document.body.contains(cv)) return;
+    if (!document.body.contains(cv) || sess.finished) return;
     state.rafs.push(requestAnimationFrame(loop));
     rc.roadOff = (rc.roadOff + (rc.nitro > 0 ? 16 : 7)) % 80;
     if (rc.nitro > 0) rc.nitro = Math.max(0, rc.nitro - 0.03);
-    rc.aiX = Math.min(700, rc.aiX + 0.22);
+    rc.aiX = Math.min(700, rc.aiX + 0.18);
     if (rc.aiX >= 695) rc.aiX = 140;
 
     ctx.fillStyle = '#14532d'; ctx.fillRect(0, 0, 800, 200);
@@ -722,7 +781,6 @@ function renderF1Racer(v) {
     }
     ctx.strokeStyle = '#f8fafc'; ctx.setLineDash([28, 24]); ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(-rc.roadOff, 100); ctx.lineTo(800, 100); ctx.stroke(); ctx.setLineDash([]);
-    // Checkered finish line
     ctx.fillStyle = '#facc15'; ctx.fillRect(725, 28, 8, 144);
     drawCar(rc.aiX, 64, '#64748b', 'AI', false);
     drawCar(rc.myX, 136, '#ef4444', 'BẠN', rc.nitro > 0);
@@ -730,23 +788,30 @@ function renderF1Racer(v) {
   state.rafs.push(requestAnimationFrame(loop));
 
   function nextQ() {
-    const w = words[rc.idx % words.length]; rc.idx++;
+    if (sess.finished) return;
+    const w = sess.currentWord();
     const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
-    document.getElementById('f1-box').innerHTML = `
-      <div class="text-xs font-extrabold text-rose-600">🏁 BẤM ĐÚNG NGHĨA ĐỂ PHUN NITRO VƯỢT ĐỐI THỦ!</div>
+    const box = document.getElementById('f1-box');
+    if (!box) return;
+    box.innerHTML = `
+      <div class="text-xs font-extrabold text-rose-600">🏁 BẤM ĐÚNG NGHĨA ĐỂ PHUN NITRO VỀ ĐÍCH (${sess.masteredSet.size + 1}/${sess.total})!</div>
       <div class="text-2xl font-black text-slate-900">${escapeHtml(w.word)} <span class="text-sm font-mono text-slate-500">${escapeHtml(w.ipa || '')}</span></div>
       <div class="grid sm:grid-cols-2 gap-2.5 text-left">
         ${opts.map((o, i) => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="f1-o p-3.5 rounded-2xl bg-[var(--content)] border-2 border-[var(--border)] hover:border-red-500 text-xs font-extrabold cursor-pointer">${i + 1}. ${escapeHtml(o.meaning)}</button>`).join('')}
       </div>`;
     document.querySelectorAll('.f1-o').forEach(b => b.onclick = () => {
-      speak(w.word);
-      if (b.dataset.ok === '1') {
-        rc.combo++; rc.nitro = 1; rc.myX += 115; rc.score += 45 * rc.combo; addUserGamePts(20);
-        if (rc.myX >= 715) { rc.myX = 140; rc.aiX = 140; rc.score += 150; triggerStreakFx(rc.combo, '🏆 VỀ ĐÍCH NHẤT CHẶNG +150 PTS!'); }
+      playLtWordAudioV18(w.word);
+      const ok = b.dataset.ok === '1';
+      let pts = 0;
+      if (ok) {
+        rc.combo++; rc.nitro = 1;
+        rc.myX = 140 + Math.round(((sess.masteredSet.size + 1) / Math.max(1, sess.total)) * 580);
+        pts = 45 * rc.combo; rc.score += pts; addUserGamePts(20);
       } else {
         rc.combo = 0; rc.aiX = Math.min(700, rc.aiX + 65);
         notify(`✕ Nhầm chân ga! "${w.word}" = ${w.meaning}`);
       }
+      if (sess.recordResult(w, ok, pts).finished) return;
       document.getElementById('f1-cb').textContent = `🔥 Nitro x${rc.combo}`;
       document.getElementById('f1-sc').textContent = `${rc.score} PTS`;
       nextQ();
@@ -759,12 +824,13 @@ function renderF1Racer(v) {
 // 11. CÂU CÁ ĐẠI DƯƠNG SĂN TỪ (DEEP SEA WORD ANGLER — CANVAS 60FPS)
 // =========================================================================
 function renderDeepFishing(v) {
-  const words = getActiveGameWords();
-  const fs = { score: 0, combo: 0, target: words[0], fish: [], hook: { x: 400, y: 28, dropping: false } };
+  const sess = window.GameBatchV18.start(v, { gameId: 'deep_fishing', gameName: 'Câu Cá Đại Dương Săn Từ', icon: '🎣', rewardCoins: 12 });
+  const fs = { score: 0, combo: 0, target: sess.currentWord(), fish: [], hook: { x: 400, y: 28 } };
   const fishCols = ['#fb7185', '#facc15', '#34d399', '#38bdf8'];
 
   function spawnFish() {
-    fs.target = words[Math.floor(Math.random() * words.length)];
+    if (sess.finished) return;
+    fs.target = sess.currentWord();
     const opts = [fs.target, ...getGameDistractors(fs.target, 3)].sort(() => Math.random() - 0.5);
     fs.fish = opts.map((w, i) => ({
       w,
@@ -775,15 +841,39 @@ function renderDeepFishing(v) {
     }));
     const el = document.getElementById('df-target');
     if (el) el.textContent = `🎣 Hãy câu chú cá mang nghĩa: "${fs.target.meaning}"`;
+    const btnBox = document.getElementById('df-btns');
+    if (btnBox) {
+      btnBox.innerHTML = fs.fish.map((f, idx) => `<button type="button" data-fi="${idx}" class="df-b py-2.5 px-3 rounded-2xl bg-cyan-950 hover:bg-cyan-800 text-white font-mono font-extrabold text-xs cursor-pointer">🐟 ${escapeHtml(f.w.word)}</button>`).join('');
+      btnBox.querySelectorAll('.df-b').forEach(b => b.onclick = () => catchFish(fs.fish[Number(b.dataset.fi)]));
+    }
   }
 
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🎣', 'Câu Cá Đại Dương Săn Từ (Deep Sea Angler)', `<span id="df-cb" class="text-orange-600">🔥 x0</span><span id="df-sc" class="text-cyan-700">0 PTS</span>`)}
       <div id="df-target" class="travel-card p-3 bg-cyan-950 text-cyan-100 text-center font-extrabold text-sm"></div>
-      <div class="rounded-3xl overflow-hidden border-2 border-cyan-500 shadow-2xl"><canvas id="df-cv" width="800" height="260" class="w-full h-auto block cursor-pointer"></canvas></div>
-      <div class="text-center text-xs text-slate-500 font-semibold">💡 Bấm trực tiếp vào chú cá trên mặt biển để thả lưỡi câu!</div>
+      <div class="rounded-3xl overflow-hidden border-2 border-cyan-500 shadow-2xl"><canvas id="df-cv" width="800" height="250" class="w-full h-auto block cursor-pointer"></canvas></div>
+      <div id="df-btns" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
     </div>`;
+
+  function catchFish(hit) {
+    if (!hit || sess.finished) return;
+    fs.hook.x = hit.x; fs.hook.y = hit.y;
+    setTimeout(() => { fs.hook.y = 28; }, 240);
+    playLtWordAudioV18(hit.w.word);
+    const ok = hit.w.word === fs.target.word;
+    let pts = 0;
+    if (ok) {
+      fs.combo++; pts = 40 * fs.combo; fs.score += pts; addUserGamePts(20);
+      if (fs.combo >= 2) triggerStreakFx(fs.combo, `🎣 Câu trúng "${hit.w.word}"!`);
+    } else {
+      fs.combo = 0; notify(`🐟 Câu nhầm cá! "${fs.target.meaning}" là "${fs.target.word}"`);
+    }
+    if (sess.recordResult(fs.target, ok, pts).finished) return;
+    spawnFish();
+    document.getElementById('df-cb').textContent = `🔥 x${fs.combo}`;
+    document.getElementById('df-sc').textContent = `${fs.score} PTS`;
+  }
 
   const cv = document.getElementById('df-cv'), ctx = cv.getContext('2d');
   spawnFish();
@@ -791,32 +881,17 @@ function renderDeepFishing(v) {
   cv.onclick = (ev) => {
     const r = cv.getBoundingClientRect();
     const cx = (ev.clientX - r.left) * (800 / r.width);
-    const cy = (ev.clientY - r.top) * (260 / r.height);
+    const cy = (ev.clientY - r.top) * (250 / r.height);
     const hit = fs.fish.find(f => Math.hypot(f.x - cx, f.y - cy) < 48);
-    fs.hook.x = cx; fs.hook.y = cy;
-    setTimeout(() => { fs.hook.y = 28; }, 260);
-    if (!hit) return;
-    speak(hit.w.word);
-    if (hit.w.word === fs.target.word) {
-      fs.combo++; fs.score += 40 * fs.combo; addUserGamePts(20);
-      if (fs.combo >= 2) triggerStreakFx(fs.combo, `🎣 Câu trúng cá vàng "${hit.w.word}"!`);
-      else notify(`🎣 Tuyệt vời! "${hit.w.word}" = ${hit.w.meaning}`);
-      spawnFish();
-    } else {
-      fs.combo = 0; notify(`🐟 Câu nhầm cá! "${fs.target.meaning}" là "${fs.target.word}"`);
-      spawnFish();
-    }
-    document.getElementById('df-cb').textContent = `🔥 x${fs.combo}`;
-    document.getElementById('df-sc').textContent = `${fs.score} PTS`;
+    if (hit) catchFish(hit);
   };
 
   function loop() {
-    if (!document.body.contains(cv)) return;
+    if (!document.body.contains(cv) || sess.finished) return;
     state.rafs.push(requestAnimationFrame(loop));
-    const g = ctx.createLinearGradient(0, 0, 0, 260);
+    const g = ctx.createLinearGradient(0, 0, 0, 250);
     g.addColorStop(0, '#0284c7'); g.addColorStop(0.25, '#0369a1'); g.addColorStop(1, '#082f49');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 800, 260);
-    // Boat & fishing line
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 800, 250);
     ctx.fillStyle = '#fbbf24'; ctx.fillRect(fs.hook.x - 28, 8, 56, 14);
     ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(fs.hook.x, 22); ctx.lineTo(fs.hook.x, fs.hook.y); ctx.stroke();
@@ -841,8 +916,8 @@ function renderDeepFishing(v) {
 // 12. THỦ THÀNH PHÁP SƯ CHỮ (WIZARD TOWER DEFENSE — CANVAS)
 // =========================================================================
 function renderWizardTd(v) {
-  const words = getActiveGameWords();
-  const td = { idx: 0, score: 0, combo: 0, castleHp: 100, mobX: 720, fireball: null };
+  const sess = window.GameBatchV18.start(v, { gameId: 'wizard_td', gameName: 'Thủ Thành Pháp Sư Chữ', icon: '🏰', rewardCoins: 15 });
+  const td = { score: 0, combo: 0, castleHp: 100, mobX: 720, fireball: null };
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🏰', 'Thủ Thành Pháp Sư Chữ (Wizard Defense)', `<span>🏰 Pha lê: <strong id="td-hp" class="text-emerald-600">100%</strong></span><span id="td-sc" class="text-purple-700">0 PTS</span>`)}
@@ -852,7 +927,7 @@ function renderWizardTd(v) {
   const cv = document.getElementById('td-cv'), ctx = cv.getContext('2d');
 
   function loop() {
-    if (!document.body.contains(cv)) return;
+    if (!document.body.contains(cv) || sess.finished) return;
     state.rafs.push(requestAnimationFrame(loop));
     td.mobX -= 0.45;
     if (td.mobX <= 145) {
@@ -863,10 +938,8 @@ function renderWizardTd(v) {
     bg.addColorStop(0, '#1e1b4b'); bg.addColorStop(1, '#312e81');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, 800, 210);
     ctx.fillStyle = '#14532d'; ctx.fillRect(0, 174, 800, 36);
-    // Wizard Tower & Crystal
     ctx.fillStyle = '#475569'; ctx.fillRect(65, 84, 62, 90);
     ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.moveTo(96, 46); ctx.lineTo(74, 84); ctx.lineTo(118, 84); ctx.closePath(); ctx.fill();
-    // Monster
     ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(td.mobX, 152, 22, 0, 6.28); ctx.fill();
     ctx.fillStyle = '#fef08a'; ctx.fillRect(td.mobX - 9, 144, 5, 5); ctx.fillRect(td.mobX + 4, 144, 5, 5);
     if (td.fireball) {
@@ -880,7 +953,8 @@ function renderWizardTd(v) {
   state.rafs.push(requestAnimationFrame(loop));
 
   function nextSpell() {
-    const w = words[td.idx % words.length]; td.idx++;
+    if (sess.finished) return;
+    const w = sess.currentWord();
     const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
     document.getElementById('td-box').innerHTML = `
       <div class="text-xs font-extrabold text-purple-700">🔮 NIỆM CHÚ TIẾNG ANH CHO NGHĨA:</div>
@@ -889,14 +963,17 @@ function renderWizardTd(v) {
         ${opts.map(o => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="td-o p-3.5 rounded-2xl bg-[var(--content)] border-2 border-[var(--border)] hover:border-purple-500 font-mono font-extrabold text-xs cursor-pointer">🔥 ${escapeHtml(o.word)} <span class="font-normal opacity-70">${escapeHtml(o.ipa || '')}</span></button>`).join('')}
       </div>`;
     document.querySelectorAll('.td-o').forEach(b => b.onclick = () => {
-      speak(w.word);
-      if (b.dataset.ok === '1') {
-        td.combo++; td.score += 40 * td.combo; td.fireball = { p: 0 }; addUserGamePts(20);
+      playLtWordAudioV18(w.word);
+      const ok = b.dataset.ok === '1';
+      let pts = 0;
+      if (ok) {
+        td.combo++; pts = 40 * td.combo; td.score += pts; td.fireball = { p: 0 }; addUserGamePts(20);
         if (td.combo >= 2) triggerStreakFx(td.combo, `🔥 Cầu lửa "${w.word}" diệt quái!`);
       } else {
         td.combo = 0; td.mobX = Math.max(160, td.mobX - 90);
         notify(`✕ Sai thần chú! Đáp án: "${w.word}"`);
       }
+      if (sess.recordResult(w, ok, pts).finished) return;
       document.getElementById('td-sc').textContent = `${td.score} PTS`;
       nextSpell();
     });
@@ -908,60 +985,74 @@ function renderWizardTd(v) {
 // 13. BẮN BONG BÓNG TỪ VỰNG (BUBBLE POP — CANVAS)
 // =========================================================================
 function renderBubblePop(v) {
-  const words = getActiveGameWords();
-  const bp = { score: 0, combo: 0, target: words[0], bubbles: [] };
+  const sess = window.GameBatchV18.start(v, { gameId: 'bubble_pop', gameName: 'Bắn Bong Bóng Xà Phòng', icon: '🫧', rewardCoins: 12 });
+  const bp = { score: 0, combo: 0, target: sess.currentWord(), bubbles: [] };
 
   function spawnBubbles() {
-    bp.target = words[Math.floor(Math.random() * words.length)];
-    const opts = [bp.target, ...getGameDistractors(bp.target, 4)].sort(() => Math.random() - 0.5);
+    if (sess.finished) return;
+    bp.target = sess.currentWord();
+    const opts = [bp.target, ...getGameDistractors(bp.target, 3)].sort(() => Math.random() - 0.5);
     bp.bubbles = opts.map((w, i) => ({
       w,
-      x: 110 + i * 145,
-      y: 220 + (i % 3) * 28,
+      x: 130 + i * 175,
+      y: 210 + (i % 2) * 28,
       vy: 0.65 + Math.random() * 0.45,
       r: 40
     }));
     const tEl = document.getElementById('bp-target');
     if (tEl) tEl.textContent = `🫧 Chạm nổ bong bóng có nghĩa: "${bp.target.meaning}"`;
+    const btnBox = document.getElementById('bp-btns');
+    if (btnBox) {
+      btnBox.innerHTML = bp.bubbles.map((b, idx) => `<button type="button" data-bi="${idx}" class="bp-b py-2.5 px-3 rounded-2xl bg-white hover:bg-cyan-50 border-2 border-cyan-300 font-mono font-extrabold text-xs text-cyan-950 cursor-pointer">🫧 ${escapeHtml(b.w.word)}</button>`).join('');
+      btnBox.querySelectorAll('.bp-b').forEach(btn => btn.onclick = () => popBubble(bp.bubbles[Number(btn.dataset.bi)]));
+    }
   }
 
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🫧', 'Bắn Bong Bóng Xà Phòng (Bubble Pop)', `<span id="bp-cb" class="text-orange-600">🔥 x0</span><span id="bp-sc" class="text-cyan-700">0 PTS</span>`)}
       <div id="bp-target" class="travel-card p-3 bg-sky-50 border-2 border-cyan-400 text-cyan-950 font-extrabold text-sm text-center"></div>
-      <div class="rounded-3xl overflow-hidden border-2 border-cyan-400 shadow-xl"><canvas id="bp-cv" width="800" height="260" class="w-full h-auto block cursor-pointer"></canvas></div>
+      <div class="rounded-3xl overflow-hidden border-2 border-cyan-400 shadow-xl"><canvas id="bp-cv" width="800" height="250" class="w-full h-auto block cursor-pointer"></canvas></div>
+      <div id="bp-btns" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
     </div>`;
+
+  function popBubble(hit) {
+    if (!hit || sess.finished) return;
+    playLtWordAudioV18(hit.w.word);
+    const ok = hit.w.word === bp.target.word;
+    let pts = 0;
+    if (ok) {
+      bp.combo++; pts = 35 * bp.combo; bp.score += pts; addUserGamePts(18);
+      if (bp.combo >= 2) triggerStreakFx(bp.combo, `🫧 Nổ bong bóng "${hit.w.word}"!`);
+    } else {
+      bp.combo = 0; notify(`✕ Bong bóng đúng là "${bp.target.word}"!`);
+    }
+    if (sess.recordResult(bp.target, ok, pts).finished) return;
+    spawnBubbles();
+    document.getElementById('bp-cb').textContent = `🔥 x${bp.combo}`;
+    document.getElementById('bp-sc').textContent = `${bp.score} PTS`;
+  }
+
   const cv = document.getElementById('bp-cv'), ctx = cv.getContext('2d');
   spawnBubbles();
 
   cv.onclick = (ev) => {
     const r = cv.getBoundingClientRect();
     const cx = (ev.clientX - r.left) * (800 / r.width);
-    const cy = (ev.clientY - r.top) * (260 / r.height);
-    const hit = bp.bubbles.find(b => Math.hypot(b.x - cx, b.y - cy) < b.r + 10);
-    if (!hit) return;
-    speak(hit.w.word);
-    if (hit.w.word === bp.target.word) {
-      bp.combo++; bp.score += 35 * bp.combo; addUserGamePts(18);
-      if (bp.combo >= 2) triggerStreakFx(bp.combo, `🫧 Nổ bong bóng "${hit.w.word}"!`);
-      spawnBubbles();
-    } else {
-      bp.combo = 0; notify(`✕ Bong bóng đúng là "${bp.target.word}"!`);
-      spawnBubbles();
-    }
-    document.getElementById('bp-cb').textContent = `🔥 x${bp.combo}`;
-    document.getElementById('bp-sc').textContent = `${bp.score} PTS`;
+    const cy = (ev.clientY - r.top) * (250 / r.height);
+    const hit = bp.bubbles.find(b => Math.hypot(b.x - cx, b.y - cy) < b.r + 12);
+    if (hit) popBubble(hit);
   };
 
   function loop(now) {
-    if (!document.body.contains(cv)) return;
+    if (!document.body.contains(cv) || sess.finished) return;
     state.rafs.push(requestAnimationFrame(loop));
     const t = now * 0.002;
-    const g = ctx.createLinearGradient(0, 0, 0, 260);
+    const g = ctx.createLinearGradient(0, 0, 0, 250);
     g.addColorStop(0, '#ecfeff'); g.addColorStop(1, '#bae6fd');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 800, 260);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 800, 250);
     bp.bubbles.forEach((b, i) => {
-      b.y -= b.vy; if (b.y < -35) b.y = 280;
+      b.y -= b.vy; if (b.y < -35) b.y = 270;
       const bx = b.x + Math.sin(t + i) * 10;
       const rg = ctx.createRadialGradient(bx - 12, b.y - 12, 4, bx, b.y, b.r);
       rg.addColorStop(0, 'rgba(255,255,255,0.95)');
@@ -980,21 +1071,21 @@ function renderBubblePop(v) {
 // 14. PHÁ GẠCH NĂNG LƯỢNG TỪ VỰNG (VOCAB BRICK BREAKER — CANVAS)
 // =========================================================================
 function renderBrickBreaker(v) {
-  const words = getActiveGameWords();
-  const bb = { score: 0, padX: 340, ball: { x: 400, y: 200, vx: 3.6, vy: -3.6 }, bricks: [], quizWord: null };
+  const sess = window.GameBatchV18.start(v, { gameId: 'brick_breaker', gameName: 'Phá Gạch Năng Lượng Từ Vựng', icon: '🧱', rewardCoins: 15 });
+  const bb = { score: 0, padX: 340, ball: { x: 400, y: 190, vx: 3.6, vy: -3.6 }, bricks: [] };
   const cols = ['#f43f5e', '#f59e0b', '#10b981', '#0ea5e9'];
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 7; c++) {
-      bb.bricks.push({ x: 32 + c * 106, y: 24 + r * 28, w: 96, h: 20, alive: true, col: cols[r % cols.length] });
+      bb.bricks.push({ x: 32 + c * 106, y: 20 + r * 26, w: 96, h: 18, alive: true, col: cols[r % cols.length] });
     }
   }
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🧱', 'Phá Gạch Năng Lượng Từ Vựng (Brick Breaker)', `<span id="bb-sc" class="text-amber-600">0 PTS</span>`)}
       <div class="rounded-3xl overflow-hidden border-2 border-amber-500 shadow-2xl bg-slate-950">
-        <canvas id="bb-cv" width="800" height="250" class="w-full h-auto block"></canvas>
+        <canvas id="bb-cv" width="800" height="220" class="w-full h-auto block"></canvas>
       </div>
-      <div id="bb-quiz" class="travel-card p-4 text-center text-xs font-bold text-slate-600">Di chuyển chuột trên khung game để đỡ bóng phá gạch mở Rương Từ Vựng (+60 PTS)!</div>
+      <div id="bb-quiz" class="travel-card p-5 text-center space-y-3"></div>
     </div>`;
   const cv = document.getElementById('bb-cv'), ctx = cv.getContext('2d');
   cv.onmousemove = (ev) => {
@@ -1002,56 +1093,56 @@ function renderBrickBreaker(v) {
     bb.padX = Math.max(10, Math.min(680, (ev.clientX - r.left) * (800 / r.width) - 55));
   };
 
-  function showBonusQuiz() {
-    const w = words[Math.floor(Math.random() * words.length)];
-    bb.quizWord = w;
+  function showQuiz() {
+    if (sess.finished) return;
+    const w = sess.currentWord();
     const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
     const qBox = document.getElementById('bb-quiz');
     if (!qBox) return;
     qBox.innerHTML = `
-      <div class="space-y-2">
-        <div class="text-amber-700 font-extrabold">🎁 RƯƠNG TỪ VỰNG MỞ RA: "${escapeHtml(w.meaning)}" là từ nào?</div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          ${opts.map(o => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="bb-o py-2 px-3 rounded-xl bg-slate-900 text-white font-mono font-bold cursor-pointer">${escapeHtml(o.word)}</button>`).join('')}
-        </div>
+      <div class="text-amber-700 font-extrabold text-xs">🎁 PHÁ RƯƠNG TỪ VỰNG (${sess.masteredSet.size + 1}/${sess.total}): "${escapeHtml(w.meaning)}" là từ nào?</div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        ${opts.map(o => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="bb-o py-3 px-3 rounded-xl bg-slate-900 hover:bg-amber-500 hover:text-slate-950 text-white font-mono text-xs font-black cursor-pointer transition">${escapeHtml(o.word)}</button>`).join('')}
       </div>`;
     qBox.querySelectorAll('.bb-o').forEach(b => b.onclick = () => {
-      speak(w.word);
-      if (b.dataset.ok === '1') { bb.score += 80; addUserGamePts(20); notify(`🎁 Mở rương "${w.word}" +80 PTS!`); }
-      else notify(`Đáp án rương là "${w.word}"!`);
-      bb.quizWord = null;
+      playLtWordAudioV18(w.word);
+      const ok = b.dataset.ok === '1';
+      if (ok) {
+        bb.score += 60; addUserGamePts(20);
+        let smashed = 0;
+        bb.bricks.forEach(br => { if (br.alive && smashed < 2) { br.alive = false; smashed++; } });
+        if (bb.bricks.every(x => !x.alive)) bb.bricks.forEach(x => { x.alive = true; });
+      } else {
+        notify(`✕ Đáp án đúng là "${w.word}"!`);
+      }
+      if (sess.recordResult(w, ok, ok ? 60 : 0).finished) return;
       document.getElementById('bb-sc').textContent = `${bb.score} PTS`;
-      qBox.textContent = 'Tiếp tục đỡ bóng phá gạch để mở rương tiếp theo!';
+      showQuiz();
     });
   }
+  showQuiz();
 
   function loop() {
-    if (!document.body.contains(cv)) return;
+    if (!document.body.contains(cv) || sess.finished) return;
     state.rafs.push(requestAnimationFrame(loop));
-    if (!bb.quizWord) {
-      bb.ball.x += bb.ball.vx; bb.ball.y += bb.ball.vy;
-      if (bb.ball.x < 10 || bb.ball.x > 790) bb.ball.vx *= -1;
-      if (bb.ball.y < 10) bb.ball.vy *= -1;
-      if (bb.ball.y > 222 && bb.ball.x >= bb.padX && bb.ball.x <= bb.padX + 115) {
-        bb.ball.vy = -Math.abs(bb.ball.vy);
-      }
-      if (bb.ball.y > 248) { bb.ball.x = 400; bb.ball.y = 190; bb.ball.vy = -3.6; }
-      bb.bricks.forEach(br => {
-        if (!br.alive) return;
-        if (bb.ball.x > br.x && bb.ball.x < br.x + br.w && bb.ball.y > br.y && bb.ball.y < br.y + br.h) {
-          br.alive = false; bb.ball.vy *= -1; bb.score += 20;
-          document.getElementById('bb-sc').textContent = `${bb.score} PTS`;
-          if (bb.bricks.filter(x => !x.alive).length % 3 === 0) showBonusQuiz();
-          if (bb.bricks.every(x => !x.alive)) bb.bricks.forEach(x => { x.alive = true; });
-        }
-      });
+    bb.ball.x += bb.ball.vx; bb.ball.y += bb.ball.vy;
+    if (bb.ball.x < 10 || bb.ball.x > 790) bb.ball.vx *= -1;
+    if (bb.ball.y < 10) bb.ball.vy *= -1;
+    if (bb.ball.y > 195 && bb.ball.x >= bb.padX && bb.ball.x <= bb.padX + 115) {
+      bb.ball.vy = -Math.abs(bb.ball.vy);
     }
-    ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 800, 250);
+    if (bb.ball.y > 218) { bb.ball.x = bb.padX + 55; bb.ball.y = 185; bb.ball.vy = -3.6; }
     bb.bricks.forEach(br => {
       if (!br.alive) return;
-      ctx.fillStyle = br.col; ctx.fillRect(br.x, br.y, br.w, br.h);
+      if (bb.ball.x > br.x && bb.ball.x < br.x + br.w && bb.ball.y > br.y && bb.ball.y < br.y + br.h) {
+        br.alive = false; bb.ball.vy *= -1; bb.score += 15;
+        const scEl = document.getElementById('bb-sc'); if (scEl) scEl.textContent = `${bb.score} PTS`;
+        if (bb.bricks.every(x => !x.alive)) bb.bricks.forEach(x => { x.alive = true; });
+      }
     });
-    ctx.fillStyle = '#38bdf8'; ctx.fillRect(bb.padX, 228, 115, 11);
+    ctx.fillStyle = '#090d16'; ctx.fillRect(0, 0, 800, 220);
+    bb.bricks.forEach(br => { if (br.alive) { ctx.fillStyle = br.col; ctx.fillRect(br.x, br.y, br.w, br.h); } });
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(bb.padX, 200, 115, 10);
     ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(bb.ball.x, bb.ball.y, 7.5, 0, 6.28); ctx.fill();
   }
   state.rafs.push(requestAnimationFrame(loop));
@@ -1061,8 +1152,8 @@ function renderBrickBreaker(v) {
 // 15. KHỦNG LONG CYBER VƯỢT RÀO (CYBER DINO VOCAB — CANVAS)
 // =========================================================================
 function renderDinoRunner(v) {
-  const words = getActiveGameWords();
-  const dn = { y: 160, vy: 0, score: 0, shield: 1, cactusX: 780, idx: 0 };
+  const sess = window.GameBatchV18.start(v, { gameId: 'dino_runner', gameName: 'Khủng Long Cyber Vượt Rào', icon: '🦖', rewardCoins: 12 });
+  const dn = { y: 160, vy: 0, score: 0, shield: 1, cactusX: 780 };
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🦖', 'Khủng Long Cyber Vượt Rào (Dino Vocab)', `<span>🛡️ Khiên: <strong id="dn-sh" class="text-emerald-600">1</strong></span><span id="dn-sc" class="text-teal-700">0 PTS</span>`)}
@@ -1078,19 +1169,22 @@ function renderDinoRunner(v) {
   document.getElementById('dn-jmp').onclick = jump;
 
   function renderBoostQ() {
-    const w = words[dn.idx % words.length]; dn.idx++;
+    if (sess.finished) return;
+    const w = sess.currentWord();
     const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
     const box = document.getElementById('dn-q');
     if (!box) return;
     box.innerHTML = `
-      <div class="text-xs font-extrabold text-emerald-700">⚡ NẠP KHIÊN BẤT TỬ (+1 🛡️ & +50 PTS): "${escapeHtml(w.word)}" nghĩa là gì?</div>
+      <div class="text-xs font-extrabold text-emerald-700">⚡ NẠP KHIÊN & VƯỢT CHẶNG (${sess.masteredSet.size + 1}/${sess.total}): "${escapeHtml(w.word)}" nghĩa là gì?</div>
       <div class="grid sm:grid-cols-2 gap-2 text-left">
-        ${opts.map(o => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="dn-o p-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] hover:border-emerald-500 text-xs font-bold cursor-pointer">${escapeHtml(o.meaning)}</button>`).join('')}
+        ${opts.map(o => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="dn-o p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] hover:border-emerald-500 text-xs font-bold cursor-pointer">${escapeHtml(o.meaning)}</button>`).join('')}
       </div>`;
     box.querySelectorAll('.dn-o').forEach(b => b.onclick = () => {
-      speak(w.word);
-      if (b.dataset.ok === '1') { dn.shield++; dn.score += 50; addUserGamePts(15); notify(`🛡️ +1 Khiên bảo vệ ("${w.word}")!`); }
+      playLtWordAudioV18(w.word);
+      const ok = b.dataset.ok === '1';
+      if (ok) { dn.shield++; dn.score += 50; jump(); addUserGamePts(15); }
       else notify(`✕ "${w.word}" = ${w.meaning}`);
+      if (sess.recordResult(w, ok, ok ? 50 : 0).finished) return;
       document.getElementById('dn-sh').textContent = dn.shield;
       renderBoostQ();
     });
@@ -1098,24 +1192,21 @@ function renderDinoRunner(v) {
   renderBoostQ();
 
   function loop() {
-    if (!document.body.contains(cv)) return;
+    if (!document.body.contains(cv) || sess.finished) return;
     state.rafs.push(requestAnimationFrame(loop));
     dn.y = Math.min(160, dn.y + dn.vy);
     if (dn.y < 160) dn.vy += 0.58; else dn.vy = 0;
     dn.cactusX -= 5.2;
-    if (dn.cactusX < -30) { dn.cactusX = 810; dn.score += 15; document.getElementById('dn-sc').textContent = `${dn.score} PTS`; }
+    if (dn.cactusX < -30) { dn.cactusX = 810; dn.score += 10; const scEl = document.getElementById('dn-sc'); if (scEl) scEl.textContent = `${dn.score} PTS`; }
     if (Math.abs(dn.cactusX - 110) < 24 && dn.y > 134) {
       dn.cactusX = 810;
-      if (dn.shield > 0) { dn.shield--; document.getElementById('dn-sh').textContent = dn.shield; }
-      else { dn.score = Math.max(0, dn.score - 20); }
+      if (dn.shield > 0) { dn.shield--; const shEl = document.getElementById('dn-sh'); if (shEl) shEl.textContent = dn.shield; }
     }
     ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 800, 205);
     ctx.fillStyle = '#10b981'; ctx.fillRect(0, 184, 800, 3);
-    // Dino
     ctx.fillStyle = dn.shield > 0 ? '#34d399' : '#f8fafc';
     ctx.fillRect(96, dn.y - 24, 28, 28); ctx.fillRect(110, dn.y - 38, 22, 16);
     if (dn.shield > 0) { ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(112, dn.y - 16, 28, 0, 6.28); ctx.stroke(); }
-    // Neon Cactus
     ctx.fillStyle = '#f43f5e'; ctx.fillRect(dn.cactusX, 148, 16, 36); ctx.fillRect(dn.cactusX - 6, 156, 28, 10);
   }
   state.rafs.push(requestAnimationFrame(loop));
@@ -1125,10 +1216,11 @@ function renderDinoRunner(v) {
 // 16. RẮN SĂN CHỮ CÁI NEON (WORD SNAKE)
 // =========================================================================
 function renderWordSnake(v) {
-  const words = getActiveGameWords();
-  let idx = 0, score = 0, combo = 0, pos = 0;
+  const sess = window.GameBatchV18.start(v, { gameId: 'word_snake', gameName: 'Rắn Săn Chữ Cái Neon', icon: '🐍', rewardCoins: 15 });
+  let score = 0, combo = 0, pos = 0;
   function draw() {
-    const w = words[idx % words.length];
+    if (sess.finished) return;
+    const w = sess.currentWord();
     const clean = w.word.toUpperCase().replace(/[^A-Z]/g, '') || 'ENGLISH';
     const targetChar = clean[pos] || clean[0];
     const decoys = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter(c => c !== targetChar).sort(() => Math.random() - 0.5).slice(0, 5);
@@ -1138,7 +1230,7 @@ function renderWordSnake(v) {
       <div class="space-y-4 max-w-2xl mx-auto">
         ${arcadeTopBarHtml('🐍', 'Rắn Săn Chữ Cái Neon (Word Snake)', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-emerald-700">${score} PTS</span>`)}
         <div class="travel-card p-6 bg-slate-950 text-white space-y-4 text-center border-2 border-emerald-500">
-          <div class="text-xs text-emerald-300 font-bold">🐍 ĐIỀU KHIỂN RẮN ĂN LẦN LƯỢT TỪNG CHỮ CÁI ĐỂ GHÉP TỪ:</div>
+          <div class="text-xs text-emerald-300 font-bold">🐍 ĂN LẦN LƯỢT TỪNG CHỮ CÁI ĐỂ GHÉP TỪ (${sess.masteredSet.size + 1}/${sess.total}):</div>
           <div class="text-xl font-black text-amber-300">${escapeHtml(w.meaning)}</div>
           <div class="flex flex-wrap justify-center gap-1.5 font-mono text-lg font-black">
             ${clean.split('').map((ch, ci) => `<span class="w-9 h-10 rounded-xl flex items-center justify-center border-2 ${ci < pos ? 'bg-emerald-500 border-emerald-300 text-slate-950' : ci === pos ? 'bg-slate-800 border-amber-400 text-amber-300 animate-pulse' : 'bg-slate-900 border-slate-700 text-slate-600'}">${ci < pos ? ch : '_'}</span>`).join('')}
@@ -1152,9 +1244,9 @@ function renderWordSnake(v) {
       if (b.dataset.ch === targetChar) {
         pos++;
         if (pos >= clean.length) {
-          combo++; score += 55 * combo; pos = 0; idx++; addUserGamePts(25); speak(w.word);
+          combo++; const pts = 55 * combo; score += pts; pos = 0; addUserGamePts(25); playLtWordAudioV18(w.word);
           if (combo >= 2) triggerStreakFx(combo, `🐍 Rắn săn trọn từ "${w.word}"!`);
-          else notify(`✓ Hoàn thành từ "${w.word}"!`);
+          if (sess.recordResult(w, true, pts).finished) return;
         }
       } else {
         combo = 0; notify(`✕ Chữ tiếp theo cần ăn là "${targetChar}"!`);
@@ -1169,25 +1261,26 @@ function renderWordSnake(v) {
 // 17. WORDLE GIẢI MÃ Ô CHỮ TIẾNG ANH (VOCAB WORDLE)
 // =========================================================================
 function renderVocabWordle(v) {
-  const pool = getActiveGameWords().filter(w => /^[a-zA-Z]{4,8}$/.test(w.word));
-  const words = pool.length ? pool : [{ word: 'travel', meaning: 'du lịch', ipa: '/ˈtræv.əl/' }];
-  let wObj = words[Math.floor(Math.random() * words.length)];
-  let target = wObj.word.toUpperCase();
+  const sess = window.GameBatchV18.start(v, { gameId: 'vocab_wordle', gameName: 'Wordle Giải Mã Ô Chữ', icon: '🟩', rewardCoins: 18 });
   let guesses = [], score = 0;
 
   function draw() {
+    if (sess.finished) return;
+    const wObj = sess.currentWord();
+    const target = wObj.word.toUpperCase().replace(/[^A-Z]/g, '') || 'TRAVEL';
     const len = target.length;
+
     v.innerHTML = `
       <div class="space-y-4 max-w-xl mx-auto">
         ${arcadeTopBarHtml('🟩', 'Wordle Giải Mã Ô Chữ Tiếng Anh', `<span class="text-emerald-700">${score} PTS</span>`)}
         <div class="travel-card p-5 space-y-4 text-center">
           <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs">
-            <span class="font-extrabold text-emerald-800">💡 Gợi ý nghĩa:</span> <strong class="text-slate-900 text-sm">${escapeHtml(wObj.meaning)}</strong> (${len} chữ cái)
+            <span class="font-extrabold text-emerald-800">💡 Gợi ý nghĩa:</span> <strong class="text-slate-900 text-sm">${escapeHtml(wObj.meaning)}</strong> (${len} chữ cái A–Z • Chữ đầu: <b>${target[0]}</b>)
           </div>
-          <div class="space-y-1.5">
+          <div class="space-y-1.5 overflow-x-auto">
             ${Array.from({ length: 6 }, (_, r) => {
               const g = guesses[r] || '';
-              return `<div class="flex justify-center gap-1.5">
+              return `<div class="flex justify-center gap-1">
                 ${Array.from({ length: len }, (__, c) => {
                   const ch = g[c] || '';
                   let cls = 'bg-white border-2 border-slate-300 text-slate-900';
@@ -1196,33 +1289,32 @@ function renderVocabWordle(v) {
                     else if (target.includes(ch)) cls = 'bg-amber-400 border-amber-400 text-slate-950';
                     else cls = 'bg-slate-500 border-slate-500 text-white';
                   }
-                  return `<div class="w-10 h-10 rounded-xl flex items-center justify-center font-mono font-black text-base ${cls}">${ch}</div>`;
+                  return `<div class="${len > 9 ? 'w-7 h-8 text-xs' : 'w-9 h-9 text-sm'} rounded-xl flex items-center justify-center font-mono font-black ${cls}">${ch}</div>`;
                 }).join('')}
               </div>`;
             }).join('')}
           </div>
-          <form id="wd-form" class="flex gap-2 justify-center">
-            <input id="wd-inp" maxlength="${len}" required autofocus placeholder="Nhập từ ${len} chữ cái..." class="px-4 py-2.5 rounded-xl bg-[var(--content)] border-2 border-emerald-400 font-mono uppercase font-black text-center text-sm w-52" />
+          <form id="wd-form" class="flex flex-wrap gap-2 justify-center">
+            <input id="wd-inp" maxlength="${len}" required autofocus placeholder="Nhập ${len} chữ cái..." class="px-4 py-2.5 rounded-xl bg-[var(--content)] border-2 border-emerald-400 font-mono uppercase font-black text-center text-sm w-52" />
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs cursor-pointer">Đoán</button>
-            <button type="button" id="wd-new" class="px-3 py-2.5 rounded-xl bg-slate-200 text-slate-800 font-bold text-xs cursor-pointer">Đổi từ</button>
+            <button type="button" onclick="playLtWordAudioV18(${JSON.stringify(wObj.word)})" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold text-xs cursor-pointer">🔊 Nghe</button>
           </form>
         </div>
       </div>`;
-    document.getElementById('wd-new').onclick = () => {
-      wObj = words[Math.floor(Math.random() * words.length)]; target = wObj.word.toUpperCase(); guesses = []; draw();
-    };
+
     document.getElementById('wd-form').onsubmit = (e) => {
       e.preventDefault();
-      const val = document.getElementById('wd-inp').value.trim().toUpperCase();
-      if (val.length !== len) { notify(`⚠️ Hãy nhập đúng ${len} chữ cái!`); return; }
+      const val = document.getElementById('wd-inp').value.toUpperCase().replace(/[^A-Z]/g, '');
+      if (val.length !== len) { notify(`⚠️ Hãy nhập đúng ${len} chữ cái tiếng Anh!`); return; }
       guesses.push(val);
       if (val === target) {
-        score += 100; addUserGamePts(30); speak(wObj.word);
-        triggerStreakFx(3, `🟩 Giải mã Wordle "${wObj.word}" xuất sắc!`);
-        wObj = words[Math.floor(Math.random() * words.length)]; target = wObj.word.toUpperCase(); guesses = [];
+        score += 100; addUserGamePts(30); playLtWordAudioV18(wObj.word);
+        guesses = [];
+        if (sess.recordResult(wObj, true, 100).finished) return;
       } else if (guesses.length >= 6) {
-        notify(`Đáp án đúng là "${target}" (${wObj.meaning})!`);
-        wObj = words[Math.floor(Math.random() * words.length)]; target = wObj.word.toUpperCase(); guesses = [];
+        notify(`Đáp án là "${target}" (${wObj.meaning}) — sẽ quay lại ở cuối lượt!`);
+        guesses = [];
+        sess.recordResult(wObj, false, 0);
       }
       draw();
     };
@@ -1231,25 +1323,34 @@ function renderVocabWordle(v) {
 }
 
 // =========================================================================
-// 18. LẬT THẺ KÝ ỨC HOÀNG GIA (ROYAL MEMORY FLIP 4x3)
+// 18. LẬT THẺ KÝ ỨC HOÀNG GIA (ROYAL MEMORY FLIP)
 // =========================================================================
 function renderMemoryFlip(v) {
-  const picked = getActiveGameWords().slice(0, 6);
-  const deck = picked.flatMap((w, i) => [
-    { uid: 'e' + i, pairId: i, txt: w.word, sub: w.ipa || 'EN', word: w.word },
-    { uid: 'v' + i, pairId: i, txt: w.meaning, sub: 'VI', word: w.word }
-  ]).sort(() => Math.random() - 0.5);
-  let openIdx = [], doneIds = new Set(), moves = 0, lock = false;
+  const sess = window.GameBatchV18.start(v, { gameId: 'memory_flip', gameName: 'Lật Thẻ Ký Ức Hoàng Gia', icon: '🃏', rewardCoins: 15 });
+  let picked = [], deck = [], openIdx = [], doneIds = new Set(), moves = 0, lock = false;
+
+  function setupDeck() {
+    picked = sess.peekSlice(6);
+    deck = picked.flatMap((w, i) => [
+      { uid: 'e' + i, pairId: i, txt: w.word, sub: w.ipa || 'EN', wordObj: w },
+      { uid: 'v' + i, pairId: i, txt: w.meaning, sub: 'VI', wordObj: w }
+    ]).sort(() => Math.random() - 0.5);
+    openIdx = [];
+    doneIds = new Set();
+    lock = false;
+  }
+  setupDeck();
 
   function draw() {
+    if (sess.finished) return;
     v.innerHTML = `
       <div class="space-y-4 max-w-3xl mx-auto">
-        ${arcadeTopBarHtml('🃏', 'Lật Thẻ Ký Ức Hoàng Gia (Memory Flip)', `<span>Lượt lật: <strong>${moves}</strong></span><span class="text-amber-600">Khớp: ${doneIds.size}/${picked.length}</span>`)}
+        ${arcadeTopBarHtml('🃏', 'Lật Thẻ Ký Ức Hoàng Gia (Memory Flip)', `<span>Lượt lật: <strong>${moves}</strong></span><span class="text-amber-600">Bảng: ${doneIds.size}/${picked.length}</span>`)}
         <div class="grid grid-cols-3 sm:grid-cols-4 gap-3">
           ${deck.map((c, idx) => {
             const isUp = openIdx.includes(idx) || doneIds.has(c.pairId);
             return `<button data-i="${idx}" class="mf-c h-24 rounded-2xl p-2 font-extrabold text-xs cursor-pointer transition transform hover:scale-102 border-2 flex flex-col items-center justify-center text-center ${doneIds.has(c.pairId) ? 'bg-emerald-50 border-emerald-500 text-emerald-900' : isUp ? 'bg-amber-50 border-amber-500 text-slate-900 shadow-lg' : 'bg-gradient-to-br from-slate-900 to-teal-900 border-amber-400/60 text-amber-300'}">
-              ${isUp ? `<span class="text-sm font-black">${escapeHtml(c.txt)}</span><span class="text-[10px] opacity-70 mt-1">${escapeHtml(c.sub)}</span>` : '<span class="text-2xl">⚜️</span><span class="text-[10px] mt-1">LẬT THẺ</span>'}
+              ${isUp ? `<span class="text-xs sm:text-sm font-black line-clamp-2">${escapeHtml(c.txt)}</span><span class="text-[10px] opacity-70 mt-1">${escapeHtml(c.sub)}</span>` : '<span class="text-2xl">⚜️</span><span class="text-[10px] mt-1">LẬT THẺ</span>'}
             </button>`;
           }).join('')}
         </div>
@@ -1258,21 +1359,22 @@ function renderMemoryFlip(v) {
       const i = Number(b.dataset.i);
       if (lock || openIdx.includes(i) || doneIds.has(deck[i].pairId)) return;
       openIdx.push(i);
-      speak(deck[i].word);
+      playLtWordAudioV18(deck[i].wordObj.word);
       draw();
       if (openIdx.length === 2) {
         moves++; lock = true;
         const [a, c2] = openIdx;
         if (deck[a].pairId === deck[c2].pairId) {
+          const matchedW = deck[a].wordObj;
           doneIds.add(deck[a].pairId); openIdx = []; lock = false; addUserGamePts(18);
-          if (doneIds.size === picked.length) {
-            triggerStreakFx(4, `🃏 Hoàn thành Lật Thẻ sau ${moves} lượt!`);
-            setTimeout(() => renderMemoryFlip(v), 900);
+          if (sess.recordResult(matchedW, true, 25).finished) return;
+          if (doneIds.size === picked.length && sess.queue.length > 0) {
+            setTimeout(() => { setupDeck(); draw(); }, 450);
             return;
           }
           draw();
         } else {
-          setTimeout(() => { openIdx = []; lock = false; draw(); }, 700);
+          setTimeout(() => { openIdx = []; lock = false; draw(); }, 650);
         }
       }
     });
@@ -1284,25 +1386,27 @@ function renderMemoryFlip(v) {
 // 19. BẬC THẦY XẾP CHỮ (WORD SCRAMBLE / ANAGRAM)
 // =========================================================================
 function renderWordScramble(v) {
-  const words = getActiveGameWords();
-  let idx = 0, score = 0, combo = 0, pickedIdx = [];
-  let curW = words[0];
+  const sess = window.GameBatchV18.start(v, { gameId: 'word_scramble', gameName: 'Bậc Thầy Xếp Chữ (Anagram)', icon: '🧩', rewardCoins: 12 });
+  let score = 0, combo = 0, pickedIdx = [];
+  let curW = sess.currentWord();
   let tiles = [];
 
   function setupWord() {
-    curW = words[idx % words.length];
+    if (sess.finished) return;
+    curW = sess.currentWord();
     tiles = curW.word.split('').map((ch, i) => ({ ch, i })).sort(() => Math.random() - 0.5);
     pickedIdx = [];
   }
   setupWord();
 
   function draw() {
+    if (sess.finished) return;
     const built = pickedIdx.map(pi => tiles[pi].ch).join('');
     v.innerHTML = `
       <div class="space-y-4 max-w-2xl mx-auto">
         ${arcadeTopBarHtml('🧩', 'Bậc Thầy Xếp Chữ (Anagram Master)', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-indigo-700">${score} PTS</span>`)}
         <div class="travel-card p-6 text-center space-y-4">
-          <div class="text-xs font-bold text-indigo-600">BẤM CHỌN CÁC VIÊN GẠCH CHỮ CÁI ĐỂ XẾP THÀNH TỪ ĐÚNG:</div>
+          <div class="text-xs font-bold text-indigo-600">BẤM CHỌN CÁC VIÊN GẠCH CHỮ CÁI ĐỂ XẾP THÀNH TỪ ĐÚNG (${sess.masteredSet.size + 1}/${sess.total}):</div>
           <div class="text-xl font-black text-slate-900">${escapeHtml(curW.meaning)} <span class="text-xs font-mono text-slate-400">${escapeHtml(curW.ipa || '')}</span></div>
           <div class="min-h-14 p-3 rounded-2xl bg-indigo-50 border-2 border-indigo-300 flex flex-wrap justify-center gap-1.5 font-mono text-lg font-black text-indigo-950">${escapeHtml(built) || '<span class="text-xs text-slate-400 font-sans">Chạm chữ cái bên dưới...</span>'}</div>
           <div class="flex flex-wrap justify-center gap-2">
@@ -1318,19 +1422,19 @@ function renderWordScramble(v) {
         </div>
       </div>`;
     document.getElementById('ws-undo').onclick = () => { pickedIdx.pop(); draw(); };
-    document.getElementById('ws-hint').onclick = () => speak(curW.word);
+    document.getElementById('ws-hint').onclick = () => playLtWordAudioV18(curW.word);
     v.querySelectorAll('.ws-t').forEach(b => b.onclick = () => {
       pickedIdx.push(Number(b.dataset.ti));
       if (pickedIdx.length === tiles.length) {
         const ans = pickedIdx.map(pi => tiles[pi].ch).join('');
         if (ans.toLowerCase() === curW.word.toLowerCase()) {
-          combo++; score += 45 * combo; addUserGamePts(20); speak(curW.word);
-          if (combo >= 2) triggerStreakFx(combo, `🧩 Giải mã "${curW.word}"!`);
-          else notify(`✓ Chính xác: "${curW.word}"!`);
-          idx++; setupWord();
+          combo++; const pts = 45 * combo; score += pts; addUserGamePts(20); playLtWordAudioV18(curW.word);
+          if (sess.recordResult(curW, true, pts).finished) return;
+          setupWord();
         } else {
-          combo = 0; notify(`✕ Chưa đúng thứ tự! Thử xếp lại "${curW.word}" nhé!`);
-          pickedIdx = [];
+          combo = 0; notify(`✕ Chưa đúng thứ tự! Từ đúng là "${curW.word}" — thử lại nhé!`);
+          sess.recordResult(curW, false, 0);
+          setupWord();
         }
       }
       draw();
@@ -1343,10 +1447,11 @@ function renderWordScramble(v) {
 // 20. GIẢI CỨU KHINH KHÍ CẦU HÀ MÃ (HIPPO BALLOON RESCUE)
 // =========================================================================
 function renderHippoRescue(v) {
-  const words = getActiveGameWords();
-  let idx = 0, score = 0, balloons = 6, guessed = new Set();
+  const sess = window.GameBatchV18.start(v, { gameId: 'hippo_rescue', gameName: 'Giải Cứu Khinh Khí Cầu Hà Mã', icon: '🦛', rewardCoins: 15 });
+  let score = 0, balloons = 6, guessed = new Set();
   function draw() {
-    const w = words[idx % words.length];
+    if (sess.finished) return;
+    const w = sess.currentWord();
     const clean = w.word.toUpperCase();
     const masked = clean.split('').map(c => (!/[A-Z]/.test(c) || guessed.has(c)) ? c : '_').join(' ');
     v.innerHTML = `
@@ -1354,7 +1459,7 @@ function renderHippoRescue(v) {
         ${arcadeTopBarHtml('🦛', 'Giải Cứu Khinh Khí Cầu Hà Mã', `<span>🎈 Bóng bay: <strong>${'🎈'.repeat(balloons)}</strong></span><span class="text-pink-600">${score} PTS</span>`)}
         <div class="travel-card p-6 text-center space-y-4">
           <div class="w-16 h-16 mx-auto">${hippoCowSvg('w-full h-full')}</div>
-          <div class="text-xs text-slate-500 font-bold">Đoán chữ cái tiếng Anh trước khi hết 6 quả bóng bay!</div>
+          <div class="text-xs text-slate-500 font-bold">Đoán chữ cái tiếng Anh trước khi hết 6 quả bóng bay (${sess.masteredSet.size + 1}/${sess.total})!</div>
           <div class="text-lg font-extrabold text-pink-700">Nghĩa: ${escapeHtml(w.meaning)}</div>
           <div class="font-mono text-2xl font-black tracking-widest text-slate-900 py-2">${escapeHtml(masked)}</div>
           <div class="flex flex-wrap justify-center gap-1.5 max-w-lg mx-auto">
@@ -1368,12 +1473,13 @@ function renderHippoRescue(v) {
       if (!clean.includes(ch)) balloons--;
       const won = clean.split('').every(c => !/[A-Z]/.test(c) || guessed.has(c));
       if (won) {
-        score += 70; addUserGamePts(25); speak(w.word);
-        triggerStreakFx(3, `🦛 Giải cứu Bé Hà Mã thành công ("${w.word}")!`);
-        idx++; balloons = 6; guessed = new Set();
+        score += 70; addUserGamePts(25); playLtWordAudioV18(w.word);
+        balloons = 6; guessed = new Set();
+        if (sess.recordResult(w, true, 70).finished) return;
       } else if (balloons <= 0) {
         notify(`🎈 Nổ hết bóng! Từ đúng là "${w.word}" (${w.meaning})`);
-        idx++; balloons = 6; guessed = new Set();
+        balloons = 6; guessed = new Set();
+        sess.recordResult(w, false, 0);
       }
       draw();
     });
@@ -1385,12 +1491,13 @@ function renderHippoRescue(v) {
 // 21. LỐC XOÁY SẮP XẾP CÂU (SENTENCE TORNADO)
 // =========================================================================
 function renderSentenceTornado(v) {
-  const words = getActiveGameWords();
-  let idx = 0, score = 0, picked = [];
-  let tokens = [], targetSent = '', curW = words[0];
+  const sess = window.GameBatchV18.start(v, { gameId: 'sentence_tornado', gameName: 'Lốc Xoáy Sắp Xếp Câu', icon: '🌪️', rewardCoins: 15 });
+  let score = 0, picked = [];
+  let tokens = [], targetSent = '', curW = sess.currentWord();
 
   function setup() {
-    curW = words[idx % words.length];
+    if (sess.finished) return;
+    curW = sess.currentWord();
     targetSent = (curW.ex && curW.ex.length > 10) ? curW.ex : `We should practice ${curW.word} every single day.`;
     tokens = targetSent.split(/\s+/).map((t, i) => ({ t, i })).sort(() => Math.random() - 0.5);
     picked = [];
@@ -1398,12 +1505,13 @@ function renderSentenceTornado(v) {
   setup();
 
   function draw() {
+    if (sess.finished) return;
     const built = picked.map(i => tokens[i].t).join(' ');
     v.innerHTML = `
       <div class="space-y-4 max-w-2xl mx-auto">
         ${arcadeTopBarHtml('🌪️', 'Lốc Xoáy Sắp Xếp Câu (Sentence Tornado)', `<span class="text-sky-700">${score} PTS</span>`)}
         <div class="travel-card p-6 space-y-4 text-center">
-          <div class="text-xs font-extrabold text-sky-700">GHÉP LẠI CÂU CHỨA TỪ KHÓA: <span class="underline">${escapeHtml(curW.word)}</span> (${escapeHtml(curW.meaning)})</div>
+          <div class="text-xs font-extrabold text-sky-700">GHÉP CÂU CHỨA TỪ KHÓA (${sess.masteredSet.size + 1}/${sess.total}): <span class="underline">${escapeHtml(curW.word)}</span> (${escapeHtml(curW.meaning)})</div>
           <div class="min-h-14 p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-300 font-bold text-sm text-slate-900">${escapeHtml(built) || '<span class="text-slate-400 text-xs">Bấm từng từ bên dưới theo đúng trật tự ngữ pháp...</span>'}</div>
           <div class="flex flex-wrap justify-center gap-2">
             ${tokens.map((tk, ti) => `<button data-i="${ti}" ${picked.includes(ti) ? 'disabled' : ''} class="st-t px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer border ${picked.includes(ti) ? 'opacity-30 bg-slate-100' : 'bg-white border-sky-400 hover:bg-sky-600 hover:text-white shadow-sm'}">${escapeHtml(tk.t)}</button>`).join('')}
@@ -1415,18 +1523,19 @@ function renderSentenceTornado(v) {
         </div>
       </div>`;
     document.getElementById('st-back').onclick = () => { picked.pop(); draw(); };
-    document.getElementById('st-spk').onclick = () => speak(targetSent);
+    document.getElementById('st-spk').onclick = () => playLtWordAudioV18(targetSent);
     v.querySelectorAll('.st-t').forEach(b => b.onclick = () => {
       picked.push(Number(b.dataset.i));
       if (picked.length === tokens.length) {
         const res = picked.map(i => tokens[i].t).join(' ');
         if (res.toLowerCase() === targetSent.toLowerCase()) {
-          score += 65; addUserGamePts(22); speak(targetSent);
-          notify('🌪️ Sắp xếp câu chuẩn ngữ pháp 100%!');
-          idx++; setup();
+          score += 65; addUserGamePts(22); playLtWordAudioV18(targetSent);
+          if (sess.recordResult(curW, true, 65).finished) return;
+          setup();
         } else {
           notify(`✕ Câu chuẩn là: "${targetSent}"`);
-          picked = [];
+          sess.recordResult(curW, false, 0);
+          setup();
         }
       }
       draw();
@@ -1439,8 +1548,8 @@ function renderSentenceTornado(v) {
 // 22. GỠ BOM TỪ VỰNG ĐẾM NGƯỢC (BOMB DEFUSE)
 // =========================================================================
 function renderBombDefuse(v) {
-  const words = getActiveGameWords();
-  const bd = { idx: 0, score: 0, combo: 0, timeLeft: 100 };
+  const sess = window.GameBatchV18.start(v, { gameId: 'bomb_defuse', gameName: 'Gỡ Bom Từ Vựng Đếm Ngược', icon: '💣', rewardCoins: 15 });
+  const bd = { score: 0, combo: 0, timeLeft: 100 };
   v.innerHTML = `
     <div class="space-y-3 max-w-3xl mx-auto">
       ${arcadeTopBarHtml('💣', 'Gỡ Bom Từ Vựng Đếm Ngược', `<span id="bd-cb" class="text-orange-600">🔥 x0</span><span id="bd-sc" class="text-rose-600">0 PTS</span>`)}
@@ -1456,27 +1565,31 @@ function renderBombDefuse(v) {
 
   const wireCols = ['#ef4444', '#3b82f6', '#10b981', '#eab308'];
   function nextBomb() {
+    if (sess.finished) return;
     bd.timeLeft = 100;
-    const w = words[bd.idx % words.length]; bd.idx++;
+    const w = sess.currentWord();
     const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
     const box = document.getElementById('bd-q');
     if (!box) return;
     box.innerHTML = `
       <div class="text-center space-y-1">
-        <div class="text-xs text-slate-400">Cắt đúng sợi dây mang nghĩa của từ:</div>
+        <div class="text-xs text-slate-400">Cắt đúng sợi dây mang nghĩa của từ (${sess.masteredSet.size + 1}/${sess.total}):</div>
         <div class="text-2xl font-black text-amber-300 font-mono">${escapeHtml(w.word)} <span class="text-xs text-slate-400">${escapeHtml(w.ipa || '')}</span></div>
       </div>
       <div class="grid sm:grid-cols-2 gap-2.5">
         ${opts.map((o, i) => `<button data-ok="${o.word === w.word ? '1' : '0'}" style="border-color:${wireCols[i]};" class="bd-w p-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border-2 text-left text-xs font-extrabold cursor-pointer">✂️ Dây ${i + 1}: ${escapeHtml(o.meaning)}</button>`).join('')}
       </div>`;
     box.querySelectorAll('.bd-w').forEach(b => b.onclick = () => {
-      speak(w.word);
-      if (b.dataset.ok === '1') {
-        bd.combo++; bd.score += 50 * bd.combo; addUserGamePts(22);
+      playLtWordAudioV18(w.word);
+      const ok = b.dataset.ok === '1';
+      let pts = 0;
+      if (ok) {
+        bd.combo++; pts = 50 * bd.combo; bd.score += pts; addUserGamePts(22);
         if (bd.combo >= 2) triggerStreakFx(bd.combo, `✂️ Gỡ bom thành công "${w.word}"!`);
       } else {
         bd.combo = 0; notify(`💥 NỔ TUNG! Dây đúng là: ${w.meaning}`);
       }
+      if (sess.recordResult(w, ok, pts).finished) return;
       document.getElementById('bd-cb').textContent = `🔥 x${bd.combo}`;
       document.getElementById('bd-sc').textContent = `${bd.score} PTS`;
       nextBomb();
@@ -1486,28 +1599,34 @@ function renderBombDefuse(v) {
 
   function tick() {
     const bar = document.getElementById('bd-bar');
-    if (!bar) return;
+    if (!bar || sess.finished) return;
     state.rafs.push(requestAnimationFrame(tick));
-    bd.timeLeft -= 0.16;
+    bd.timeLeft -= 0.14;
     bar.style.width = Math.max(0, bd.timeLeft) + '%';
     const tm = document.getElementById('bd-tm');
     if (tm) tm.textContent = (Math.max(0, bd.timeLeft) / 10).toFixed(1) + 's';
-    if (bd.timeLeft <= 0) { bd.combo = 0; notify('💥 Hết giờ! Sang quả bom tiếp theo!'); nextBomb(); }
+    if (bd.timeLeft <= 0) {
+      bd.combo = 0;
+      const w = sess.currentWord();
+      sess.recordResult(w, false, 0);
+      notify('💥 Hết giờ! Quả bom này sẽ xuất hiện lại ở cuối lượt!');
+      nextBomb();
+    }
   }
   state.rafs.push(requestAnimationFrame(tick));
 }
 
 // =========================================================================
-// 23. AI LÀ TRIỆU PHÚ TIẾNG ANH (15 MỐC + 3 QUYỀN TRỢ GIÚP)
+// 23. AI LÀ TRIỆU PHÚ TIẾNG ANH (THEO ĐÚNG SỐ LƯỢNG TỪ ĐÃ CHỌN)
 // =========================================================================
 function renderMillionaire(v) {
-  const words = getActiveGameWords();
-  const prizes = ['100', '200', '300', '500', '1.000', '2.000', '4.000', '8.000', '16.000', '32.000', '64.000', '125.000', '250.000', '500.000', '1.000.000'];
-  let step = 0, used50 = false, usedAud = false, usedAi = false, hiddenSet = new Set(), hintMsg = '';
-  let curW = words[0], opts = [];
+  const sess = window.GameBatchV18.start(v, { gameId: 'millionaire', gameName: 'Ai Là Triệu Phú Tiếng Anh', icon: '👑', rewardCoins: 20 });
+  let used50 = false, usedAud = false, usedAi = false, hiddenSet = new Set(), hintMsg = '';
+  let curW = sess.currentWord(), opts = [];
 
   function buildStep() {
-    curW = words[(step * 3 + Math.floor(Math.random() * words.length)) % words.length];
+    if (sess.finished) return;
+    curW = sess.currentWord();
     opts = [curW, ...getGameDistractors(curW, 3)].sort(() => Math.random() - 0.5);
     hiddenSet = new Set();
     hintMsg = '';
@@ -1515,38 +1634,32 @@ function renderMillionaire(v) {
   buildStep();
 
   function draw() {
+    if (sess.finished) return;
+    const stepIdx = sess.masteredSet.size;
+    const totalSteps = sess.total;
+    const curPrize = Math.round(((stepIdx + 1) / Math.max(1, totalSteps)) * 1000) * 1000;
+
     v.innerHTML = `
       <div class="space-y-4 max-w-4xl mx-auto">
-        ${arcadeTopBarHtml('👑', 'Ai Là Triệu Phú Tiếng Anh (15 Mốc Vinh Quang)', `<span class="text-amber-500">Mốc ${step + 1}/15 • 🪙 ${prizes[step]} PTS</span>`)}
-        <div class="grid lg:grid-cols-3 gap-4">
-          <div class="lg:col-span-2 rounded-3xl p-6 text-white space-y-5 shadow-2xl border-2 border-amber-400/60" style="background:radial-gradient(circle at top,#1e3a8a,#020617);">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-              <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">CÂU HỎI SỐ ${step + 1}</span>
-              <div class="flex gap-2 text-xs">
-                <button id="ml-50" ${used50 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">50:50</button>
-                <button id="ml-aud" ${usedAud ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">📊 Khán giả</button>
-                <button id="ml-ai" ${usedAi ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">🤖 Tư vấn AI</button>
-              </div>
-            </div>
-            <div class="p-5 rounded-2xl bg-indigo-950/90 border-2 border-amber-400/70 text-center space-y-1">
-              <div class="text-xs text-sky-300">Từ tiếng Anh <strong class="font-mono text-base text-amber-300">"${escapeHtml(curW.word)}"</strong> ${escapeHtml(curW.ipa || '')} mang ý nghĩa chính xác là gì?</div>
-            </div>
-            ${hintMsg ? `<div class="p-3 rounded-xl bg-amber-400/15 border border-amber-300 text-xs text-amber-200 font-semibold">${escapeHtml(hintMsg)}</div>` : ''}
-            <div class="grid sm:grid-cols-2 gap-3">
-              ${opts.map((o, i) => hiddenSet.has(i)
-                ? `<div class="p-3.5 rounded-2xl border border-slate-800 bg-slate-900/40 text-slate-600 text-xs">-- Đã loại bỏ 50:50 --</div>`
-                : `<button data-i="${i}" class="ml-o p-3.5 rounded-2xl bg-indigo-900/80 hover:bg-amber-400 hover:text-slate-950 border-2 border-sky-400/50 text-left text-xs font-extrabold cursor-pointer transition">💎 ${String.fromCharCode(65 + i)}: ${escapeHtml(o.meaning)}</button>`
-              ).join('')}
+        ${arcadeTopBarHtml('👑', 'Ai Là Triệu Phú Tiếng Anh', `<span class="text-amber-600">Mốc ${stepIdx + 1}/${totalSteps} • 🪙 ${curPrize.toLocaleString('vi-VN')}</span>`)}
+        <div class="rounded-3xl p-6 text-white space-y-5 shadow-2xl border-2 border-amber-400/60" style="background:radial-gradient(circle at top,#1e3a8a,#020617);">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">CÂU HỎI ${stepIdx + 1} / ${totalSteps}</span>
+            <div class="flex flex-wrap gap-2 text-xs">
+              <button id="ml-50" ${used50 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">50:50</button>
+              <button id="ml-aud" ${usedAud ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">📊 Khán giả</button>
+              <button id="ml-ai" ${usedAi ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">🤖 Tư vấn AI</button>
             </div>
           </div>
-          <div class="travel-card p-4 bg-slate-950 text-white space-y-1 text-xs">
-            <div class="font-extrabold text-amber-300 pb-1 border-b border-slate-800">🏆 THÁP TIỀN THƯỞNG</div>
-            ${[...prizes].reverse().map((p, ri) => {
-              const realIdx = 14 - ri;
-              const cur = realIdx === step;
-              const milestone = realIdx === 4 || realIdx === 9 || realIdx === 14;
-              return `<div class="px-2.5 py-1 rounded-lg flex justify-between font-mono ${cur ? 'bg-amber-400 text-slate-950 font-black' : milestone ? 'text-amber-300 font-bold' : 'text-slate-400'}"><span>Mốc ${realIdx + 1}</span><span>${p}</span></div>`;
-            }).join('')}
+          <div class="p-5 rounded-2xl bg-indigo-950/90 border-2 border-amber-400/70 text-center space-y-1">
+            <div class="text-xs sm:text-sm text-sky-200">Từ tiếng Anh <strong class="font-mono text-lg text-amber-300">"${escapeHtml(curW.word)}"</strong> ${escapeHtml(curW.ipa || '')} mang ý nghĩa chính xác là gì?</div>
+          </div>
+          ${hintMsg ? `<div class="p-3 rounded-xl bg-amber-400/15 border border-amber-300 text-xs text-amber-200 font-semibold">${escapeHtml(hintMsg)}</div>` : ''}
+          <div class="grid sm:grid-cols-2 gap-3">
+            ${opts.map((o, i) => hiddenSet.has(i)
+              ? `<div class="p-3.5 rounded-2xl border border-slate-800 bg-slate-900/40 text-slate-600 text-xs">-- Đã loại bỏ 50:50 --</div>`
+              : `<button data-i="${i}" class="ml-o p-3.5 rounded-2xl bg-indigo-900/80 hover:bg-amber-400 hover:text-slate-950 border-2 border-sky-400/50 text-left text-xs font-extrabold cursor-pointer transition">💎 ${String.fromCharCode(65 + i)}: ${escapeHtml(o.meaning)}</button>`
+            ).join('')}
           </div>
         </div>
       </div>`;
@@ -1560,46 +1673,42 @@ function renderMillionaire(v) {
     document.getElementById('ml-aud').onclick = () => {
       usedAud = true;
       const rightLetter = String.fromCharCode(65 + opts.findIndex(o => o.word === curW.word));
-      hintMsg = `📊 Khảo sát trường quay: 78% khán giả bình chọn phương án ${rightLetter}!`;
+      hintMsg = `📊 Khảo sát trường quay: 82% khán giả bình chọn phương án ${rightLetter}!`;
       draw();
     };
     document.getElementById('ml-ai').onclick = () => {
       usedAi = true;
-      hintMsg = `🤖 Gemini Hydrogen gợi ý: Trong câu "${curW.ex || curW.word}", "${curW.word}" mang nghĩa "${curW.meaning}".`;
+      hintMsg = `🤖 Trợ lý AI gợi ý: Trong câu "${curW.ex || curW.word}", "${curW.word}" mang nghĩa "${curW.meaning}".`;
       draw();
     };
     v.querySelectorAll('.ml-o').forEach(b => b.onclick = () => {
       const picked = opts[Number(b.dataset.i)];
-      speak(curW.word);
-      if (picked.word === curW.word) {
+      playLtWordAudioV18(curW.word);
+      const ok = picked.word === curW.word;
+      if (ok) {
         addUserGamePts(25);
-        if (step >= 14) {
-          triggerStreakFx(6, '👑 CHÚC MỪNG TRIỆU PHÚ TIẾNG ANH 1.000.000 PTS!');
-          step = 0; used50 = false; usedAud = false; usedAi = false;
-        } else {
-          step++;
-        }
-        buildStep(); draw();
       } else {
-        notify(`✕ Rất tiếc! "${curW.word}" có nghĩa là: ${curW.meaning}. Chơi lại từ Mốc 1!`);
-        step = 0; used50 = false; usedAud = false; usedAi = false; buildStep(); draw();
+        notify(`✕ Chưa đúng! "${curW.word}" nghĩa là "${curW.meaning}" — câu này sẽ quay lại sau!`);
       }
+      if (sess.recordResult(curW, ok, ok ? 50 : 0).finished) return;
+      buildStep(); draw();
     });
   }
   draw();
 }
 
 // =========================================================================
-// 24. ĐÚNG HAY SAI 60 GIÂY (TRUE / FALSE BLITZ)
+// 24. ĐÚNG HAY SAI TỐC ĐỘ (TRUE / FALSE BLITZ)
 // =========================================================================
 function renderBlitzTf(v) {
-  const words = getActiveGameWords();
-  let score = 0, combo = 0, sec = 60, timer = null;
-  let curW = words[0], shownMeaning = '', isTrue = true;
+  const sess = window.GameBatchV18.start(v, { gameId: 'blitz_tf', gameName: 'Đúng Hay Sai Tốc Độ (Blitz)', icon: '⚡', rewardCoins: 12 });
+  let score = 0, combo = 0, sec = Math.max(60, sess.total * 6);
+  let curW = sess.currentWord(), shownMeaning = '', isTrue = true;
 
   function nextPair() {
-    curW = words[Math.floor(Math.random() * words.length)];
-    isTrue = Math.random() < 0.52;
+    if (sess.finished) return;
+    curW = sess.currentWord();
+    isTrue = Math.random() < 0.55;
     if (isTrue) shownMeaning = curW.meaning;
     else {
       const d = getGameDistractors(curW, 1)[0];
@@ -1610,14 +1719,15 @@ function renderBlitzTf(v) {
   nextPair();
 
   function draw() {
+    if (sess.finished) return;
     v.innerHTML = `
       <div class="space-y-4 max-w-xl mx-auto">
-        ${arcadeTopBarHtml('⚡', 'Đúng Hay Sai 60 Giây (True / False Blitz)', `<span id="tf-tm" class="text-rose-600">⏱ ${sec}s</span><span class="text-orange-600">🔥 x${combo}</span><span class="text-teal-700">${score} PTS</span>`)}
+        ${arcadeTopBarHtml('⚡', 'Đúng Hay Sai Tốc Độ (Blitz)', `<span id="tf-tm" class="text-rose-600">⏱ ${sec}s</span><span class="text-orange-600">🔥 x${combo}</span><span class="text-teal-700">${score} PTS</span>`)}
         <div class="travel-card p-6 text-center space-y-5 border-2 border-orange-400">
           ${sec <= 0 ? `
-            <div class="text-4xl">🏁⚡</div>
-            <h2 class="text-2xl font-black">Hết 60 Giây! Tổng Điểm: ${score} PTS</h2>
-            <button id="tf-re" class="px-6 py-3 rounded-2xl bg-[var(--primary)] text-white font-extrabold text-xs cursor-pointer">🔄 Chơi Lại 60s</button>
+            <div class="text-4xl">⏱️⚡</div>
+            <h2 class="text-xl font-black">Hết giờ! Đã đúng ${sess.masteredSet.size}/${sess.total} từ (${score} PTS)</h2>
+            <button id="tf-cont" class="px-6 py-3 rounded-2xl bg-[var(--primary)] text-white font-extrabold text-xs cursor-pointer">▶ Cộng thêm 45s để hoàn thành nốt ${sess.queue.length} từ</button>
           ` : `
             <div class="space-y-1">
               <div class="text-xs text-slate-400 font-bold uppercase">Cặp từ – nghĩa dưới đây ĐÚNG hay SAI?</div>
@@ -1633,44 +1743,55 @@ function renderBlitzTf(v) {
         </div>
       </div>`;
     if (sec <= 0) {
-      document.getElementById('tf-re').onclick = () => { clearInterval(timer); renderBlitzTf(v); };
+      document.getElementById('tf-cont').onclick = () => { sec = 45; draw(); };
       return;
     }
     const pick = (ans) => {
-      speak(curW.word);
-      if (ans === isTrue) {
-        combo++; score += 30 * combo; addUserGamePts(12);
+      playLtWordAudioV18(curW.word);
+      const ok = ans === isTrue;
+      let pts = 0;
+      if (ok) {
+        combo++; pts = 30 * combo; score += pts; addUserGamePts(12);
         if (combo >= 4 && combo % 4 === 0) triggerStreakFx(combo, '⚡ Phản xạ ánh sáng!');
       } else {
         combo = 0; notify(`✕ "${curW.word}" = ${curW.meaning}`);
       }
+      if (sess.recordResult(curW, ok, pts).finished) return;
       nextPair(); draw();
     };
     document.getElementById('tf-yes').onclick = () => pick(true);
     document.getElementById('tf-no').onclick = () => pick(false);
   }
 
-  timer = setInterval(() => {
-    if (!document.getElementById('tf-tm')) { clearInterval(timer); return; }
-    sec = Math.max(0, sec - 1);
+  sess.registerInterval(setInterval(() => {
+    if (sess.finished) return;
     const el = document.getElementById('tf-tm');
-    if (el) el.textContent = `⏱ ${sec}s`;
-    if (sec <= 0) { clearInterval(timer); draw(); }
-  }, 1000);
+    if (!el) return;
+    if (sec > 0) {
+      sec--;
+      el.textContent = `⏱ ${sec}s`;
+      if (sec <= 0) draw();
+    }
+  }, 1000));
   draw();
 }
 
 function dispatchArcadeRouteV13(nav, v) {
   const map = {
     games: renderGamesHubV13,
+    flashcard_lt: window.renderLtFlashcardV18,
+    quiz_lt: window.renderLtQuizV18,
+    dictation_lt: window.renderLtDictationV18,
+    special_lt: window.renderLtSpecialMixedV18,
+    srs_review: window.renderSrsReviewSessionV18,
     silksong: renderSilksongHD,
     archery: renderArcheryHD,
     shadow: renderShadowFightHD,
-    offline: renderOfflineGame,
-    match: renderMatch,
-    listen_choose_vi: renderListenChooseVi,
-    vi_to_en: renderViToEn,
-    typing: renderTyping,
+    offline: renderOfflineRemasterV18,
+    match: renderMatchRemasterV18,
+    listen_choose_vi: renderListenChooseViRemasterV18,
+    vi_to_en: renderViToEnRemasterV18,
+    typing: renderTypingRemasterV18,
     galaxy_shooter: renderGalaxyShooter,
     f1_racer: renderF1Racer,
     deep_fishing: renderDeepFishing,

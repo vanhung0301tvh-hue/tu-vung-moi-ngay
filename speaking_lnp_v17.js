@@ -214,15 +214,32 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   // Linh vật Bé Hà Mã mặc bộ đồ Bò Sữa đặc trưng của Tiếng Anh Mỗi Ngày
   function capybaraSvgV17(size = 40, mood = 'idle') {
     const anim = mood === 'speaking' ? 'animation:mascotBob 1.3s ease-in-out infinite;' : '';
-    return `<img src="mascot-hippo-cow.webp?v=17.1" alt="Bé Hà Mã Bò Sữa AI" width="${size}" height="${size}" style="width:${size}px;height:${size}px;border-radius:999px;object-fit:cover;display:inline-block;box-shadow:0 2px 8px rgba(15,23,42,0.14);border:1.5px solid #14b8a6;${anim}" draggable="false" />`;
+    return `<img src="mascot-hippo-cow.webp?v=18.0" alt="Bé Hà Mã Bò Sữa AI" width="${size}" height="${size}" style="width:${size}px;height:${size}px;border-radius:999px;object-fit:cover;display:inline-block;box-shadow:0 2px 8px rgba(15,23,42,0.14);border:1.5px solid #14b8a6;${anim}" draggable="false" />`;
   }
 
-  // Trạng thái phiên Luyện Nói v17
+  // Trạng thái phiên Luyện Nói v18 — Live Word-by-Word Streaming ("Nói từ nào hiện từ nấy")
   const _sp17 = {
     whisperPromise: null,
     whisperReady: false,
     whisperPct: 0,
     whisperErr: '',
+    liveWorker: null,
+    workerReady: false,
+    workerBusy: false,
+    workerReqSeq: 0,
+    workerResolvers: {},
+    sessionEpoch: 0,
+    liveStreamTimer: null,
+    srWatchdogTimer: null,
+    srStartedOk: false,
+    srGotAnyResult: false,
+    srCommittedParts: [],
+    srCurrentTurnText: '',
+    srVoicePulse: 0,
+    workerCommittedParts: [],
+    workerActiveText: '',
+    activePhraseChunks16k: [],
+    dirtySpeechSamples: 0,
     recording: false,
     processing: false,
     playingTurnId: '',
@@ -442,13 +459,80 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   }
 
   // =========================================================================
-  // 2. ĐỘNG CƠ AI NHẬN DIỆN GIỌNG NÓI ĐA TẦNG (MULTILINGUAL WHISPER + GEMINI AUDIO + WEBSPEECH)
+  // 2. ĐỘNG CƠ AI NHẬN DIỆN GIỌNG NÓI TRỰC TIẾP TỪNG TỪ (WEB WORKER WHISPER + NATIVE SR)
   // =========================================================================
+  function ensureLiveWhisperWorkerV18() {
+    if (_sp17.liveWorker || typeof Worker === 'undefined') return _sp17.liveWorker;
+    try {
+      const w = new Worker('whisper_live_worker_v18.js?v=18.0', { type: 'module' });
+      w.onmessage = (ev) => {
+        const msg = ev.data || {};
+        if (msg.type === 'progress' && typeof msg.pct === 'number') {
+          _sp17.whisperPct = Math.max(_sp17.whisperPct, msg.pct);
+          updateComposerStatusOnlyV17();
+        } else if (msg.type === 'ready') {
+          _sp17.workerReady = true;
+          _sp17.whisperReady = true;
+          _sp17.whisperPct = 100;
+          updateComposerStatusOnlyV17();
+        } else if (msg.type === 'result') {
+          const fn = _sp17.workerResolvers[msg.id];
+          if (fn) {
+            delete _sp17.workerResolvers[msg.id];
+            fn(msg);
+          }
+        }
+      };
+      w.onerror = () => {
+        _sp17.liveWorker = null;
+      };
+      w.postMessage({ type: 'init' });
+      _sp17.liveWorker = w;
+    } catch {
+      _sp17.liveWorker = null;
+    }
+    return _sp17.liveWorker;
+  }
+
+  async function runWhisperChunkV18(pcm16k, isFinalFlush = false) {
+    if (!pcm16k || pcm16k.length < 1200) return '';
+    if (typeof window.__customLiveStreamSttV18 === 'function') {
+      const mockOut = await window.__customLiveStreamSttV18(pcm16k, isFinalFlush);
+      return String(mockOut || '').trim();
+    }
+    const w = ensureLiveWhisperWorkerV18();
+    if (w) {
+      const reqId = ++_sp17.workerReqSeq;
+      const epoch = _sp17.sessionEpoch;
+      const copy = new Float32Array(pcm16k);
+      const resMsg = await new Promise((resolve) => {
+        const tm = setTimeout(() => {
+          delete _sp17.workerResolvers[reqId];
+          resolve({ text: '', sessionEpoch: epoch });
+        }, 9000);
+        _sp17.workerResolvers[reqId] = (m) => {
+          clearTimeout(tm);
+          resolve(m);
+        };
+        w.postMessage({ type: 'transcribe', id: reqId, pcm: copy, sessionEpoch: epoch, isFinalFlush }, [copy.buffer]);
+      });
+      return String((resMsg && resMsg.text) || '').trim();
+    }
+    // Dự phòng luồng chính nếu trình duyệt cũ không hỗ trợ Module Worker
+    const pipe = await window.prewarmSmartWhisperV17();
+    const out = await pipe(pcm16k, { language: 'english', task: 'transcribe', chunk_length_s: 15, stride_length_s: 2 });
+    return String(typeof out === 'string' ? out : ((out && out.text) || '')).trim();
+  }
+
   window.prewarmSmartWhisperV17 = function () {
-    if (typeof window.__customSpeakingSttV17 === 'function') {
+    if (typeof window.__customSpeakingSttV17 === 'function' || typeof window.__customLiveStreamSttV18 === 'function') {
       _sp17.whisperReady = true;
       _sp17.whisperPct = 100;
-      return Promise.resolve(window.__customSpeakingSttV17);
+      return Promise.resolve(window.__customSpeakingSttV17 || window.__customLiveStreamSttV18);
+    }
+    const worker = ensureLiveWhisperWorkerV18();
+    if (worker && _sp17.workerReady) {
+      return Promise.resolve(worker);
     }
     if (_sp17.whisperPromise) return _sp17.whisperPromise;
     _sp17.whisperErr = '';
@@ -458,7 +542,6 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
           mod.env.allowLocalModels = false;
           mod.env.useBrowserCache = true;
         }
-        // Dùng Xenova/whisper-tiny ĐA NGÔN NGỮ: cực nhạy với giọng Việt nói tiếng Anh, đánh vần chữ cái & cả câu tiếng Việt!
         return mod.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', {
           quantized: true,
           progress_callback: (p) => {
@@ -470,8 +553,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         });
       })
       .then(async (pipe) => {
-        // Chạy nháp 0.2s để biên dịch sẵn WebAssembly (khi bấm Gửi sẽ nhận chữ trong <0.7s!)
-        try { await pipe(new Float32Array(3200), { language: 'english', task: 'transcribe' }); } catch {}
+        try { await pipe(new Float32Array(2400), { language: 'english', task: 'transcribe' }); } catch {}
         _sp17.whisperReady = true;
         _sp17.whisperPct = 100;
         updateComposerStatusOnlyV17();
@@ -630,10 +712,18 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         for (let i = 0; i < barsCount; i++) {
           const bin = Math.min(_sp17.freqBuf.length - 1, Math.floor(1 + (i / barsCount) * 38));
           const raw = (_sp17.freqBuf[bin] || 0) / 255;
-          // Đường cong mũ nhạy gấp đôi cho giọng nói nhỏ!
           const boosted = Math.min(1, Math.pow(raw, 0.62) * 1.35);
           const targetH = 4 + boosted * (h - 11);
           smoothHeights[i] = smoothHeights[i] * 0.58 + targetH * 0.42;
+        }
+      } else if (_sp17.recording) {
+        // Khi đang dùng Native SpeechRecognition độc quyền trên Mobile Chrome/Safari: sóng nhảy mượt theo giọng nói!
+        _sp17.srVoicePulse = Math.max(0.18, _sp17.srVoicePulse * 0.94);
+        const t = Date.now() / 110;
+        for (let i = 0; i < barsCount; i++) {
+          const wave = (Math.sin(t + i * 0.48) * 0.5 + 0.5) * (Math.cos(t * 0.7 - i * 0.22) * 0.4 + 0.6);
+          const targetH = 4 + wave * _sp17.srVoicePulse * (h - 10);
+          smoothHeights[i] = smoothHeights[i] * 0.55 + targetH * 0.45;
         }
       } else if (_sp17.processing) {
         const t = Date.now() / 160;
@@ -662,31 +752,74 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     _sp17.rafWaveId = requestAnimationFrame(draw);
   }
 
+  function cleanLiveWordsV18(rawStr) {
+    return String(rawStr || '')
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/[♪♫]+/g, ' ')
+      .replace(/\b(subtitles by|amara\.org|thank you for watching\.?|thanks for watching\.?)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function setLiveTranscriptWordsV18(rawText) {
+    const cleaned = cleanLiveWordsV18(rawText);
+    if (/^(\.+|,+|-+)$/.test(cleaned)) return;
+    _sp17.partialText = cleaned;
+    _sp17.srVoicePulse = 0.92;
+    updateComposerStatusOnlyV17();
+    scrollChatToBottomV17();
+  }
+
   function updateComposerStatusOnlyV17() {
     const stEl = document.getElementById('sp17-status-lbl');
     const btn = document.getElementById('sp17-mic-btn');
     const partialBox = document.getElementById('sp17-partial-bubble');
+    const livePanel = document.getElementById('sp17-live-words-panel');
+    const liveWordsEl = document.getElementById('sp17-live-words-text');
+
+    if (livePanel && liveWordsEl) {
+      if (_sp17.recording) {
+        livePanel.classList.remove('hidden');
+        if (_sp17.partialText) {
+          const wordsHtml = _sp17.partialText
+            .split(/\s+/)
+            .filter(Boolean)
+            .map(w => `<span class="inline-block px-1.5 py-0.5 rounded-lg bg-white border border-emerald-200 text-slate-900 shadow-2xs">${escapeHtml(w)}</span>`)
+            .join(' ');
+          liveWordsEl.innerHTML = `${wordsHtml} <span class="inline-block w-1.5 h-4 bg-emerald-600 align-middle animate-pulse rounded-xs ml-0.5"></span>`;
+        } else {
+          liveWordsEl.innerHTML = `<span class="text-slate-400 italic font-medium">Hãy nói từng từ (VD: "Hello" … "Hippo") — nói từ nào chữ sẽ hiện ngay từ nấy…</span>`;
+        }
+      } else {
+        livePanel.classList.add('hidden');
+      }
+    }
+
     if (partialBox) {
       if (_sp17.recording && _sp17.partialText) {
-        partialBox.textContent = _sp17.partialText + ' …';
+        partialBox.innerHTML = `<p class="sp-tutor-line sp-tutor-line--user is-partial">${escapeHtml(_sp17.partialText)} <span class="opacity-80 animate-pulse">▍</span></p>`;
         partialBox.classList.remove('hidden');
       } else {
         partialBox.classList.add('hidden');
       }
     }
+
     if (stEl) {
       if (_sp17.processing) {
         stEl.textContent = !_sp17.whisperReady && _sp17.whisperPct > 0 && _sp17.whisperPct < 100
           ? `Đang khởi tạo AI nhận giọng nói thông minh (${_sp17.whisperPct}%)… chỉ tải 1 lần đầu!`
-          : 'Gia sư đang nghe & chấm câu nói của bạn…';
+          : 'Gia sư đang chấm câu nói & phản hồi bạn…';
       } else if (_sp17.recording) {
         const sec = Math.max(0, Math.floor((Date.now() - _sp17.recStartMs) / 1000));
         const mm = String(Math.floor(sec / 60)).padStart(2, '0');
         const ss = String(sec % 60).padStart(2, '0');
-        const heardVoice = _sp17.speechFrameCount > 2 ? ' • 🟢 Đã bắt rõ giọng bạn!' : ' • Hãy nói gần mic nhé…';
-        stEl.textContent = `Đang thu âm (${mm}:${ss})${heardVoice} Nói xong bấm Gửi.`;
+        const heardVoice = (_sp17.partialText || _sp17.speechFrameCount > 2)
+          ? ' • 🟢 Đang hiện chữ trực tiếp theo từng từ bạn nói!'
+          : ' • Mic đang mở, bạn nói từ nào sẽ hiện ngay từ nấy…';
+        stEl.textContent = `Đang nghe (${mm}:${ss})${heardVoice}`;
       } else {
-        stEl.textContent = 'Bấm mic rồi nói, nói xong bấm lần nữa để gửi.';
+        stEl.textContent = 'Bấm mic rồi nói — nói từ nào chữ hiện ngay từ nấy, xong bấm Gửi.';
       }
     }
     if (btn) {
@@ -705,10 +838,14 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   function releaseSp17MicHardware() {
     clearInterval(_sp17.secTimer);
     _sp17.secTimer = null;
+    clearInterval(_sp17.liveStreamTimer);
+    _sp17.liveStreamTimer = null;
+    clearTimeout(_sp17.srWatchdogTimer);
+    _sp17.srWatchdogTimer = null;
     if (_sp17.liveSr) {
       const s = _sp17.liveSr;
       _sp17.liveSr = null;
-      try { s.onresult = null; s.onerror = null; s.onend = null; s.stop(); } catch {}
+      try { s.onstart = null; s.onresult = null; s.onerror = null; s.onend = null; s.stop(); } catch {}
     }
     if (_sp17.workletNode) {
       try { _sp17.workletNode.port.onmessage = null; _sp17.workletNode.disconnect(); } catch {}
@@ -728,6 +865,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   }
 
   window.stopSp17AllCleanup = function () {
+    _sp17.sessionEpoch++;
     _sp17.recording = false;
     _sp17.processing = false;
     cancelAnimationFrame(_sp17.rafWaveId);
@@ -794,7 +932,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   };
 
   // =========================================================================
-  // 4. BẮT ĐẦU THU ÂM & CHỐT GỬI BẰNG MICRO SIÊU NHẠY V17
+  // 4. MICRO THỜI GIAN THỰC V18 — NÓI TỪ NÀO HIỆN NGAY TỪ NẤY ("HELLO" -> "HIPPO")
   // =========================================================================
   window.toggleSp17MicButton = async function () {
     if (!window.requireAuthForLearningV20('phòng Luyện Nói Gia Sư AI')) return;
@@ -808,6 +946,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   };
 
   window.cancelSp17Recording = function () {
+    _sp17.sessionEpoch++;
     _sp17.recording = false;
     _sp17.partialText = '';
     releaseSp17MicHardware();
@@ -816,166 +955,346 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     if (cancelBtn) cancelBtn.classList.add('hidden');
   };
 
-  async function startSp17Recording() {
-    stopSp17TutorAudio();
-    releaseSp17MicHardware();
+  // Luồng thu PCM 16kHz + truyền trực tiếp từng cụm từ ngắn sang Web Worker mỗi 340ms
+  async function startAudioWorkletAndLiveWorkerLoopV18(curEpoch) {
+    if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch || _sp17.stream) return true;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
 
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      notify('🔒 Trình duyệt chưa cho phép mở Micro! Hãy mở trang bằng HTTPS (Chrome / Cốc Cốc / Safari) nhé.');
-      return;
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      }
+    });
+
+    if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) {
+      stream.getTracks().forEach(t => { try { t.stop(); } catch {} });
+      return false;
     }
 
-    // Khởi động nạp sẵn mô hình AI nhận giọng nói ngay song song!
-    window.prewarmSmartWhisperV17().catch(() => {});
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!_sp17.audioCtx || _sp17.audioCtx.state === 'closed') {
+      _sp17.audioCtx = new AC();
+    }
+    if (_sp17.audioCtx.state === 'suspended') {
+      await _sp17.audioCtx.resume().catch(() => {});
+    }
+    const ctx = _sp17.audioCtx;
+    _sp17.stream = stream;
+    _sp17.rawSampleRate = ctx.sampleRate || 48000;
 
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
+    const src = ctx.createMediaStreamSource(stream);
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 85;
+
+    const presence = ctx.createBiquadFilter();
+    presence.type = 'peaking';
+    presence.frequency.value = 2400;
+    presence.Q.value = 0.9;
+    presence.gain.value = 4.2;
+
+    const preGain = ctx.createGain();
+    preGain.gain.value = 2.6;
+
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.72;
+    _sp17.freqBuf = new Uint8Array(analyser.frequencyBinCount);
+
+    const mute = ctx.createGain();
+    mute.gain.value = 0;
+
+    src.connect(hp);
+    hp.connect(presence);
+    presence.connect(preGain);
+    preGain.connect(analyser);
+
+    _sp17.srcNode = src;
+    _sp17.hpFilter = hp;
+    _sp17.presenceFilter = presence;
+    _sp17.preGain = preGain;
+    _sp17.analyser = analyser;
+    _sp17.muteNode = mute;
+
+    const onPcmBlock = (floatBlock) => {
+      if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch || !floatBlock || !floatBlock.length) return;
+      let sq = 0;
+      for (let i = 0; i < floatBlock.length; i++) sq += floatBlock[i] * floatBlock[i];
+      const rms = Math.sqrt(sq / floatBlock.length);
+      if (rms > _sp17.peakRms) _sp17.peakRms = rms;
+
+      const c16 = resampleTo16kV17(floatBlock, ctx.sampleRate);
+      _sp17.pcmChunks16k.push(c16);
+
+      if (rms > 0.0065) {
+        // Nếu trước đó đã ngắt hơi >= 0.42s và đã có từ nhận diện xong (VD "Hello") -> chốt cứng từ đó trước khi thu từ mới ("Hippo")!
+        if (_sp17.silenceAfterSpeech >= 16000 * 0.42 && _sp17.workerActiveText && !_sp17.workerBusy) {
+          _sp17.workerCommittedParts.push(_sp17.workerActiveText);
+          _sp17.workerActiveText = '';
+          _sp17.activePhraseChunks16k = [];
+          _sp17.dirtySpeechSamples = 0;
         }
-      });
-
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!_sp17.audioCtx || _sp17.audioCtx.state === 'closed') {
-        _sp17.audioCtx = new AC();
+        _sp17.speechFrameCount++;
+        _sp17.silenceAfterSpeech = 0;
+        _sp17.activePhraseChunks16k.push(c16);
+        _sp17.dirtySpeechSamples += c16.length;
+        // Giữ cửa sổ cụm từ đang nói gọn tối đa ~4.2s để tốc độ nhận diện từng từ luôn < 0.3s!
+        let winTotal = 0;
+        for (let k = _sp17.activePhraseChunks16k.length - 1; k >= 0; k--) {
+          winTotal += _sp17.activePhraseChunks16k[k].length;
+          if (winTotal > 16000 * 4.2 && k > 0) {
+            if (_sp17.workerActiveText) {
+              _sp17.workerCommittedParts.push(_sp17.workerActiveText);
+              _sp17.workerActiveText = '';
+            }
+            _sp17.activePhraseChunks16k = _sp17.activePhraseChunks16k.slice(k);
+            break;
+          }
+        }
+      } else if (_sp17.speechFrameCount > 2) {
+        _sp17.silenceAfterSpeech += c16.length;
+        if (_sp17.silenceAfterSpeech <= 16000 * 0.35) {
+          _sp17.activePhraseChunks16k.push(c16);
+        }
+        if (_sp17.autoSendOnSilence && _sp17.silenceAfterSpeech > 16000 * 2.1 && !_sp17.processing) {
+          finishSp17RecordingAndSend();
+        }
       }
-      if (_sp17.audioCtx.state === 'suspended') {
-        await _sp17.audioCtx.resume().catch(() => {});
+    };
+
+    let workletOk = false;
+    if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+      try {
+        if (!ctx._tamnWorkletLoadedV17) {
+          const blobUrl = URL.createObjectURL(new Blob([AUDIO_WORKLET_CODE_V17], { type: 'application/javascript' }));
+          try {
+            await ctx.audioWorklet.addModule(blobUrl);
+            ctx._tamnWorkletLoadedV17 = true;
+          } finally {
+            URL.revokeObjectURL(blobUrl);
+          }
+        }
+        const wn = new AudioWorkletNode(ctx, 'tamn-capture-v17');
+        wn.port.onmessage = (e) => onPcmBlock(e.data);
+        preGain.connect(wn);
+        wn.connect(mute);
+        mute.connect(ctx.destination);
+        _sp17.workletNode = wn;
+        workletOk = true;
+      } catch {}
+    }
+    if (!workletOk) {
+      const sp = ctx.createScriptProcessor(2048, 1, 1);
+      sp.onaudioprocess = (ev) => onPcmBlock(ev.inputBuffer.getChannelData(0));
+      preGain.connect(sp);
+      sp.connect(mute);
+      mute.connect(ctx.destination);
+      _sp17.scriptNode = sp;
+    }
+
+    // Vòng quét vi mô mỗi 240ms: dịch trực tiếp từng từ ngay khi bạn vừa phát âm xong từ đó!
+    clearInterval(_sp17.liveStreamTimer);
+    _sp17.liveStreamTimer = setInterval(async () => {
+      if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) return;
+      if (_sp17.srGotAnyResult && typeof window.__customLiveStreamSttV18 !== 'function') return;
+
+      if (
+        !_sp17.workerBusy &&
+        _sp17.dirtySpeechSamples < 1200 &&
+        _sp17.silenceAfterSpeech >= 16000 * 0.42 &&
+        _sp17.workerActiveText
+      ) {
+        _sp17.workerCommittedParts.push(_sp17.workerActiveText);
+        _sp17.workerActiveText = '';
+        _sp17.activePhraseChunks16k = [];
+        _sp17.dirtySpeechSamples = 0;
+        setLiveTranscriptWordsV18(_sp17.workerCommittedParts.join(' '));
+        return;
       }
-      const ctx = _sp17.audioCtx;
-      _sp17.stream = stream;
-      _sp17.rawSampleRate = ctx.sampleRate || 48000;
-      _sp17.pcmChunks16k = [];
-      _sp17.peakRms = 0;
-      _sp17.speechFrameCount = 0;
-      _sp17.silenceAfterSpeech = 0;
-      _sp17.liveSrFinals = [];
-      _sp17.liveSrInterim = '';
-      _sp17.partialText = '';
-      _sp17.recStartMs = Date.now();
-      _sp17.recording = true;
 
-      // Mạch lọc âm thanh phòng thu: Khử ù 85Hz + Tăng độ nét phụ âm tiếng Anh 2.4kHz + Pre-Gain 2.6×
-      const src = ctx.createMediaStreamSource(stream);
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 85;
+      if (_sp17.workerBusy || _sp17.dirtySpeechSamples < 1600 || !_sp17.activePhraseChunks16k.length) return;
 
-      const presence = ctx.createBiquadFilter();
-      presence.type = 'peaking';
-      presence.frequency.value = 2400;
-      presence.Q.value = 0.9;
-      presence.gain.value = 4.2;
+      _sp17.workerBusy = true;
+      _sp17.dirtySpeechSamples = 0;
+      const snapRaw = concatFloat32V17(_sp17.activePhraseChunks16k);
+      try {
+        const enh = enhanceAndTrimPcm16kV17(snapRaw);
+        if (enh.speechDetected && enh.pcm.length >= 1600 && _sp17.recording && _sp17.sessionEpoch === curEpoch) {
+          const topic = getActiveTopicV17();
+          const sess = getOrInitSp17Session(topic);
+          const lastTutor = [...sess.turns].reverse().find(x => x.role === 'assistant');
+          const rawTxt = await runWhisperChunkV18(enh.pcm, false);
+          if (_sp17.recording && _sp17.sessionEpoch === curEpoch && !_sp17.srGotAnyResult) {
+            const cleanPiece = smartPostProcessTranscriptV17(rawTxt, topic, (lastTutor && lastTutor.text) || '');
+            if (cleanPiece) {
+              if (_sp17.silenceAfterSpeech >= 16000 * 0.42 && _sp17.dirtySpeechSamples < 800) {
+                _sp17.workerCommittedParts.push(cleanPiece);
+                _sp17.workerActiveText = '';
+                _sp17.activePhraseChunks16k = [];
+                setLiveTranscriptWordsV18(_sp17.workerCommittedParts.join(' ').replace(/\s+/g, ' ').trim());
+              } else {
+                _sp17.workerActiveText = cleanPiece;
+                const combined = [..._sp17.workerCommittedParts, cleanPiece].join(' ').replace(/\s+/g, ' ').trim();
+                setLiveTranscriptWordsV18(combined);
+              }
+            }
+          }
+        }
+      } catch {} finally {
+        _sp17.workerBusy = false;
+      }
+    }, 240);
 
-      const preGain = ctx.createGain();
-      preGain.gain.value = 2.6;
+    return true;
+  }
 
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.72;
-      _sp17.freqBuf = new Uint8Array(analyser.frequencyBinCount);
+  function startNativeRealtimeSpeechV18(curEpoch, isMobileExclusive) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return false;
+    try {
+      const rec = new SR();
+      rec.lang = 'en-US';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
 
-      const mute = ctx.createGain();
-      mute.gain.value = 0;
+      rec.onstart = () => {
+        if (_sp17.sessionEpoch !== curEpoch) return;
+        _sp17.srStartedOk = true;
+        _sp17.srVoicePulse = 0.55;
+      };
 
-      src.connect(hp);
-      hp.connect(presence);
-      presence.connect(preGain);
-      preGain.connect(analyser);
+      rec.onsoundstart = rec.onspeechstart = () => {
+        if (_sp17.sessionEpoch !== curEpoch) return;
+        _sp17.speechFrameCount = Math.max(_sp17.speechFrameCount, 4);
+        _sp17.srVoicePulse = 0.95;
+      };
 
-      _sp17.srcNode = src;
-      _sp17.hpFilter = hp;
-      _sp17.presenceFilter = presence;
-      _sp17.preGain = preGain;
-      _sp17.analyser = analyser;
-      _sp17.muteNode = mute;
+      rec.onresult = (ev) => {
+        if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) return;
+        _sp17.srGotAnyResult = true;
+        _sp17.speechFrameCount = Math.max(_sp17.speechFrameCount, 6);
+        const turnParts = [];
+        for (let i = 0; i < ev.results.length; i++) {
+          const seg = String((ev.results[i][0] && ev.results[i][0].transcript) || '').trim();
+          if (seg) turnParts.push(seg);
+        }
+        _sp17.srCurrentTurnText = turnParts.join(' ').replace(/\s+/g, ' ').trim();
+        const fullLive = [..._sp17.srCommittedParts, _sp17.srCurrentTurnText].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        setLiveTranscriptWordsV18(fullLive);
+      };
 
-      const onPcmBlock = (floatBlock) => {
-        if (!_sp17.recording || !floatBlock || !floatBlock.length) return;
-        let sq = 0;
-        for (let i = 0; i < floatBlock.length; i++) sq += floatBlock[i] * floatBlock[i];
-        const rms = Math.sqrt(sq / floatBlock.length);
-        if (rms > _sp17.peakRms) _sp17.peakRms = rms;
+      rec.onerror = (ev) => {
+        if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) return;
+        const code = String((ev && ev.error) || '');
+        if (code === 'no-speech') return;
+        // Nếu trình duyệt (VD Cốc Cốc / WebView / ROM không có Google Speech) báo lỗi -> tự chuyển ngay sang Live Worker!
+        if (_sp17.liveSr === rec) {
+          _sp17.liveSr = null;
+          try { rec.onend = null; rec.stop(); } catch {}
+        }
+        if (isMobileExclusive && !_sp17.stream) {
+          startAudioWorkletAndLiveWorkerLoopV18(curEpoch).catch(() => {});
+        }
+      };
 
-        const c16 = resampleTo16kV17(floatBlock, ctx.sampleRate);
-        _sp17.pcmChunks16k.push(c16);
-
-        if (rms > 0.008) {
-          _sp17.speechFrameCount++;
-          _sp17.silenceAfterSpeech = 0;
-        } else if (_sp17.speechFrameCount > 4) {
-          _sp17.silenceAfterSpeech += c16.length;
-          if (_sp17.autoSendOnSilence && _sp17.silenceAfterSpeech > 16000 * 2.1 && !_sp17.processing) {
-            finishSp17RecordingAndSend();
+      rec.onend = () => {
+        if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch || _sp17.liveSr !== rec) return;
+        // Giữ lại các từ đã nói ở nhịp trước (VD "hello") rồi tự nối tiếp mượt mà để đón từ tiếp theo ("Hippo")!
+        if (_sp17.srCurrentTurnText) {
+          _sp17.srCommittedParts.push(_sp17.srCurrentTurnText);
+          _sp17.srCurrentTurnText = '';
+        }
+        try {
+          rec.start();
+        } catch {
+          if (isMobileExclusive && !_sp17.stream) {
+            startAudioWorkletAndLiveWorkerLoopV18(curEpoch).catch(() => {});
           }
         }
       };
 
-      // Ưu tiên AudioWorklet mượt không nghẽn luồng giao diện, tự động lùi về ScriptProcessor nếu trình duyệt cũ
-      let workletOk = false;
-      if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
-        try {
-          if (!ctx._tamnWorkletLoadedV17) {
-            const blobUrl = URL.createObjectURL(new Blob([AUDIO_WORKLET_CODE_V17], { type: 'application/javascript' }));
-            try {
-              await ctx.audioWorklet.addModule(blobUrl);
-              ctx._tamnWorkletLoadedV17 = true;
-            } finally {
-              URL.revokeObjectURL(blobUrl);
-            }
-          }
-          const wn = new AudioWorkletNode(ctx, 'tamn-capture-v17');
-          wn.port.onmessage = (e) => onPcmBlock(e.data);
-          preGain.connect(wn);
-          wn.connect(mute);
-          mute.connect(ctx.destination);
-          _sp17.workletNode = wn;
-          workletOk = true;
-        } catch {}
-      }
-      if (!workletOk) {
-        const sp = ctx.createScriptProcessor(2048, 1, 1);
-        sp.onaudioprocess = (ev) => onPcmBlock(ev.inputBuffer.getChannelData(0));
-        preGain.connect(sp);
-        sp.connect(mute);
-        mute.connect(ctx.destination);
-        _sp17.scriptNode = sp;
-      }
+      rec.start();
+      _sp17.liveSr = rec;
 
-      // Trên Máy tính Chrome / Edge / Safari (không phải Cốc Cốc và không phải Android nơi 2 API tranh chấp phần cứng Mic):
-      // bật song song WebSpeech để vừa thấy chữ nhảy trực tiếp vừa có bản thu Studio dự phòng 100%!
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
-      const isNonGoogle = /\bcoc_coc|coccoc|brave|vivaldi|duckduckgo|ucbrowser|opr\/|opera\b/i.test(navigator.userAgent || '');
-      if (SR && !isMobile && !isNonGoogle && typeof window.__customSpeakingSttV17 !== 'function') {
-        try {
-          const rec = new SR();
-          rec.lang = 'en-US';
-          rec.continuous = true;
-          rec.interimResults = true;
-          rec.onresult = (ev) => {
-            const parts = [];
-            for (let i = 0; i < ev.results.length; i++) {
-              const t = String((ev.results[i][0] && ev.results[i][0].transcript) || '').trim();
-              if (t) parts.push(t);
+      if (isMobileExclusive) {
+        clearTimeout(_sp17.srWatchdogTimer);
+        _sp17.srWatchdogTimer = setTimeout(() => {
+          if (_sp17.recording && _sp17.sessionEpoch === curEpoch && !_sp17.srStartedOk && !_sp17.stream) {
+            if (_sp17.liveSr) {
+              try { _sp17.liveSr.onend = null; _sp17.liveSr.stop(); } catch {}
+              _sp17.liveSr = null;
             }
-            _sp17.partialText = parts.join(' ').replace(/\s+/g, ' ').trim();
-            updateComposerStatusOnlyV17();
-          };
-          rec.onerror = () => {};
-          rec.start();
-          _sp17.liveSr = rec;
-        } catch {}
+            startAudioWorkletAndLiveWorkerLoopV18(curEpoch).catch(() => {});
+          }
+        }, 1600);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function startSp17Recording() {
+    stopSp17TutorAudio();
+    releaseSp17MicHardware();
+
+    const curEpoch = ++_sp17.sessionEpoch;
+    _sp17.pcmChunks16k = [];
+    _sp17.activePhraseChunks16k = [];
+    _sp17.dirtySpeechSamples = 0;
+    _sp17.workerCommittedParts = [];
+    _sp17.workerActiveText = '';
+    _sp17.workerBusy = false;
+    _sp17.srStartedOk = false;
+    _sp17.srGotAnyResult = false;
+    _sp17.srCommittedParts = [];
+    _sp17.srCurrentTurnText = '';
+    _sp17.srVoicePulse = 0.25;
+    _sp17.peakRms = 0;
+    _sp17.speechFrameCount = 0;
+    _sp17.silenceAfterSpeech = 0;
+    _sp17.liveSrFinals = [];
+    _sp17.liveSrInterim = '';
+    _sp17.partialText = '';
+    _sp17.recStartMs = Date.now();
+    _sp17.recording = true;
+
+    window.prewarmSmartWhisperV17().catch(() => {});
+
+    const ua = navigator.userAgent || '';
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    const isNonGoogle = /\bcoc_coc|coccoc|brave|vivaldi|duckduckgo|ucbrowser|opr\/|opera|firefox\b/i.test(ua);
+    const hasCustomMock = typeof window.__customSpeakingSttV17 === 'function' || typeof window.__customLiveStreamSttV18 === 'function';
+
+    try {
+      if (SR && isMobile && !isNonGoogle && !hasCustomMock) {
+        // Trên Chrome Android / Safari iOS: mở trực tiếp SpeechRecognition độc quyền Mic -> chữ nhảy <0.04s từng từ!
+        const okSr = startNativeRealtimeSpeechV18(curEpoch, true);
+        if (!okSr) {
+          const okStream = await startAudioWorkletAndLiveWorkerLoopV18(curEpoch);
+          if (!okStream) throw new Error('mic_unavailable');
+        }
+      } else {
+        // Trên Máy tính & Cốc Cốc Android/PC: mở mạch thu Studio 16kHz + Live Worker 320ms (+ Native SR song song trên Chrome PC!)
+        const okStream = await startAudioWorkletAndLiveWorkerLoopV18(curEpoch);
+        if (!okStream && !(SR && startNativeRealtimeSpeechV18(curEpoch, true))) {
+          throw new Error('mic_unavailable');
+        }
+        if (SR && !isMobile && !isNonGoogle && !hasCustomMock) {
+          startNativeRealtimeSpeechV18(curEpoch, false);
+        }
       }
 
       clearInterval(_sp17.secTimer);
       _sp17.secTimer = setInterval(() => {
         if (!_sp17.recording) { clearInterval(_sp17.secTimer); return; }
         updateComposerStatusOnlyV17();
-      }, 400);
+      }, 350);
 
       const cancelBtn = document.getElementById('sp17-cancel-rec-btn');
       if (cancelBtn) cancelBtn.classList.remove('hidden');
@@ -991,13 +1310,18 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
 
   async function finishSp17RecordingAndSend() {
     if (!_sp17.recording || _sp17.processing) return;
+    const finishEpoch = ++_sp17.sessionEpoch;
     _sp17.recording = false;
     _sp17.processing = true;
     const cancelBtn = document.getElementById('sp17-cancel-rec-btn');
     if (cancelBtn) cancelBtn.classList.add('hidden');
 
-    const desktopSrText = String(_sp17.partialText || '').trim();
+    const alreadyLiveText = String(_sp17.partialText || '').trim();
+    const hadUnflushedTail = _sp17.dirtySpeechSamples >= 1800 && !_sp17.srGotAnyResult;
+    const activeTailRaw = concatFloat32V17(_sp17.activePhraseChunks16k);
+    const committedSoFar = [..._sp17.workerCommittedParts];
     const rawAllPcm = concatFloat32V17(_sp17.pcmChunks16k);
+
     releaseSp17MicHardware();
     updateComposerStatusOnlyV17();
 
@@ -1007,7 +1331,6 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     const lastQuestion = (lastTutor && lastTutor.text) || '';
 
     try {
-      // Cho phép hook kiểm thử E2E hoặc tiền xử lý âm thanh Studio
       if (typeof window.__customSpeakingSttV17 === 'function') {
         const mockTxt = await window.__customSpeakingSttV17(rawAllPcm, topic, lastQuestion);
         _sp17.processing = false;
@@ -1021,9 +1344,25 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       }
 
       const enhanced = enhanceAndTrimPcm16kV17(rawAllPcm);
-      const wavBlob = encodeFloat32ToWavBlobV17(enhanced.pcm.length ? enhanced.pcm : rawAllPcm);
+      const wavBlob = rawAllPcm.length >= 800
+        ? encodeFloat32ToWavBlobV17(enhanced.pcm.length ? enhanced.pcm : rawAllPcm)
+        : null;
 
-      if (!enhanced.speechDetected && !desktopSrText) {
+      let recognized = alreadyLiveText;
+
+      // Nếu người dùng vừa nói thêm 1 từ sát nút bấm Gửi trên Cốc Cốc -> chỉ dịch nhanh phần đuôi 0.5s đó!
+      if (hadUnflushedTail && activeTailRaw.length >= 1600) {
+        const tailEnh = enhanceAndTrimPcm16kV17(activeTailRaw);
+        if (tailEnh.speechDetected && tailEnh.pcm.length >= 1600) {
+          const tailTxt = await runWhisperChunkV18(tailEnh.pcm, true);
+          const cleanTail = smartPostProcessTranscriptV17(tailTxt, topic, lastQuestion);
+          if (cleanTail) {
+            recognized = [...committedSoFar, cleanTail].join(' ').replace(/\s+/g, ' ').trim();
+          }
+        }
+      }
+
+      if (!recognized && !enhanced.speechDetected) {
         _sp17.processing = false;
         _sp17.partialText = '';
         updateComposerStatusOnlyV17();
@@ -1031,28 +1370,12 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         return;
       }
 
-      let recognized = '';
-
-      // Tầng 1: Nếu trên Desktop Chrome đã có kết quả WebSpeech rõ ràng
-      if (desktopSrText && desktopSrText.length >= 1) {
-        recognized = desktopSrText;
-      }
-
-      // Tầng 2: Nếu có Gemini API Key -> nhận diện Multimodal WAV cực chuẩn (<0.7s)
       if (!recognized && wavBlob) {
         recognized = await tryGeminiMultimodalSttV17(wavBlob, topic, lastQuestion);
       }
 
-      // Tầng 3: AI Neural Whisper Đa Ngôn Ngữ chạy trực tiếp ngay trên máy (Cốc Cốc Android / PC / iOS 100% không cần Key!)
       if (!recognized && enhanced.pcm.length >= 1600) {
-        const pipe = await window.prewarmSmartWhisperV17();
-        const resEn = await pipe(enhanced.pcm, {
-          language: 'english',
-          task: 'transcribe',
-          chunk_length_s: 20,
-          stride_length_s: 3
-        });
-        let rawWhisper = typeof resEn === 'string' ? resEn : ((resEn && resEn.text) || '');
+        const rawWhisper = await runWhisperChunkV18(enhanced.pcm, true);
         recognized = smartPostProcessTranscriptV17(rawWhisper, topic, lastQuestion);
       } else if (recognized) {
         recognized = smartPostProcessTranscriptV17(recognized, topic, lastQuestion);
@@ -1069,10 +1392,12 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
 
       await handleSpokenUserSubmissionV17(recognized, wavBlob);
     } catch (err) {
-      _sp17.processing = false;
-      _sp17.partialText = '';
-      updateComposerStatusOnlyV17();
-      notify('⚠️ Không nhận diện được đoạn âm thanh vừa rồi — bạn hãy bấm Bấm để nói thử lại hoặc gõ câu trả lời nhé!');
+      if (_sp17.sessionEpoch === finishEpoch) {
+        _sp17.processing = false;
+        _sp17.partialText = '';
+        updateComposerStatusOnlyV17();
+        notify('⚠️ Không nhận diện được đoạn âm thanh vừa rồi — bạn hãy bấm Bấm để nói thử lại hoặc gõ câu trả lời nhé!');
+      }
     }
   }
 
@@ -1933,12 +2258,22 @@ Return JSON ONLY with keys:
             </div>
           </div>
 
-          <!-- Hộp điều khiển Micro dưới đáy chuẩn luyennguphap.com (KHÔNG CÓ -2 💎!) -->
+          <!-- Hộp điều khiển Micro dưới đáy chuẩn luyennguphap.com (KHÔNG CÓ -2 💎! Nói từ nào hiện ngay từ nấy!) -->
           <div class="sp-chat-composer">
+            <div id="sp17-live-words-panel" class="${_sp17.recording ? '' : 'hidden '}mb-2 p-2.5 sm:p-3 rounded-2xl bg-emerald-50/90 border-2 border-emerald-400/80 shadow-xs space-y-1">
+              <div class="flex items-center justify-between gap-2 text-[11px] font-black text-emerald-800">
+                <span class="flex items-center gap-1.5">
+                  <span class="inline-block w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                  <span>VĂN BẢN NHẬN DIỆN TRỰC TIẾP (NÓI TỪ NÀO HIỆN TỪ NẤY):</span>
+                </span>
+              </div>
+              <div id="sp17-live-words-text" class="min-h-6 text-xs sm:text-sm font-extrabold text-slate-900 leading-relaxed break-words"></div>
+            </div>
+
             <div class="sp-chat-composer-row">
               <div class="sp-chat-composer-main">
                 <div class="flex items-center justify-between gap-2">
-                  <p id="sp17-status-lbl" class="sp-tutor-status">Bấm mic rồi nói, nói xong bấm lần nữa để gửi.</p>
+                  <p id="sp17-status-lbl" class="sp-tutor-status">Bấm mic rồi nói — nói từ nào chữ hiện ngay từ nấy, xong bấm Gửi.</p>
                   <button id="sp17-cancel-rec-btn" type="button" onclick="cancelSp17Recording()" class="${_sp17.recording ? '' : 'hidden '}px-2.5 py-1 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-extrabold cursor-pointer shrink-0">✕ Hủy</button>
                 </div>
                 <canvas id="sp-voice-canvas" class="sp-voice-bars"></canvas>
@@ -1951,7 +2286,7 @@ Return JSON ONLY with keys:
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-slate-500">
-              <span>🎙️ Khuếch đại giọng nhỏ tự động 16× • Hỗ trợ Cốc Cốc, Chrome, Safari</span>
+              <span>🎙️ Hiện chữ trực tiếp từng từ khi nói • Khuếch đại 16× • Chrome, Cốc Cốc, Safari</span>
               <button type="button" onclick="document.getElementById('sp17-type-form')?.classList.toggle('hidden')" class="font-bold text-indigo-600 hover:underline cursor-pointer">⌨️ Không tiện bật mic? Gõ câu nói tại đây</button>
             </div>
 

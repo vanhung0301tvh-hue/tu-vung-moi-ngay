@@ -49,7 +49,7 @@ function getAtlasPartWords(topic, partNo) {
 // LOGO & LINH VẬT HÀ MÃ MẶC ĐỒ BÒ SỮA (SVG)
 // =========================================================================
 function hippoCowSvg(cls = 'w-full h-full') {
-  return `<img src="mascot-hippo-cow.webp?v=17.1" alt="Linh vật Bé Hà Mã Bò Sữa" class="${cls} rounded-full object-cover select-none" style="display:block;" draggable="false" />`;
+  return `<img src="mascot-hippo-cow.webp?v=18.0" alt="Linh vật Bé Hà Mã Bò Sữa" class="${cls} rounded-full object-cover select-none" style="display:block;" draggable="false" />`;
 }
 
 // =========================================================================
@@ -1980,6 +1980,10 @@ function closeModal(id) { document.getElementById(id)?.classList.add('hidden'); 
 function cleanup() {
   state.rafs.forEach(id => cancelAnimationFrame(id));
   state.rafs = [];
+  if (window._activeBatchSessV18 && window._activeBatchSessV18.gameId !== state.nav) {
+    try { window._activeBatchSessV18.cleanup(); } catch {}
+    window._activeBatchSessV18 = null;
+  }
   if (state.nav !== 'lounge') {
     if (typeof window.leaveLoungeAndCleanupV15 === 'function') {
       try { window.leaveLoungeAndCleanupV15(); } catch {}

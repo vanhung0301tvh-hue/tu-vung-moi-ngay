@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <!-- TAMN_BUILD:17.1 -->
+  <!-- TAMN_BUILD:18.0 -->
   <script>
     (function () {
       var h = location.hostname;
@@ -15,7 +15,7 @@
           .then(function () { location.replace('https://' + location.host + location.pathname + location.search + location.hash); })
           .catch(function () {});
       }
-      var curBuild = '17.1';
+      var curBuild = '18.0';
       try {
         if ('caches' in window && localStorage.getItem('tamn_cache_purged_v') !== curBuild) {
           localStorage.setItem('tamn_cache_purged_v', curBuild);
@@ -44,14 +44,72 @@
         .catch(function () {});
     })();
   </script>
+  <title>Tiếng Anh Mỗi Ngày — Học 5 Kỹ Năng AI Chấm • Ôn Ngắt Quãng SRS • IELTS • TOEIC • THPT</title>
+  <meta name="description" content="Tiếng Anh Mỗi Ngày (tienganhmoingay.online) — Nền tảng học Từ vựng Ôn tập ngắt quãng (SRS), Nghe, Nói Live Mic AI, Đọc, Viết, Ngữ pháp & 30 Game Từ Vựng cùng Bé Hà Mã Bò Sữa." />
+  <meta name="application-name" content="Tiếng Anh Mỗi Ngày" />
+  <link rel="canonical" href="https://tienganhmoingay.online/" />
   <meta name="theme-color" content="#0f766e" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Tiếng Anh Mỗi Ngày" />
-  <link rel="manifest" href="manifest.json?v=17.1" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=17.1" />
-  <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png?v=17.1" />
+
+  <!-- Chuẩn Logo Google Search (bội số 48x48px tại URL gốc ổn định không đổi query) -->
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+  <link rel="icon" type="image/png" sizes="144x144" href="/favicon-144x144.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.json?v=18.0" />
+
+  <!-- Open Graph & Social Brand Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Tiếng Anh Mỗi Ngày" />
+  <meta property="og:title" content="Tiếng Anh Mỗi Ngày — Học 5 Kỹ Năng AI • Ôn Ngắt Quãng SRS • IELTS • TOEIC • THPT" />
+  <meta property="og:description" content="Học Từ vựng Ôn tập ngắt quãng (SRS), Luyện Nói Live Mic hiện chữ từng từ, Nghe, Đọc, Viết AI chấm & 30 Game Từ Vựng cùng Bé Hà Mã Bò Sữa." />
+  <meta property="og:url" content="https://tienganhmoingay.online/" />
+  <meta property="og:image" content="https://tienganhmoingay.online/og-banner.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Tiếng Anh Mỗi Ngày — Học 5 Kỹ Năng AI Chấm" />
+  <meta name="twitter:image" content="https://tienganhmoingay.online/og-banner.png" />
+
+  <!-- Cấu trúc dữ liệu JSON-LD chính thức để Google hiển thị Tên Web & Logo Bé Hà Mã Bò Sữa -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://tienganhmoingay.online/#website",
+        "url": "https://tienganhmoingay.online/",
+        "name": "Tiếng Anh Mỗi Ngày",
+        "alternateName": ["tienganhmoingay.online", "Từ Vựng Mỗi Ngày", "TAMN"],
+        "inLanguage": "vi-VN"
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://tienganhmoingay.online/#organization",
+        "name": "Tiếng Anh Mỗi Ngày",
+        "url": "https://tienganhmoingay.online/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://tienganhmoingay.online/icon-512.png",
+          "contentUrl": "https://tienganhmoingay.online/icon-512.png",
+          "width": 512,
+          "height": 512,
+          "caption": "Logo Bé Hà Mã Bò Sữa — Tiếng Anh Mỗi Ngày"
+        },
+        "image": "https://tienganhmoingay.online/og-banner.png"
+      }
+    ]
+  }
+  </script>
+
   <script>
     window._deferredPwaPrompt = null;
     window.addEventListener('beforeinstallprompt', function (e) {
@@ -70,28 +128,27 @@
         var jobs = [];
         regs.forEach(function (r) {
           var sUrl = (r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || '';
-          if (sUrl && sUrl.indexOf('v=17.1') === -1) {
+          if (sUrl && sUrl.indexOf('v=18.0') === -1) {
             hadLegacy = true;
             jobs.push(r.unregister());
           }
         });
         Promise.all(jobs).finally(function () {
-          navigator.serviceWorker.register('sw.js?v=17.1', { updateViaCache: 'none' }).then(function (reg) {
+          navigator.serviceWorker.register('sw.js?v=18.0', { updateViaCache: 'none' }).then(function (reg) {
             try { reg.update(); } catch (e) {}
-            if (hadLegacy && sessionStorage.getItem('tamn_sw_upgraded_17_1') !== '1') {
-              sessionStorage.setItem('tamn_sw_upgraded_17_1', '1');
-              location.replace(location.pathname + '?v=17.1' + location.hash);
+            if (hadLegacy && sessionStorage.getItem('tamn_sw_upgraded_18_0') !== '1') {
+              sessionStorage.setItem('tamn_sw_upgraded_18_0', '1');
+              location.replace(location.pathname + '?v=18.0' + location.hash);
             }
           }).catch(function () {});
         });
       }).catch(function () {
-        navigator.serviceWorker.register('sw.js?v=17.1', { updateViaCache: 'none' }).catch(function () {});
+        navigator.serviceWorker.register('sw.js?v=18.0', { updateViaCache: 'none' }).catch(function () {});
       });
     }
   </script>
-  <title>Tiếng Anh Mỗi Ngày — Học 5 Kỹ Năng AI Chấm • IELTS • TOEIC • THPT</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="style.css?v=17.1" />
+  <link rel="stylesheet" href="style.css?v=18.0" />
 </head>
 <body class="antialiased m-0 p-0">
   <!-- Hidden Background Audio & YouTube Music Engine -->
@@ -534,24 +591,25 @@
     </div>
   </div>
 
-  <!-- Scripts at root with ?v=17.1 cache-busting for Vercel & GitHub Pages -->
+  <!-- Scripts at root with ?v=18.0 cache-busting for Vercel & GitHub Pages -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="config.js?v=17.1"></script>
-  <script src="data.js?v=17.1"></script>
-  <script src="listening_lnp.js?v=17.1"></script>
-  <script src="movies_listening_v14.js?v=17.1"></script>
-  <script src="grammar_lnp.js?v=17.1"></script>
-  <script src="seed_quizzes_lnp.js?v=17.1"></script>
-  <script src="app.js?v=17.1"></script>
-  <script src="cloud_sync_v13.js?v=17.1"></script>
-  <script src="ai_hydrogen_v13.js?v=17.1"></script>
-  <script src="reading_lnp_v13.js?v=17.1"></script>
-  <script src="games_arcade_v13.js?v=17.1"></script>
-  <script src="grammar_home_v13.js?v=17.1"></script>
-  <script src="writing_v13.js?v=17.1"></script>
-  <script src="listening_admin_v14.js?v=17.1"></script>
-  <script src="speaking_lnp_v17.js?v=17.1"></script>
-  <script src="lounge_ometv_v15.js?v=17.1"></script>
+  <script src="config.js?v=18.0"></script>
+  <script src="data.js?v=18.0"></script>
+  <script src="listening_lnp.js?v=18.0"></script>
+  <script src="movies_listening_v14.js?v=18.0"></script>
+  <script src="grammar_lnp.js?v=18.0"></script>
+  <script src="seed_quizzes_lnp.js?v=18.0"></script>
+  <script src="app.js?v=18.0"></script>
+  <script src="cloud_sync_v13.js?v=18.0"></script>
+  <script src="ai_hydrogen_v13.js?v=18.0"></script>
+  <script src="reading_lnp_v13.js?v=18.0"></script>
+  <script src="games_luyentu_srs_v18.js?v=18.0"></script>
+  <script src="games_arcade_v13.js?v=18.0"></script>
+  <script src="grammar_home_v13.js?v=18.0"></script>
+  <script src="writing_v13.js?v=18.0"></script>
+  <script src="listening_admin_v14.js?v=18.0"></script>
+  <script src="speaking_lnp_v17.js?v=18.0"></script>
+  <script src="lounge_ometv_v15.js?v=18.0"></script>
 </body>
 </html>
