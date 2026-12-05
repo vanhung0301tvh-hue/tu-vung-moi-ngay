@@ -200,26 +200,6 @@
       return dedupeWordsV18(getRawSourceWords(fallbackKey));
     }
     let raw = dedupeWordsV18(getRawSourceWords(sk));
-    // Nếu là phần chủ đề 25 từ mà có từ trùng khiến < 25 từ, bù thêm từ cùng CEFR để đủ đúng 25 từ khác nhau!
-    if (String(sk).startsWith('atlas:') && raw.length < 25 && typeof ATLAS_TOPICS !== 'undefined') {
-      const slug = String(sk).split(':')[1];
-      const topic = ATLAS_TOPICS.find(t => t.slug === slug);
-      const pool = (topic && REAL_WORDS_BY_CEFR && REAL_WORDS_BY_CEFR[topic.cefr]) || [];
-      const seen = new Set(raw.map(normWordKeyV18));
-      for (const entry of pool) {
-        if (raw.length >= 25) break;
-        const wk = String(entry[0] || '').trim().toLowerCase();
-        if (!wk || seen.has(wk)) continue;
-        seen.add(wk);
-        raw.push({
-          word: entry[0],
-          ipa: entry[1],
-          pos: entry[2],
-          meaning: entry[3],
-          ex: `Example with "${entry[0]}" (${(topic && topic.name) || 'Vocabulary'}).`
-        });
-      }
-    }
     if (state.excludeMemorized && state.excludedWords) {
       const nonEx = raw.filter(w => !state.excludedWords[normWordKeyV18(w)]);
       if (nonEx.length >= 1) raw = nonEx;
@@ -839,12 +819,22 @@
       (!searchQ || (g.name + ' ' + g.desc).toLowerCase().includes(searchQ))
     );
 
-    const cefrMap = { IELTS: ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'], TOEIC: ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1'], THPT: ['ALL', 'A1', 'A2', 'B1', 'B2'], GENERAL: ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'] };
-    const cefrs = cefrMap[state.gmTrack] || ['ALL'];
+    const trackTabs = (typeof BIBUNG_TRACK_TABS !== 'undefined' && Array.isArray(BIBUNG_TRACK_TABS) && BIBUNG_TRACK_TABS.length)
+      ? BIBUNG_TRACK_TABS
+      : [
+          { id: 'IELTS', label: '🌍 IELTS', cefrs: ['ALL', 'B1', 'B2', 'C1'] },
+          { id: 'TOEIC', label: '💼 TOEIC & ETS', cefrs: ['ALL', 'A2', 'B1', 'B2'] },
+          { id: 'THPT', label: '🎓 THPT & SGK', cefrs: ['ALL', 'A1', 'A2', 'B1', 'B2'] }
+        ];
+    if (!trackTabs.some(tb => tb.id === state.gmTrack)) state.gmTrack = trackTabs[0].id;
+    const activeTabObj = trackTabs.find(tb => tb.id === state.gmTrack) || trackTabs[0];
+    const cefrs = activeTabObj.cefrs || ['ALL'];
+    if (!cefrs.includes(state.gmCefr)) state.gmCefr = 'ALL';
+
     const topicFilterQ = (state.gmLtTopicSearch || '').trim().toLowerCase();
     let topicList = ATLAS_TOPICS.filter(t => t.track === state.gmTrack && (state.gmCefr === 'ALL' || t.cefr === state.gmCefr));
     if (topicFilterQ) {
-      const qHits = ATLAS_TOPICS.filter(t => (t.name + ' ' + t.slug).toLowerCase().includes(topicFilterQ));
+      const qHits = ATLAS_TOPICS.filter(t => (t.name + ' ' + (t.bibungCat || '') + ' ' + t.slug).toLowerCase().includes(topicFilterQ));
       if (qHits.length > 0) topicList = qHits;
     }
     const curTopic = ATLAS_TOPICS.find(t => t.slug === state.gmTopicSlug) || topicList[0] || ATLAS_TOPICS[0];
@@ -870,7 +860,7 @@
               <label class="block text-xs sm:text-[13px] font-bold text-slate-600">Bộ từ vựng</label>
               <select onchange="changeLtSourceSelectV18(this.value)"
                 class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 hover:bg-white border border-slate-200 focus:border-teal-500 text-xs sm:text-sm font-extrabold text-slate-900 outline-none transition">
-                <option value="roadmap" ${curSourceMode === 'roadmap' ? 'selected' : ''}>📚 Chủ đề Lộ trình (${curTopic ? curTopic.name : '25 từ/phần'})</option>
+                <option value="roadmap" ${curSourceMode === 'roadmap' ? 'selected' : ''}>📚 Chủ đề Bibung (${curTopic ? curTopic.name : 'Từ vựng'})</option>
                 <option value="learned" ${curSourceMode === 'learned' ? 'selected' : ''}>✅ Toàn bộ từ đã học (${getLearnedWordsList().length} từ)</option>
                 <option value="myvocab" ${curSourceMode === 'myvocab' ? 'selected' : ''}>⭐ Sổ từ cá nhân (${getPersonalWordsList().length} từ)</option>
                 <option value="srs_due" ${curSourceMode === 'srs_due' ? 'selected' : ''}>🔄 Từ cần Ôn ngắt quãng SRS (${srsStats.dueCount} từ đến hạn)</option>
@@ -920,7 +910,7 @@
             </div>
           </div>
 
-          <!-- Bộ chọn chi tiết Chủ đề Lộ trình (283 chủ đề × 25 từ/phần, có ô tìm nhanh "Thể thao"...) -->
+          <!-- Bộ chọn chi tiết Chủ đề Từ Vựng Bibung (đủ 8 chuyên mục × 25 từ/phần) -->
           ${curSourceMode === 'roadmap' ? `
             <div class="pt-3 border-t border-slate-100 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -930,32 +920,33 @@
                 </div>
                 <input type="text" value="${escapeHtml(state.gmLtTopicSearch || '')}"
                   oninput="quickSelectSportOrSearchTopicV18(this.value)"
-                  placeholder="🔍 Gõ tìm nhanh chủ đề (VD: Thể thao, Du lịch, Công nghệ...)"
-                  class="w-full sm:w-72 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:border-teal-500" />
+                  placeholder="🔍 Tìm trong ${ATLAS_TOPICS.length.toLocaleString('vi-VN')} chủ đề Bibung (Sports, IELTS, Oxford...)"
+                  class="w-full sm:w-80 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:border-teal-500" />
               </div>
 
               <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                 <div>
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">1️⃣ Lộ trình</label>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">1️⃣ Danh mục Bibung (${trackTabs.length} nhóm)</label>
                   <select onchange="state.gmTrack=this.value;state.gmCefr='ALL';state.gmLtTopicSearch='';syncGmSource();render()" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold">
-                    <option value="IELTS" ${state.gmTrack === 'IELTS' ? 'selected' : ''}>🌍 IELTS A1–C2 (108 Chủ đề)</option>
-                    <option value="TOEIC" ${state.gmTrack === 'TOEIC' ? 'selected' : ''}>💼 TOEIC A1–C1 (55 Chủ đề)</option>
-                    <option value="THPT" ${state.gmTrack === 'THPT' ? 'selected' : ''}>🎓 THPT A1–B2 (84 Chủ đề)</option>
-                    <option value="GENERAL" ${state.gmTrack === 'GENERAL' ? 'selected' : ''}>📚 Đa lĩnh vực (36 Chủ đề)</option>
+                    ${trackTabs.map(tb => {
+                      const cnt = ATLAS_TOPICS.filter(t => t.track === tb.id).length;
+                      return `<option value="${tb.id}" ${state.gmTrack === tb.id ? 'selected' : ''}>${escapeHtml(tb.label)} (${cnt} CĐ)</option>`;
+                    }).join('')}
                   </select>
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-500 mb-1">2️⃣ Chủ đề (${topicList.length} chủ đề)</label>
                   <select onchange="state.gmTopicSlug=this.value;state.gmPart=1;syncGmSource();render()" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold">
-                    ${topicList.map(t => `<option value="${t.slug}" ${t.slug === state.gmTopicSlug ? 'selected' : ''}>${escapeHtml(t.name)} (${t.parts} phần)</option>`).join('')}
+                    ${topicList.map(t => `<option value="${t.slug}" ${t.slug === state.gmTopicSlug ? 'selected' : ''}>${escapeHtml(t.name)} (${t.words} từ)</option>`).join('')}
                   </select>
                 </div>
                 <div>
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">3️⃣ Phần bài học (25 từ/phần)</label>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">3️⃣ Phần bài học (tối đa 25 từ/phần)</label>
                   <select onchange="state.gmPart=Number(this.value)||1;syncGmSource();render()" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono font-bold">
                     ${Array.from({ length: Math.min((curTopic && curTopic.parts) || 1, 60) }, (_, i) => {
                       const p = i + 1;
-                      return `<option value="${p}" ${state.gmPart === p ? 'selected' : ''}>Phần ${p} (25 từ vựng)</option>`;
+                      const cntInP = curTopic ? Math.max(0, Math.min(25, (curTopic.words || 0) - i * 25)) : 25;
+                      return `<option value="${p}" ${state.gmPart === p ? 'selected' : ''}>Phần ${p} (${cntInP} từ)</option>`;
                     }).join('')}
                   </select>
                 </div>

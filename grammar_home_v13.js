@@ -663,7 +663,8 @@
       { nav: 'reading', icon: '📚', name: 'Luyện Đọc Toàn Diện', stat: '5.520+ Báo & Đề thi', desc: 'Song ngữ • THPT • A1-A2 • TOEIC • IELTS Split-Pane', grad: 'from-amber-500 to-orange-600', done: Object.keys(state.completedItems.reading || {}).length },
       { nav: 'writing', icon: '✍️', name: 'Luyện Viết IELTS & Dịch', stat: '540+ Đề + 120 Paraphrase', desc: 'Biểu đồ trực quan • Dịch theo Band • Viết từng đoạn', grad: 'from-purple-500 to-pink-600', done: Object.keys(state.completedItems.writing || {}).length },
       { nav: 'grammar', icon: '📐', name: 'Lộ Trình Ngữ Pháp', stat: '18 Lộ trình • 180.000+ câu', desc: 'Destination B1/B2/C1 • TOEIC • THPT • Giải thích chi tiết', grad: 'from-rose-500 to-red-600', done: Object.keys(state.completedItems.grammar || {}).length },
-      { nav: 'vocab', icon: '🌱', name: 'Từ Vựng & Lộ Trình CEFR', stat: `283 Chủ đề (${totalWords.toLocaleString('vi-VN')} từ)`, desc: 'Flashcard IPA • Lặp lại ngắt quãng • Sổ từ cá nhân', grad: 'from-emerald-500 to-cyan-600', done: (state.learnedWords || []).length }
+      { nav: 'vocab', icon: '🌱', name: 'Từ Vựng & Lộ Trình Bibung', stat: `${typeof ATLAS_TOPICS !== 'undefined' ? ATLAS_TOPICS.length.toLocaleString('vi-VN') : 1599} Chủ đề (${totalWords.toLocaleString('vi-VN')} từ)`, desc: 'Toàn bộ kho từ bibung.com • Phát âm bản xứ • SRS & Sổ từ', grad: 'from-emerald-500 to-cyan-600', done: (state.learnedWords || []).length },
+      { nav: 'exams', icon: '📝', name: 'Thi Thử IELTS • SAT • TOEIC • THPT', stat: `${Array.isArray(window.EXAMS_CATALOG_V19) ? window.EXAMS_CATALOG_V19.length : 124} Đề Tiếng Anh Chuẩn`, desc: 'Giao diện thi Bibung Split-Pane • Chế độ Exam & Practice • Chấm Band', grad: 'from-indigo-600 to-teal-600', done: Object.keys(state.exAttemptsMap || {}).length }
     ];
 
     v.innerHTML = `
@@ -675,19 +676,19 @@
           <div class="relative z-10 grid lg:grid-cols-12 gap-6 items-center">
             <div class="lg:col-span-7 space-y-4">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-extrabold border border-white/25">✨ SIÊU NỀN TẢNG HỌC TIẾNG ANH TOÀN DIỆN v14</span>
+                <span class="px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-extrabold border border-white/25">✨ SIÊU NỀN TẢNG HỌC TIẾNG ANH TOÀN DIỆN v19</span>
                 <button onclick="openHydrogenAiConfigModal()" class="px-3 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/50 text-amber-200 text-[11px] font-extrabold cursor-pointer transition">${escapeHtml(aiLabel)} ⚙️</button>
               </div>
               <h1 class="text-2xl sm:text-4xl font-black leading-tight tracking-tight">
-                Chinh Phục <span class="text-amber-300">IELTS • TOEIC • THPT</span> Với Kho Phim & Đề Khổng Lồ
+                Chinh Phục <span class="text-amber-300">IELTS • SAT • TOEIC • THPT</span> Với Kho Bibung & Đề Thi Thử
               </h1>
               <p class="text-xs sm:text-sm text-teal-50/90 leading-relaxed max-w-2xl">
-                Đồng bộ đám mây thời gian thực • <strong>1.630+</strong> Cảnh Phim (5–20p) & Video Nghe • <strong>5.520+</strong> bài Đọc & Đề thi • <strong>18</strong> Lộ trình Ngữ pháp • <strong>540+</strong> đề Viết IELTS • <strong>24</strong> Game HD!
+                Kho từ vựng <strong>Bibung 56.000+ từ</strong> • Phòng <strong>Thi Thử IELTS/SAT/TOEIC/THPT</strong> • Mic Luyện Nói AI siêu tốc • Đua Top Biểu Đồ Cột nhận 💎 ULTRA!
               </p>
               <div class="flex flex-wrap gap-2.5 pt-1">
-                <button onclick="go('listening')" class="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-xl transition">🎬 Luyện Nghe 77 Phim (1.630+ Cảnh)</button>
-                <button onclick="state.rdCatMode='home';go('reading')" class="px-5 py-3 rounded-2xl bg-white hover:bg-teal-50 text-teal-950 font-black text-xs sm:text-sm cursor-pointer shadow-xl transition">📚 Đọc 5.520+ Đề</button>
-                <button onclick="go('games')" class="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">🎮 24 Game HD</button>
+                <button onclick="go('exams')" class="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-xl transition">📝 Thi Thử IELTS • SAT • TOEIC</button>
+                <button onclick="go('listening')" class="px-4 py-3 rounded-2xl bg-white hover:bg-teal-50 text-teal-950 font-black text-xs sm:text-sm cursor-pointer shadow-xl transition">🎬 Luyện Nghe 77 Phim</button>
+                <button onclick="go('games')" class="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">🎮 Kho Game SRS</button>
               </div>
             </div>
 
@@ -835,7 +836,7 @@
       window.syncAvatarsWithCloudV19().finally(() => { setTimeout(() => { window._lbAvPulledOnce = false; }, 8000); });
     }
     if (!state.lbTab) state.lbTab = 'overall';
-    const realUsers = (state.users || []).filter(u => u.status === 'active' && !u.isAdmin);
+    const realUsers = (state.users || []).filter(u => u && u.status === 'active' && !u.isAdmin);
 
     const scoreOf = (u, tab) => {
       if (tab === 'streak') return u.streak || 0;
@@ -846,18 +847,30 @@
       return (u.streak || 0) * 1000 + (u.coins || 0) + (u.grindPts || 0) * 25;
     };
 
+    const shortScoreLabel = (u) => {
+      const sc = scoreOf(u, state.lbTab);
+      if (state.lbTab === 'streak') return `🔥 ${u.streak || 0}N`;
+      if (state.lbTab === 'coins') return `🪙 ${sc.toLocaleString('vi-VN')}`;
+      if (state.lbTab === 'games') return `🕹️ ${sc.toLocaleString('vi-VN')}`;
+      if (state.lbTab === 'duel') return `⚔️ ${sc.toLocaleString('vi-VN')}`;
+      return `${sc.toLocaleString('vi-VN')} đ`;
+    };
+
     const sorted = state.lbTab === 'overall'
       ? getRankedRealUsers()
       : [...realUsers].sort((a, b) => scoreOf(b, state.lbTab) - scoreOf(a, state.lbTab));
 
-    const [r1, r2, r3, ...rest] = sorted.slice(0, 30);
+    const top30 = sorted.slice(0, 30);
+    const chartBars = sorted.slice(0, 10);
+    const maxScore = Math.max(1, ...chartBars.map(u => scoreOf(u, state.lbTab)));
+
     const me = state.currentUser && !state.currentUser.isAdmin ? state.currentUser : null;
     const myIdx = me ? sorted.findIndex(x => x.id === me.id) : -1;
 
     const tabs = [
-      { id: 'overall', label: '🏆 Tổng hợp (Xét thưởng ULTRA)' },
+      { id: 'overall', label: '📊 Tổng hợp (Xét cấp ULTRA)' },
       { id: 'streak', label: '🔥 Chuỗi Streak' },
-      { id: 'games', label: '🕹️ Cao thủ 24 Game' },
+      { id: 'games', label: '🕹️ Cao thủ Game' },
       { id: 'coins', label: '🪙 Phú hộ Kho Xu' },
       { id: 'duel', label: '⚔️ Điểm Đấu Trường' }
     ];
@@ -865,103 +878,246 @@
     const metricBadge = (u) => {
       if (state.lbTab === 'streak') return `🔥 ${u.streak || 0} ngày liên tiếp`;
       if (state.lbTab === 'coins') return `🪙 ${(u.coins || 0).toLocaleString('vi-VN')} xu`;
-      if (state.lbTab === 'games') return `🕹️ ${scoreOf(u, 'games').toLocaleString('vi-VN')} điểm Arcade`;
+      if (state.lbTab === 'games') return `🕹️ ${scoreOf(u, 'games').toLocaleString('vi-VN')} điểm`;
       if (state.lbTab === 'duel') return `⚔️ ${scoreOf(u, 'duel').toLocaleString('vi-VN')} Elo`;
       return `🔥 ${u.streak || 0} ngày • 🪙 ${(u.coins || 0).toLocaleString('vi-VN')} xu`;
     };
 
+    const barMetaForPos = (rank1Based, u) => {
+      const active = ((u.streak || 0) > 0 || (u.coins || 0) > 0 || (u.grindPts || 0) > 0);
+      if (active && rank1Based === 1) {
+        return {
+          tierLabel: '👑 TOP 1',
+          subTag: '💎 ULTRA • Web cấp',
+          barGrad: 'linear-gradient(180deg, #fde047 0%, #f59e0b 48%, #b45309 100%)',
+          barShadow: '0 10px 28px -4px rgba(245, 158, 11, 0.55)',
+          ringCls: 'ring-amber-400',
+          pillCls: 'bg-amber-400 text-slate-950',
+          ultraTagCls: 'bg-amber-400/20 text-amber-200 border-amber-300/50'
+        };
+      }
+      if (active && (rank1Based === 2 || rank1Based === 3)) {
+        return {
+          tierLabel: '🥈 TOP 2',
+          subTag: '💎 ULTRA • Web cấp',
+          barGrad: 'linear-gradient(180deg, #f8fafc 0%, #94a3b8 52%, #475569 100%)',
+          barShadow: '0 10px 24px -4px rgba(148, 163, 184, 0.45)',
+          ringCls: 'ring-slate-300',
+          pillCls: 'bg-slate-200 text-slate-900',
+          ultraTagCls: 'bg-sky-400/20 text-sky-200 border-sky-300/40'
+        };
+      }
+      if (active && rank1Based >= 4 && rank1Based <= 8) {
+        return {
+          tierLabel: '🥉 TOP 3',
+          subTag: '💎 ULTRA • Web cấp',
+          barGrad: 'linear-gradient(180deg, #fdba74 0%, #ea580c 52%, #9a3412 100%)',
+          barShadow: '0 10px 22px -4px rgba(234, 88, 12, 0.45)',
+          ringCls: 'ring-orange-400',
+          pillCls: 'bg-orange-400 text-slate-950',
+          ultraTagCls: 'bg-orange-400/20 text-orange-200 border-orange-300/40'
+        };
+      }
+      return {
+        tierLabel: `#${rank1Based}`,
+        subTag: 'Đang bám đuổi',
+        barGrad: 'linear-gradient(180deg, #2dd4bf 0%, #0d9488 55%, #115e59 100%)',
+        barShadow: '0 8px 18px -4px rgba(20, 184, 166, 0.35)',
+        ringCls: 'ring-teal-400/70',
+        pillCls: 'bg-teal-500/30 text-teal-100',
+        ultraTagCls: 'bg-white/10 text-slate-300 border-white/15'
+      };
+    };
+
     v.innerHTML = `
       <div class="space-y-6">
-        <!-- Royal Leaderboard Header -->
-        <div class="rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden shadow-2xl" style="background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 50%,#311042 100%);">
+        <!-- Header Bảng Xếp Hạng Biểu Đồ Cột + Cơ chế Web cấp Gói ULTRA -->
+        <div class="rounded-3xl p-5 sm:p-7 text-white relative overflow-hidden shadow-2xl" style="background:linear-gradient(135deg,#090d16 0%,#111827 48%,#1e1b4b 100%);">
           <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
-            <div class="space-y-1.5">
-              <span class="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-extrabold">👑 ĐẠI SẢNH DANH VỌNG • CẬP NHẬT ĐÁM MÂY THỜI GIAN THỰC</span>
-              <h1 class="text-2xl sm:text-3xl font-black">Bảng Xếp Hạng Học Viên Xuất Sắc</h1>
-              <p class="text-xs sm:text-sm text-indigo-200 max-w-2xl">Top 1, Top 2, Top 3 ở bảng Tổng hợp tự động nhận <strong>Huy hiệu Vàng / Bạc / Đồng</strong> và mở khóa <strong>Đặc quyền Gói 💎 ULTRA</strong> miễn phí (khi rớt khỏi Top 3 sẽ tự động quay về gói gốc).</p>
+            <div class="space-y-2 max-w-2xl">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-extrabold">📊 BIỂU ĐỒ CỘT XẾP HẠNG • CẬP NHẬT THỜI GIAN THỰC</span>
+                <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-extrabold">💎 WEB TỰ CẤP GÓI ULTRA</span>
+              </div>
+              <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Bảng Xếp Hạng Đua Top Nhận Gói ULTRA</h1>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Hệ thống tự động trao <strong>8 suất Gói 💎 ULTRA miễn phí do Web cấp</strong> trên bảng Tổng hợp gồm:
+                <strong class="text-amber-300">1 giải TOP 1</strong> (Hạng #1),
+                <strong class="text-slate-200">2 giải TOP 2</strong> (Hạng #2–#3) và
+                <strong class="text-orange-300">5 giải TOP 3</strong> (Hạng #4–#8).
+                <span class="text-rose-300 font-bold">Mất Top = Mất gói ngay lập tức!</span>
+              </p>
             </div>
             ${me ? `
               <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 text-xs space-y-1 min-w-56">
-                <div class="text-indigo-200 font-bold uppercase text-[10px]">Thứ hạng hiện tại của bạn</div>
-                <div class="text-2xl font-black text-amber-300">${myIdx >= 0 ? `Hạng #${myIdx + 1}` : 'Chưa xếp hạng'}</div>
+                <div class="text-indigo-200 font-bold uppercase text-[10px]">Vị trí của bạn</div>
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl font-black text-amber-300">${myIdx >= 0 ? `Hạng #${myIdx + 1}` : 'Chưa xếp hạng'}</span>
+                  ${(me.topRank || 0) > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">💎 ULTRA Web cấp</span>` : ''}
+                </div>
                 <div class="font-mono text-white">${metricBadge(me)}</div>
               </div>` : `
-              <button onclick="openAuth('register')" class="px-5 py-3 rounded-2xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow-lg">✨ Tạo tài khoản đua Top ngay</button>
+              <button onclick="openAuth('register')" class="px-5 py-3 rounded-2xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow-lg">✨ Tạo tài khoản đua Top nhận ULTRA</button>
             `}
           </div>
 
-          <div class="relative z-10 flex flex-wrap gap-2 mt-5 pt-4 border-t border-white/15">
+          <!-- Thẻ tổng kết cơ cấu 8 giải ULTRA do Web cấp -->
+          <div class="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4">
+            <div class="rounded-2xl bg-amber-400/15 border border-amber-300/35 px-3 py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-black text-amber-300">👑 TOP 1 (Quán Quân)</div>
+                <div class="text-[10px] text-amber-100/85">Hạng #1 • Cấp 💎 ULTRA</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shrink-0">1 suất</span>
+            </div>
+            <div class="rounded-2xl bg-slate-300/15 border border-slate-300/35 px-3 py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-black text-slate-100">🥈 TOP 2 (Á Quân)</div>
+                <div class="text-[10px] text-slate-300">Hạng #2, #3 • Cấp 💎 ULTRA</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl bg-slate-200 text-slate-950 font-black text-xs shrink-0">2 suất</span>
+            </div>
+            <div class="rounded-2xl bg-orange-400/15 border border-orange-300/35 px-3 py-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-black text-orange-300">🥉 TOP 3 (Quý Quân)</div>
+                <div class="text-[10px] text-orange-100/85">Hạng #4 → #8 • Cấp 💎 ULTRA</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-xl bg-orange-400 text-slate-950 font-black text-xs shrink-0">5 suất</span>
+            </div>
+          </div>
+
+          <div class="relative z-10 flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/15">
             ${tabs.map(t => `<button onclick="state.lbTab='${t.id}';render()" class="px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer transition ${state.lbTab === t.id ? 'bg-amber-400 text-slate-950 shadow-lg' : 'bg-white/10 text-white hover:bg-white/20'}">${t.label}</button>`).join('')}
           </div>
         </div>
 
         ${!sorted.length ? `
           <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-3">
-            <div class="text-4xl">🏆</div>
-            <h2 class="text-base font-extrabold">Chưa có học viên nào trên bảng xếp hạng</h2>
+            <div class="text-4xl">📊</div>
+            <h2 class="text-base font-extrabold">Chưa có dữ liệu trên biểu đồ xếp hạng</h2>
             <button onclick="openAuth('register')" class="px-5 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Đăng ký mở tài khoản đầu tiên</button>
           </div>` : `
-          <!-- 3D ILLUMINATED PODIUM -->
-          <div class="grid md:grid-cols-3 gap-4 items-end pt-2">
-            <!-- TOP 2 SILVER -->
-            ${r2 ? `
-              <div class="order-2 md:order-1 bg-gradient-to-b from-slate-50 to-slate-200/80 border-2 border-slate-300 rounded-3xl p-6 flex flex-col items-center text-center gap-2.5 shadow-lg relative">
-                <div class="text-3xl">🥈</div>
-                <span class="px-3 py-0.5 rounded-full bg-slate-700 text-white text-[11px] font-black">Á QUÂN • TOP 2</span>
-                <div class="ring-4 ring-slate-300 rounded-full">${avatarHtml(r2, 64)}</div>
-                <div class="font-black text-base text-slate-900">${nameWithBadge(r2)}</div>
-                <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-extrabold">💎 ĐẶC QUYỀN TOP ULTRA</span>
-                <div class="px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 font-mono font-extrabold text-xs text-slate-800 w-full">${metricBadge(r2)}</div>
-              </div>` : '<div></div>'}
+          <!-- BIỂU ĐỒ CỘT ĐỨNG TƯƠNG TÁC (VERTICAL COLUMN BAR CHART) -->
+          <div class="rounded-3xl p-4 sm:p-6 text-white shadow-xl border border-slate-800 relative overflow-hidden" style="background:linear-gradient(180deg,#0f172a 0%,#0b1120 100%);">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-sm sm:text-base font-black flex items-center gap-2">
+                  <span>📊 Biểu Đồ Cột Top Học Viên Dẫn Đầu</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-extrabold">8 Cột Đầu = Nhận Gói ULTRA</span>
+                </h2>
+                <p class="text-[11px] text-slate-400">Chiều cao mỗi cột tỷ lệ trực tiếp với điểm tích lũy thực tế — chạm hoặc cuộn ngang trên điện thoại để xem chi tiết từng cột.</p>
+              </div>
+              <div class="flex items-center gap-3 text-[11px] font-bold">
+                <span class="inline-flex items-center gap-1 text-amber-300"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span>Top 1 (1)</span>
+                <span class="inline-flex items-center gap-1 text-slate-200"><span class="w-2.5 h-2.5 rounded-xs bg-slate-300 inline-block"></span>Top 2 (2)</span>
+                <span class="inline-flex items-center gap-1 text-orange-300"><span class="w-2.5 h-2.5 rounded-xs bg-orange-400 inline-block"></span>Top 3 (5)</span>
+              </div>
+            </div>
 
-            <!-- TOP 1 GOLD CHAMPION -->
-            ${r1 ? `
-              <div class="order-1 md:order-2 rounded-3xl p-7 flex flex-col items-center text-center gap-3 shadow-2xl border-2 border-amber-400 text-white relative md:-translate-y-3" style="background:linear-gradient(160deg,#451a03 0%,#78350f 45%,#0f172a 100%);">
-                <div class="text-4xl animate-bounce">👑</div>
-                <span class="px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-300 to-yellow-500 text-slate-950 text-xs font-black shadow">🥇 QUÁN QUÂN • TOP 1</span>
-                <div class="ring-4 ring-amber-400 rounded-full shadow-xl">${avatarHtml(r1, 78)}</div>
-                <div class="font-black text-lg text-amber-200">${nameWithBadge(r1)}</div>
-                <span class="px-3 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-200 text-[11px] font-extrabold">💎 ĐẶC QUYỀN ULTRA VÔ ĐỊCH</span>
-                <div class="px-4 py-2 rounded-2xl bg-black/35 border border-amber-400/40 font-mono font-black text-xs text-amber-300 w-full">${metricBadge(r1)}</div>
-              </div>` : ''}
+            <div class="overflow-x-auto pb-2">
+              <div class="relative min-w-[680px] pt-8 pb-2 px-2">
+                <!-- Đường lưới ngang trục tung Y-Axis (100% / 75% / 50% / 25% / 0%) -->
+                <div class="pointer-events-none absolute inset-x-2 top-8 bottom-16 flex flex-col justify-between z-0">
+                  ${[100, 75, 50, 25, 0].map(pct => `
+                    <div class="w-full border-b border-dashed border-white/10 flex items-center">
+                      <span class="text-[9px] font-mono text-slate-500 -mt-3 pr-2">${Math.round((maxScore * pct) / 100).toLocaleString('vi-VN')}</span>
+                    </div>
+                  `).join('')}
+                </div>
 
-            <!-- TOP 3 BRONZE -->
-            ${r3 ? `
-              <div class="order-3 bg-gradient-to-b from-orange-50 to-amber-100/70 border-2 border-amber-300 rounded-3xl p-6 flex flex-col items-center text-center gap-2.5 shadow-lg relative">
-                <div class="text-3xl">🥉</div>
-                <span class="px-3 py-0.5 rounded-full bg-amber-800 text-white text-[11px] font-black">QUÝ QUÂN • TOP 3</span>
-                <div class="ring-4 ring-amber-300 rounded-full">${avatarHtml(r3, 64)}</div>
-                <div class="font-black text-base text-slate-900">${nameWithBadge(r3)}</div>
-                <span class="px-2.5 py-0.5 rounded-full bg-amber-200/80 text-amber-950 text-[10px] font-extrabold">💎 ĐẶC QUYỀN TOP ULTRA</span>
-                <div class="px-3.5 py-1.5 rounded-xl bg-white border border-amber-200 font-mono font-extrabold text-xs text-slate-800 w-full">${metricBadge(r3)}</div>
-              </div>` : '<div></div>'}
+                <!-- Dãy các Cột Đứng (Vertical Bars) -->
+                <div class="relative z-10 grid gap-2.5 sm:gap-3.5 items-end" style="grid-template-columns: repeat(${Math.max(chartBars.length, 8)}, minmax(72px, 1fr)); min-height: 320px;">
+                  ${Array.from({ length: Math.max(chartBars.length, 8) }, (_, idx) => {
+                    const rankNo = idx + 1;
+                    const u = chartBars[idx];
+                    if (!u) {
+                      const slotTier = rankNo === 1 ? '👑 TOP 1' : (rankNo <= 3 ? '🥈 TOP 2' : '🥉 TOP 3');
+                      return `
+                        <div class="flex flex-col items-center justify-end h-[300px] opacity-55">
+                          <div class="text-[10px] font-extrabold text-slate-400 mb-1.5">${slotTier}</div>
+                          <div class="w-full max-w-[64px] h-14 rounded-t-2xl border-2 border-dashed border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400 font-bold text-center px-1">Còn trống</div>
+                          <div class="mt-2 text-center">
+                            <div class="text-[11px] font-bold text-slate-400">Hạng #${rankNo}</div>
+                            <div class="text-[9px] text-amber-300/80 font-bold">💎 Chờ cấp ULTRA</div>
+                          </div>
+                        </div>`;
+                    }
+                    const sc = scoreOf(u, state.lbTab);
+                    const rawPct = maxScore > 0 ? (sc / maxScore) * 100 : 18;
+                    const barHeightPx = Math.round(Math.max(46, Math.min(205, (rawPct / 100) * 205)));
+                    const meta = barMetaForPos(rankNo, u);
+                    const isMe = me && u.id === me.id;
+                    return `
+                      <div class="flex flex-col items-center justify-end h-[305px] group">
+                        <!-- Avatar + Huy hiệu trên đỉnh cột -->
+                        <div class="flex flex-col items-center mb-1.5 transition-transform duration-200 group-hover:-translate-y-1">
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-black shadow ${meta.pillCls} mb-1 whitespace-nowrap">${meta.tierLabel}</span>
+                          <div class="ring-2 ${meta.ringCls} rounded-full shadow-lg bg-slate-900 relative">
+                            ${avatarHtml(u, rankNo === 1 ? 48 : 40)}
+                          </div>
+                          <span class="mt-1 px-1.5 py-0.5 rounded-md bg-slate-900/90 border border-white/15 font-mono text-[10px] font-extrabold text-white whitespace-nowrap">${shortScoreLabel(u)}</span>
+                        </div>
+
+                        <!-- Thân Cột Biểu Đồ (3D Vertical Column) -->
+                        <div class="w-full max-w-[64px] rounded-t-2xl relative flex flex-col items-center justify-between py-2 px-1 transition-all duration-500 ${isMe ? 'ring-2 ring-white' : ''}"
+                             style="height:${barHeightPx}px; background:${meta.barGrad}; box-shadow:${meta.barShadow};">
+                          <span class="text-[11px] font-black text-slate-950/90 drop-shadow-xs">#${rankNo}</span>
+                          ${rankNo <= 8 && sc > 0 ? `<span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-black/35 text-white whitespace-nowrap">💎 ULTRA</span>` : ''}
+                        </div>
+
+                        <!-- Nhãn Trục Hoành X-Axis (Tên học viên & Trạng thái Gói) -->
+                        <div class="w-full pt-2 border-t border-white/15 text-center space-y-0.5">
+                          <div class="text-[11px] font-extrabold text-white truncate px-0.5" title="${escapeHtml(u.name)}">${escapeHtml(u.name)}</div>
+                          <div class="inline-block px-1.5 py-0.5 rounded border text-[9px] font-extrabold ${meta.ultraTagCls} whitespace-nowrap">${meta.subTag}</div>
+                        </div>
+                      </div>`;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
           </div>
 
-          <!-- FULL RANKED TABLE (#4 -> #30) -->
-          ${rest.length ? `
-            <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
-              <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                <span>Hạng & Học viên</span>
-                <span>Thành tích tích lũy</span>
-              </div>
-              <div class="divide-y divide-slate-100">
-                ${rest.map((u, idx) => {
-                  const isMe = me && u.id === me.id;
-                  return `
-                    <div class="px-5 py-3.5 flex items-center justify-between gap-3 text-xs ${isMe ? 'bg-teal-50/70 font-bold' : 'hover:bg-slate-50'} transition">
-                      <div class="flex items-center gap-3.5 min-w-0">
-                        <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 font-mono font-black flex items-center justify-center shrink-0">#${idx + 4}</span>
-                        ${avatarHtml(u, 36)}
-                        <div class="min-w-0">
-                          <div class="font-extrabold text-slate-900 truncate">${nameWithBadge(u)} ${isMe ? '<span class="ml-1 px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px]">Bạn</span>' : ''}</div>
-                          <div class="text-[11px] text-slate-500">Gói ${escapeHtml((u.planTier || 'free').toUpperCase())}</div>
-                        </div>
+          <!-- DANH SÁCH CHI TIẾT TOÀN BỘ BẢNG XẾP HẠNG (#1 -> #30) -->
+          <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              <span>Thứ hạng • Học viên • Gói hiện tại</span>
+              <span>Thành tích & Quyền lợi Top</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${top30.map((u, idx) => {
+                const rankNo = idx + 1;
+                const isMe = me && u.id === me.id;
+                const tier = u.topRank || 0;
+                const rowBg = isMe
+                  ? 'bg-teal-50/80'
+                  : tier === 1
+                  ? 'bg-amber-50/55'
+                  : tier === 2
+                  ? 'bg-slate-50/80'
+                  : tier === 3
+                  ? 'bg-orange-50/40'
+                  : 'hover:bg-slate-50';
+                const planLabel = u.ultraFromTop && tier > 0
+                  ? `<span class="text-indigo-700 font-extrabold">💎 Gói ULTRA (Web cấp cho TOP ${tier} — mất Top mất gói)</span>`
+                  : `<span class="text-slate-500">Gói ${escapeHtml((u.planTier || 'free').toUpperCase())}${u.adminGrantedPlan ? ' (Admin cấp)' : ''}</span>`;
+                return `
+                  <div class="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 text-xs ${rowBg} transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="w-9 h-9 rounded-xl ${tier === 1 ? 'bg-amber-400 text-slate-950' : tier === 2 ? 'bg-slate-300 text-slate-900' : tier === 3 ? 'bg-orange-300 text-slate-950' : 'bg-slate-100 text-slate-700'} font-mono font-black flex items-center justify-center shrink-0">#${rankNo}</span>
+                      ${avatarHtml(u, 38)}
+                      <div class="min-w-0">
+                        <div class="font-extrabold text-slate-900 truncate">${nameWithBadge(u)} ${isMe ? '<span class="ml-1 px-2 py-0.5 rounded-full bg-teal-600 text-white text-[10px]">Bạn</span>' : ''}</div>
+                        <div class="text-[11px] truncate">${planLabel}</div>
                       </div>
-                      <div class="font-mono font-extrabold text-slate-800 shrink-0">${metricBadge(u)}</div>
-                    </div>`;
-                }).join('')}
-              </div>
-            </div>` : ''}
+                    </div>
+                    <div class="text-right shrink-0 space-y-0.5">
+                      <div class="font-mono font-extrabold text-slate-900">${metricBadge(u)}</div>
+                      ${tier > 0 ? `<div class="text-[10px] font-black text-emerald-700">✓ Đang hưởng ULTRA miễn phí</div>` : `<div class="text-[10px] text-slate-400">Vào Top 8 để nhận ULTRA</div>`}
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>
         `}
       </div>`;
   };
