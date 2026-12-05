@@ -26,23 +26,27 @@ const ALL_CURRICULUM_WORDS = (typeof PROGRAMS !== 'undefined')
   ? PROGRAMS.flatMap(p => p.topics.flatMap(t => t.words))
   : [];
 
+function resolveBibungAudioUrlV19(wordStr) {
+  const k = String(wordStr || '').trim().toLowerCase();
+  if (!k || typeof window.BIBUNG_AUDIO_MAP !== 'object' || !window.BIBUNG_AUDIO_MAP) return '';
+  const v = window.BIBUNG_AUDIO_MAP[k];
+  if (!v) return '';
+  return /^https?:\/\//i.test(v) ? v : `https://assets.bibung.com/vocab-audio/${v}.mp3`;
+}
+window.resolveBibungAudioUrlV19 = resolveBibungAudioUrlV19;
+
 function getAtlasPartWords(topic, partNo) {
-  const p = Math.max(1, Math.min(topic.parts, Number(partNo) || 1));
-  const bank = topic.bank || [];
-  const out = [];
-  if (p === 1 && bank.length) {
-    bank.slice(0, 25).forEach(entry => {
-      out.push({ word: entry[0], ipa: entry[1], pos: entry[2], meaning: entry[3], ex: `Example with "${entry[0]}" (${topic.name}).` });
-    });
-    return out;
-  }
-  const pool = REAL_WORDS_BY_CEFR[topic.cefr] || ATLAS_TOPICS.flatMap(t => t.bank);
-  const start = ((p * 37 + topic.slug.length * 23) % Math.max(1, pool.length - 26));
-  for (let i = 0; i < 25; i++) {
-    const entry = pool[(start + i * 7) % pool.length];
-    out.push({ word: entry[0], ipa: entry[1], pos: entry[2], meaning: entry[3], ex: `Example with "${entry[0]}" (${topic.name} — Phần ${p}).` });
-  }
-  return out;
+  if (!topic || !Array.isArray(topic.bank) || !topic.bank.length) return [];
+  const p = Math.max(1, Math.min(topic.parts || 1, Number(partNo) || 1));
+  const slice = topic.bank.slice((p - 1) * 25, p * 25);
+  return slice.map(entry => ({
+    word: entry[0],
+    ipa: entry[1] || `/${entry[0]}/`,
+    pos: entry[2] || 'vocab',
+    meaning: entry[3] || '',
+    ex: entry[4] || `Example with "${entry[0]}" (${topic.name}).`,
+    audioUrl: resolveBibungAudioUrlV19(entry[0])
+  }));
 }
 
 // =========================================================================
@@ -1610,35 +1614,59 @@ function getCurrentWeekKey() {
   return `${target.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
 }
 
+// CƠ CHẾ ĐUA TOP WEB TỰ ĐỘNG CẤP GÓI ULTRA (1 TOP 1 • 2 TOP 2 • 5 TOP 3 = 8 SUẤT):
+// - Hạng #1 (1 người) -> TOP 1 | Hạng #2-#3 (2 người) -> TOP 2 | Hạng #4-#8 (5 người) -> TOP 3
+// - Đạt Top 1, 2, 3 được Web tự động cấp Gói ULTRA miễn phí; mất Top = mất gói ngay lập tức (trở về gói gốc/Free)!
 function getRankedRealUsers() {
-  return state.users
-    .filter(u => u.status === 'active' && !u.isAdmin)
-    .sort((a, b) => (b.streak || 0) - (a.streak || 0) || (b.coins || 0) - (a.coins || 0));
+  return (state.users || [])
+    .filter(u => u && u.status === 'active' && !u.isAdmin)
+    .sort((a, b) =>
+      (b.streak || 0) - (a.streak || 0) ||
+      (b.coins || 0) - (a.coins || 0) ||
+      (b.grindPts || 0) - (a.grindPts || 0)
+    );
 }
 
-// CHỈ ADMIN MỚI CÓ QUYỀN CẤP GÓI PRO / ULTRA!
-// Tài khoản mới tạo 100% là GÓI THƯỜNG (FREE). Top 1-3 chỉ nhận Huy hiệu Vàng/Bạc/Đồng, KHÔNG tự động lên Ultra.
+function getTopTierFromRankIndexV19(rankOneBased) {
+  if (rankOneBased === 1) return 1;                  // 1 giải Top 1
+  if (rankOneBased === 2 || rankOneBased === 3) return 2; // 2 giải Top 2
+  if (rankOneBased >= 4 && rankOneBased <= 8) return 3;   // 5 giải Top 3
+  return 0;
+}
+
 function syncTopRankRewards() {
   const ranked = getRankedRealUsers();
   const rankMap = {};
   ranked.forEach((u, idx) => { rankMap[u.id] = idx + 1; });
-  state.users.forEach(u => {
-    const r = rankMap[u.id] || 999;
-    u.topRank = (r <= 3 && ((u.streak || 0) > 0 || (u.coins || 0) > 0)) ? r : 0;
-    // Giữ nguyên gói Pro/Ultra đã cấp (kể cả tài khoản đồng bộ từ thiết bị khác chưa có trường adminGrantedPlan)
+
+  (state.users || []).forEach(u => {
+    if (!u || u.isAdmin) return;
+    // Bảo toàn gói do Admin cấp thật (có hạn hoặc đã gán adminGrantedPlan trước đó, KHÔNG phải gói tạm từ Top)
     if (!u.adminGrantedPlan && !u.ultraFromTop && (u.planTier === 'pro' || u.planTier === 'ultra')) {
       u.adminGrantedPlan = u.planTier;
     }
-    if (!u.adminGrantedPlan) {
-      u.basePlanTier = 'free';
-      u.planTier = 'free';
-      u.ultraFromTop = false;
+
+    const r = rankMap[u.id] || 999;
+    const hasRealActivity = ((u.streak || 0) > 0 || (u.coins || 0) > 0 || (u.grindPts || 0) > 0);
+    const topTier = hasRealActivity ? getTopTierFromRankIndexV19(r) : 0;
+
+    u.rankPos = hasRealActivity ? r : 0;
+    u.topRank = topTier;
+    u.basePlanTier = u.adminGrantedPlan || 'free';
+
+    if (topTier > 0) {
+      // Đang giữ Top 1 / Top 2 / Top 3 -> Web tự động cấp Gói ULTRA!
+      u.planTier = 'ultra';
+      u.ultraFromTop = u.adminGrantedPlan !== 'ultra';
+      u.ultraGrantedBy = u.adminGrantedPlan === 'ultra' ? 'ADMIN' : 'WEB_TOP_RANK';
     } else {
-      u.basePlanTier = u.adminGrantedPlan;
-      u.planTier = u.adminGrantedPlan;
+      // Rớt khỏi Top 8 -> Mất gói Ultra do Web cấp ngay lập tức, quay về gói gốc (hoặc Free)!
       u.ultraFromTop = false;
+      u.ultraGrantedBy = u.adminGrantedPlan ? 'ADMIN' : '';
+      u.planTier = u.adminGrantedPlan || 'free';
     }
   });
+
   if (state.currentUser && !state.currentUser.isAdmin) {
     const fresh = state.users.find(u => u.id === state.currentUser.id || u.username === state.currentUser.username);
     if (fresh) state.currentUser = fresh;
@@ -1650,9 +1678,9 @@ function rankBadgeHtml(u) {
   if (!u) return '';
   if (u.isAdmin) return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-extrabold text-white bg-rose-600 shrink-0">🛡️ ADMIN</span>`;
   const r = u.topRank || 0;
-  if (r === 1) return `<span class="badge-gold inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0">🥇 Vàng</span>`;
-  if (r === 2) return `<span class="badge-silver inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0">🥈 Bạc</span>`;
-  if (r === 3) return `<span class="badge-bronze inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0">🥉 Đồng</span>`;
+  if (r === 1) return `<span class="badge-gold inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0">👑 TOP 1</span>`;
+  if (r === 2) return `<span class="badge-silver inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0">🥈 TOP 2</span>`;
+  if (r === 3) return `<span class="badge-bronze inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0">🥉 TOP 3</span>`;
   return '';
 }
 
@@ -1952,14 +1980,42 @@ function copyText(txt, msg = 'Đã sao chép') {
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).catch(() => {});
   notify(`${msg}: ${txt}`);
 }
+let _bibungAudioElV19 = null;
 function speak(text, lang = 'en-US', rate = 0.95) {
-  if (!('speechSynthesis' in window)) return;
-  try {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang; u.rate = rate;
-    window.speechSynthesis.speak(u);
-  } catch {}
+  const txt = String(text || '').trim();
+  if (!txt) return;
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
+  if (_bibungAudioElV19) {
+    try { _bibungAudioElV19.pause(); _bibungAudioElV19.currentTime = 0; } catch {}
+  }
+
+  const speakTts = () => {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      const u = new SpeechSynthesisUtterance(txt);
+      u.lang = lang;
+      u.rate = rate;
+      window.speechSynthesis.speak(u);
+    } catch {}
+  };
+
+  if (/^en/i.test(String(lang || 'en-US')) && typeof resolveBibungAudioUrlV19 === 'function') {
+    const mp3Url = resolveBibungAudioUrlV19(txt);
+    if (mp3Url && typeof Audio !== 'undefined') {
+      try {
+        if (!_bibungAudioElV19) _bibungAudioElV19 = new Audio();
+        _bibungAudioElV19.src = mp3Url;
+        _bibungAudioElV19.playbackRate = Math.max(0.6, Math.min(1.3, Number(rate) || 0.95));
+        _bibungAudioElV19.onerror = () => speakTts();
+        const pr = _bibungAudioElV19.play();
+        if (pr && typeof pr.catch === 'function') {
+          pr.catch(() => speakTts());
+        }
+        return;
+      } catch {}
+    }
+  }
+  speakTts();
 }
 function toggleDrawer() { state.drawerOpen ? closeDrawer() : openDrawer(); }
 function openDrawer() {
@@ -2007,6 +2063,9 @@ function cleanup() {
   if (state.nav !== 'listening' && (state.pronListening || state.dictateListening || state.pronRec)) {
     if (typeof window.stopUniversalMicV16 === 'function') window.stopUniversalMicV16('nav');
     else { try { state.pronRec.stop(); } catch {} state.pronRec = null; state.pronListening = false; }
+  }
+  if (state.nav !== 'exams' && typeof window.cleanupExamRoomV19 === 'function') {
+    try { window.cleanupExamRoomV19(); } catch {}
   }
 }
 
@@ -2099,14 +2158,14 @@ function go(nav) {
   }
   const isArcadeGame = typeof ARCADE_ROUTE_IDS !== 'undefined' && ARCADE_ROUTE_IDS.has(nav);
   const authRequiredRoutes = new Set([
-    'courses', 'roadmaps', 'vocab', 'grammar', 'listening', 'speaking', 'writing', 'reading',
+    'courses', 'roadmaps', 'vocab', 'grammar', 'listening', 'speaking', 'writing', 'reading', 'exams',
     'weekly_quiz', 'duel', 'lounge', 'games',
     'silksong', 'archery', 'shadow', 'offline', 'match', 'listen_choose_vi', 'vi_to_en', 'typing'
   ]);
   if ((authRequiredRoutes.has(nav) || isArcadeGame) && !window.requireAuthForLearningV20('Khóa học & Bài tập')) {
     return;
   }
-  const guarded = ['courses', 'roadmaps', 'games', 'silksong', 'archery', 'shadow', 'offline', 'match', 'listen_choose_vi', 'vi_to_en', 'typing', 'listening', 'speaking', 'writing', 'reading', 'grammar', 'vocab'];
+  const guarded = ['courses', 'roadmaps', 'games', 'silksong', 'archery', 'shadow', 'offline', 'match', 'listen_choose_vi', 'vi_to_en', 'typing', 'listening', 'speaking', 'writing', 'reading', 'exams', 'grammar', 'vocab'];
   if ((guarded.includes(nav) || isArcadeGame) && !enforceWeeklyTest()) return;
   state.nav = nav;
   if (nav !== 'roadmaps') { state.openAtlasSlug = null; state.openAtlasPart = null; }
@@ -2170,6 +2229,7 @@ function render() {
       speaking: typeof window.renderSpeaking === 'function' ? window.renderSpeaking : renderSpeaking,
       writing: typeof renderWritingV13 === 'function' ? renderWritingV13 : renderWriting,
       reading: typeof renderReadingV13 === 'function' ? renderReadingV13 : renderReading,
+      exams: typeof window.renderExamsCenterV19 === 'function' ? window.renderExamsCenterV19 : renderReading,
       grammar: typeof renderGrammarV13 === 'function' ? renderGrammarV13 : renderGrammar,
       vocab: renderVocabDaily,
       roadmaps: renderRoadmaps,
@@ -2221,20 +2281,23 @@ function onGlobalSearch(raw, dropId = 'top-search-drop') {
   if (!drop) return;
   const q = (raw || '').trim().toLowerCase();
   if (!q) { drop.classList.add('hidden'); return; }
+  const exHits = (Array.isArray(window.EXAMS_CATALOG_V19) ? window.EXAMS_CATALOG_V19 : []).filter(e => (e.title + ' ' + e.collection + ' ' + e.program + ' ' + e.skill).toLowerCase().includes(q)).slice(0, 4);
   const tHits = ATLAS_TOPICS.filter(t => (t.name + ' ' + t.desc + ' ' + t.track + ' ' + t.cefr).toLowerCase().includes(q)).slice(0, 4);
   const gHits = GRAMMAR_LESSONS.filter(g => (g.title + ' ' + g.summary).toLowerCase().includes(q)).slice(0, 3);
   const lHits = state.listeningVideos.filter(l => (l.title + ' ' + l.category).toLowerCase().includes(q)).slice(0, 2);
-  if (!tHits.length && !gHits.length && !lHits.length) {
+  if (!exHits.length && !tHits.length && !gHits.length && !lHits.length) {
     drop.innerHTML = `<div class="p-3 text-xs text-[var(--muted-foreground)]">Không tìm thấy "${escapeHtml(q)}".</div>`;
     drop.classList.remove('hidden'); return;
   }
   drop.innerHTML =
+    (exHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-indigo-700">📝 Thi Thử Quốc Tế</div>` +
+      exHits.map(e => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');if(!requireAuthForLearningV20('Thi thử'))return;state.nav='exams';if(typeof openExamIntroV19==='function')openExamIntroV19(${JSON.stringify(e.id)})" class="px-3 py-2 flex justify-between items-center gap-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${escapeHtml(e.title)}</strong><span class="font-mono text-indigo-700 shrink-0">${e.totalQuestions}c</span></div>`).join('') : '') +
     (lHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-amber-700">🎧 Luyện nghe</div>` +
       lHits.map(l => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');state.listeningId='${l.id}';go('listening')" class="px-3 py-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${escapeHtml(l.title)}</strong></div>`).join('') : '') +
     (gHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-teal-700">📐 Ngữ pháp</div>` +
       gHits.map(g => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');state.grammarId='${g.id}';state.grammarSetNo=1;state.grammarActiveIds=null;go('grammar')" class="px-3 py-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${g.title}</strong></div>`).join('') : '') +
-    (tHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-sky-700">🧭 Lộ trình</div>` +
-      tHits.map(t => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');if(!requireAuthForLearningV20('Lộ trình'))return;state.progTab='${t.track}';state.openAtlasSlug='${t.slug}';state.openAtlasPart=null;go('roadmaps')" class="px-3 py-2 flex justify-between items-center gap-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${t.name}</strong><span class="font-mono text-teal-700">${t.parts} phần</span></div>`).join('') : '');
+    (tHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-sky-700">🧭 Từ vựng Bibung</div>` +
+      tHits.map(t => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');if(!requireAuthForLearningV20('Lộ trình'))return;state.progTab='${t.track}';state.openAtlasSlug='${t.slug}';state.openAtlasPart=null;go('roadmaps')" class="px-3 py-2 flex justify-between items-center gap-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${escapeHtml(t.name)}</strong><span class="font-mono text-teal-700">${t.parts} phần</span></div>`).join('') : '');
   drop.classList.remove('hidden');
 }
 document.addEventListener('click', (e) => {
@@ -2432,7 +2495,7 @@ function renderHome(v) {
             { nav:'reading', ic:'📚', title:`Luyện Đọc (${state.readingList.length}+ Báo & Đề Split)`, sub:'Đọc báo song ngữ • Bấm câu dịch • Bôi đen tô màu Highlight & Lưu từ', col:'#ea580c' },
             { nav:'writing', ic:'✍️', title:'Luyện Viết (408 Chủ Đề IELTS)', sub:'Đề Task 1–2 • Bài tập từ nối • Tự tạo chủ đề viết bằng AI', col:'#0284c7' },
             { nav:'grammar', ic:'📐', title:'Ngữ Pháp (24 Dạng • 86.400 Câu)', sub:'3.600+ câu không trùng/dạng • 30 câu/lần làm • Chấm IELTS Band', col:'#e11d48' },
-            { nav:'vocab', ic:'🌱', title:'Từ Vựng Mỗi Ngày (283 CĐ)', sub:'Sổ từ cá nhân • Phát âm chuẩn • Lộ trình nhận Chứng chỉ', col:'#059669' }
+            { nav:'vocab', ic:'🌱', title:`Từ Vựng Mỗi Ngày (${typeof ATLAS_TOPICS!=='undefined'?ATLAS_TOPICS.length.toLocaleString('vi-VN'):1599} CĐ Bibung)`, sub:'Toàn bộ kho từ vựng bibung.com • Phát âm bản xứ • Lộ trình Chứng chỉ', col:'#059669' }
           ].map(item => `
             <div onclick="go('${item.nav}')" class="hover-box travel-card p-4 cursor-pointer space-y-1.5" style="--tile-c:${item.col};border-top:3px solid ${item.col};">
               <div class="flex items-center gap-2"><span class="text-2xl">${item.ic}</span><span class="font-extrabold text-sm">${item.title}</span></div>
@@ -6159,7 +6222,7 @@ function renderVocabDaily(v) {
         </div>
         <div class="flex items-center gap-2">
           ${quotaBadgeHtml('vocab', 'từ vựng')}
-          <button onclick="go('roadmaps')" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-extrabold cursor-pointer">🧭 283 chủ đề →</button>
+          <button onclick="go('roadmaps')" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-extrabold cursor-pointer">🧭 ${ATLAS_TOPICS.length.toLocaleString('vi-VN')} chủ đề Bibung →</button>
         </div>
       </div>
 
@@ -6206,7 +6269,7 @@ function renderVocabDaily(v) {
 }
 
 // =========================================================================
-// 9. LỘ TRÌNH CEFR (283 CHỦ ĐỀ • FREE KHÔNG HỌC VƯỢT + 30 TỪ/NGÀY)
+// 9. LỘ TRÌNH TỪ VỰNG BIBUNG TOÀN DIỆN (8 CHUYÊN MỤC • ĐỦ IELTS/TOEIC/THPT/OXFORD)
 // =========================================================================
 function getUserCompletedParts() {
   return (state.currentUser && state.currentUser.completedAtlasParts) || {};
@@ -6263,7 +6326,7 @@ function completeAtlasPart(slug, partNo) {
     openRoadmapCertificate(topic.name, sd);
     return;
   }
-  notify(`✅ Đã hoàn thành Phần ${partNo} (25 từ, +30 xu)!`);
+  notify(`✅ Đã hoàn thành Phần ${partNo} (+30 xu)!`);
   render();
 }
 
@@ -6283,7 +6346,7 @@ function finishWholeRoadmap(slug) {
 
 function renderRoadmaps(v) {
   if (!state.currentUser) {
-    v.innerHTML = `<div class="max-w-lg mx-auto travel-card p-8 text-center space-y-4"><div class="text-4xl">🔐🧭</div><h2 class="text-lg font-black">Vui lòng Đăng nhập để học Lộ Trình 283 Chủ Đề</h2><p class="text-xs text-slate-600">Tạo tài khoản miễn phí chỉ mất 5 giây để mở khóa lộ trình và lưu tiến độ học trên mọi thiết bị.</p><button onclick="openAuth('login')" class="px-6 py-3 rounded-2xl bg-[var(--primary)] text-white text-xs font-black cursor-pointer shadow">🔐 Đăng nhập / Tạo tài khoản ngay</button></div>`;
+    v.innerHTML = `<div class="max-w-lg mx-auto travel-card p-8 text-center space-y-4"><div class="text-4xl">🔐🧭</div><h2 class="text-lg font-black">Vui lòng Đăng nhập để học Kho Từ Vựng Bibung (${ATLAS_TOPICS.length.toLocaleString('vi-VN')} Chủ Đề)</h2><p class="text-xs text-slate-600">Tạo tài khoản miễn phí chỉ mất 5 giây để mở khóa lộ trình và lưu tiến độ học trên mọi thiết bị.</p><button onclick="openAuth('login')" class="px-6 py-3 rounded-2xl bg-[var(--primary)] text-white text-xs font-black cursor-pointer shadow">🔐 Đăng nhập / Tạo tài khoản ngay</button></div>`;
     return;
   }
   const doneMap = getUserCompletedParts();
@@ -6306,8 +6369,8 @@ function renderRoadmaps(v) {
           <div class="travel-card p-5 border-l-4" style="border-left-color:${topic.color};">
             <div class="flex flex-wrap justify-between items-center gap-2">
               <div>
-                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700">${topic.lvl} • Phần ${p}/${topic.parts}</span>
-                <h1 class="text-lg font-extrabold mt-1">${topic.name}</h1>
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700">${escapeHtml(topic.lvl)} • Phần ${p}/${topic.parts} (${words.length} từ)</span>
+                <h1 class="text-lg font-extrabold mt-1">${escapeHtml(topic.name)}</h1>
               </div>
               <span class="text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">🟢 👥 ${getTopicLearnerCount(topic.slug)} học viên thật đang học</span>
             </div>
@@ -6315,15 +6378,16 @@ function renderRoadmaps(v) {
           <div class="travel-card p-4 divide-y divide-[var(--border)]">
             ${words.map((w, i) => `
               <div class="py-2.5 flex flex-wrap justify-between items-center gap-2 text-xs">
-                <div>
+                <div class="min-w-0 flex-1">
                   <span class="font-mono text-[var(--muted-foreground)] mr-1.5">${i+1}.</span>
-                  <strong class="text-sm">${w.word}</strong>
-                  <span class="font-mono text-[var(--muted-foreground)] ml-1">${w.ipa}</span>
-                  <div class="text-teal-700 font-semibold">${w.meaning}</div>
+                  <strong class="text-sm">${escapeHtml(w.word)}</strong>
+                  <span class="font-mono text-[var(--muted-foreground)] ml-1">${escapeHtml(w.ipa)} • ${escapeHtml(w.pos)}</span>
+                  <div class="text-teal-700 font-semibold">${escapeHtml(w.meaning)}</div>
+                  ${w.ex ? `<div class="text-[11px] text-slate-500 italic mt-0.5">"${escapeHtml(w.ex)}"</div>` : ''}
                 </div>
-                <div class="flex gap-1.5">
-                  <button onclick="speak('${w.word.replace(/'/g,"\\'")}')" class="px-2.5 py-1 rounded-lg bg-[var(--content)] font-bold cursor-pointer">🔊</button>
-                  <button onclick="toggleExcludeWord('${w.word.replace(/'/g,"\\'")}')" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-bold cursor-pointer">${state.excludedWords[w.word.toLowerCase()]?'↩ Học lại':'✓ Đã thuộc'}</button>
+                <div class="flex gap-1.5 shrink-0">
+                  <button onclick="speak(${JSON.stringify(w.word)})" class="px-2.5 py-1 rounded-lg bg-[var(--content)] font-bold cursor-pointer">🔊</button>
+                  <button onclick="toggleExcludeWord(${JSON.stringify(w.word)})" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-bold cursor-pointer">${state.excludedWords[w.word.toLowerCase()]?'↩ Học lại':'✓ Đã thuộc'}</button>
                 </div>
               </div>`).join('')}
           </div>
@@ -6343,13 +6407,14 @@ function renderRoadmaps(v) {
       for (let p = 1; p <= topic.parts; p++) {
         const done = doneCnt >= p;
         const locked = !canSkip && p > maxUnlocked;
+        const partWordsCnt = Math.max(0, Math.min(25, (topic.words || 0) - (p - 1) * 25));
         partsHtml.push(`
           <div onclick="openAtlasPartView('${topic.slug}',${p})" class="hover-box travel-card p-3.5 cursor-pointer space-y-1 text-xs ${locked?'opacity-55':''}" style="--tile-c:${topic.color};">
             <div class="flex justify-between items-center">
               <strong class="text-sm">Phần ${p}</strong>
-              <span class="px-2 py-0.5 rounded-full font-bold ${done?'bg-emerald-100 text-emerald-700':locked?'bg-slate-200 text-slate-600':'bg-[var(--content)] text-teal-700'}">${done?'✓ Đã xong':locked?'🔒 Khóa':'25 từ'}</span>
+              <span class="px-2 py-0.5 rounded-full font-bold ${done?'bg-emerald-100 text-emerald-700':locked?'bg-slate-200 text-slate-600':'bg-[var(--content)] text-teal-700'}">${done?'✓ Đã xong':locked?'🔒 Khóa':partWordsCnt+' từ'}</span>
             </div>
-            <div class="text-[var(--muted-foreground)]">${locked?'Học xong phần trước hoặc nâng Pro/Ultra để mở':'Bấm để học 25 từ vựng →'}</div>
+            <div class="text-[var(--muted-foreground)]">${locked?'Học xong phần trước hoặc nâng Pro/Ultra để mở':`Bấm để học ${partWordsCnt} từ vựng →`}</div>
           </div>`);
       }
       v.innerHTML = `
@@ -6357,9 +6422,9 @@ function renderRoadmaps(v) {
           <button onclick="state.openAtlasSlug=null;render()" class="px-3.5 py-2 rounded-xl bg-white border border-[var(--border)] text-xs font-bold cursor-pointer">← Quay lại Lộ trình ${topic.track}</button>
           <div class="boarding-pass p-5 text-white flex flex-wrap justify-between items-center gap-3" style="background:linear-gradient(135deg,${topic.color},#0f172a);">
             <div class="space-y-1.5">
-              <div class="text-xs font-bold opacity-90">${topic.lvl} • 👥 ${getTopicLearnerCount(topic.slug)} học viên thật đang học • Tiến độ: ${pct}%</div>
-              <h1 class="text-xl font-extrabold">${topic.name}</h1>
-              <p class="text-xs opacity-90">${topic.desc}</p>
+              <div class="text-xs font-bold opacity-90">${escapeHtml(topic.lvl)} • 👥 ${getTopicLearnerCount(topic.slug)} học viên thật đang học • Tiến độ: ${pct}%</div>
+              <h1 class="text-xl font-extrabold">${escapeHtml(topic.name)}</h1>
+              <p class="text-xs opacity-90">${escapeHtml(topic.desc)}</p>
             </div>
             <button onclick="finishWholeRoadmap('${topic.slug}')" class="px-4 py-2.5 rounded-xl text-xs font-extrabold text-slate-900 bg-amber-300 hover:bg-amber-200 cursor-pointer shrink-0">🏆 Hoàn thành Lộ trình & Nhận Chứng Chỉ</button>
           </div>
@@ -6369,18 +6434,23 @@ function renderRoadmaps(v) {
     }
   }
 
+  const baseTabs = (typeof BIBUNG_TRACK_TABS !== 'undefined' && Array.isArray(BIBUNG_TRACK_TABS) && BIBUNG_TRACK_TABS.length)
+    ? BIBUNG_TRACK_TABS.map(tb => ({ id: tb.id, label: `${tb.label} (${tb.count})`, cefrs: tb.cefrs || ['ALL'] }))
+    : [
+        { id:'IELTS', label:'🌍 IELTS', cefrs:['ALL','B1','B2','C1'] },
+        { id:'TOEIC', label:'💼 TOEIC & ETS', cefrs:['ALL','A2','B1','B2'] },
+        { id:'THPT', label:'🎓 THPT & SGK', cefrs:['ALL','A1','A2','B1','B2'] }
+      ];
   const tabs = [
-    { id:'IELTS', label:'🌍 IELTS (108)', cefrs:['ALL','A1','A2','B1','B2','C1','C2'] },
-    { id:'TOEIC', label:'💼 TOEIC (55)', cefrs:['ALL','A1','A2','B1','B2','C1'] },
-    { id:'THPT', label:'🎓 THPT (84)', cefrs:['ALL','A1','A2','B1','B2'] },
-    { id:'GENERAL', label:'📚 Đa lĩnh vực (36)', cefrs:['ALL','A1','A2','B1','B2','C1','C2'] }
+    ...baseTabs,
+    { id: 'ALL', label: `📚 Tất cả (${ATLAS_TOPICS.length.toLocaleString('vi-VN')})`, cefrs: ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'] }
   ];
   const curTab = tabs.find(t => t.id === state.progTab) || tabs[0];
   const rq = (state.roadmapQuery || '').trim().toLowerCase();
   const list = ATLAS_TOPICS.filter(t =>
-    t.track === curTab.id &&
+    (curTab.id === 'ALL' || t.track === curTab.id) &&
     (state.cefrFilter === 'ALL' || t.cefr === state.cefrFilter) &&
-    (!rq || (t.name + ' ' + t.desc + ' ' + t.cefr).toLowerCase().includes(rq))
+    (!rq || (t.name + ' ' + t.desc + ' ' + (t.bibungCat || '') + ' ' + t.cefr).toLowerCase().includes(rq))
   );
   const rmPerPage = 18;
   const rmTotalPages = Math.max(1, Math.ceil(list.length / rmPerPage));
@@ -6391,8 +6461,8 @@ function renderRoadmaps(v) {
     <div class="space-y-4">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
-          <h1 class="text-xl font-black">🧭 Bản Đồ Lộ Trình CEFR (Đầy Đủ 283 Chủ Đề)</h1>
-          <p class="text-xs text-[var(--muted-foreground)]">Gói Thường học đúng thứ tự (30 từ/ngày) • Gói Pro & Ultra được học vượt không giới hạn từ • Hoàn thành nhận Chứng chỉ!</p>
+          <h1 class="text-xl font-black">🧭 Kho Từ Vựng Bibung Toàn Diện (${ATLAS_TOPICS.length.toLocaleString('vi-VN')} Chủ Đề • ${ATLAS_TOPICS.reduce((s,x)=>s+(x.words||0),0).toLocaleString('vi-VN')} Từ)</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Lấy trọn bộ từ vựng Bibung (IELTS, TOEIC, ETS, THPT Global Success, Oxford 3000/5000, Collocations, Idioms, SAT/Chuyên ngành).</p>
         </div>
         ${quotaBadgeHtml('vocab', 'từ vựng')}
       </div>
@@ -9721,27 +9791,24 @@ function renderDuel(v) {
 }
 
 function renderLeaderboard(v) {
+  if (typeof window.renderLeaderboardV13 === 'function') return window.renderLeaderboardV13(v);
   syncTopRankRewards();
-  const top = getRankedRealUsers().slice(0, 10);
-  const [r1, r2, r3, ...rest] = top;
+  const top = getRankedRealUsers().slice(0, 12);
+  const maxSc = Math.max(1, ...top.map(u => (u.streak || 0) * 1000 + (u.coins || 0) + (u.grindPts || 0) * 25));
   v.innerHTML = `
     <div class="space-y-4">
       <div>
-        <h1 class="text-xl font-black">🏆 Bảng Xếp Hạng Học Viên Thật (Top 1–3 Nhận Huy Hiệu Vàng / Bạc / Đồng)</h1>
-        <p class="text-xs text-[var(--muted-foreground)]">Top 1, 2, 3 nhận huy hiệu Vàng / Bạc / Đồng. Tài khoản mới luôn là Gói Thường — chỉ Admin mới có quyền cấp gói Pro/Ultra!</p>
+        <h1 class="text-xl font-black">📊 Biểu Đồ Cột Xếp Hạng (1 Top 1 • 2 Top 2 • 5 Top 3 — Web Cấp Gói ULTRA)</h1>
+        <p class="text-xs text-[var(--muted-foreground)]">Top 1, 2, 3 (tổng 8 suất đầu) tự động nhận Gói ULTRA miễn phí do Web cấp; mất Top = mất gói!</p>
       </div>
-      ${!top.length ? `
-        <div class="travel-card p-10 text-center space-y-3">
-          <div class="text-4xl">🌱🏆</div>
-          <h2 class="text-base font-extrabold">Chưa có học viên thật nào đăng ký</h2>
-          <button onclick="openAuth('register')" class="px-5 py-2.5 rounded-xl bg-[var(--primary)] text-white text-xs font-extrabold cursor-pointer">✨ Tạo tài khoản thật ngay</button>
-        </div>` : `
-        <div class="grid md:grid-cols-3 gap-4 items-end">
-          ${r2 ? `<div class="travel-card rank2-frame p-5 flex flex-col items-center text-center gap-2"><span class="badge-silver text-xs font-extrabold px-2.5 py-0.5 rounded-full">🥈 TOP 2</span>${avatarHtml(r2,52)}<div class="font-bold text-sm">${nameWithBadge(r2)}</div><div class="text-xs font-mono">🔥 ${r2.streak} • 🪙 ${r2.coins}</div></div>` : '<div></div>'}
-          ${r1 ? `<div class="rank1-frame rounded-2xl p-6 flex flex-col items-center text-center gap-2"><div class="text-2xl">👑</div><span class="badge-gold text-xs font-extrabold px-2.5 py-0.5 rounded-full">🥇 TOP 1</span>${avatarHtml(r1,60)}<div class="font-extrabold text-base">${nameWithBadge(r1)}</div><div class="text-xs font-mono text-amber-300">🔥 ${r1.streak} • 🪙 ${r1.coins}</div></div>` : ''}
-          ${r3 ? `<div class="travel-card rank3-frame p-5 flex flex-col items-center text-center gap-2"><span class="badge-bronze text-xs font-extrabold px-2.5 py-0.5 rounded-full">🥉 TOP 3</span>${avatarHtml(r3,52)}<div class="font-bold text-sm">${nameWithBadge(r3)}</div><div class="text-xs font-mono">🔥 ${r3.streak} • 🪙 ${r3.coins}</div></div>` : '<div></div>'}
-        </div>
-        ${rest.length ? `<div class="travel-card divide-y divide-[var(--border)]">${rest.map((u, i) => `<div class="px-4 py-3 flex justify-between items-center text-xs"><div class="flex items-center gap-3"><span class="font-mono font-bold w-6">#${i+4}</span>${avatarHtml(u,28)}<strong>${escapeHtml(u.name)}</strong></div><div class="font-mono">🔥 ${u.streak} • 🪙 ${u.coins}</div></div>`).join('')}</div>` : ''}`}
+      ${!top.length ? `<div class="travel-card p-8 text-center text-xs">Chưa có học viên nào xếp hạng.</div>` : `
+        <div class="rounded-3xl p-5 bg-slate-900 text-white grid grid-cols-4 sm:grid-cols-8 gap-3 items-end min-h-60">
+          ${top.slice(0, 8).map((u, i) => {
+            const sc = (u.streak || 0) * 1000 + (u.coins || 0) + (u.grindPts || 0) * 25;
+            const h = Math.round(Math.max(40, (sc / maxSc) * 150));
+            return `<div class="flex flex-col items-center gap-1"><div class="text-[10px] font-black">#${i + 1}</div>${avatarHtml(u, 36)}<div class="w-full rounded-t-xl bg-amber-400 text-slate-950 font-black text-[10px] flex items-center justify-center" style="height:${h}px">💎</div><div class="text-[10px] truncate w-full text-center">${escapeHtml(u.name)}</div></div>`;
+          }).join('')}
+        </div>`}
     </div>`;
 }
 
