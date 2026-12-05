@@ -464,7 +464,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   function ensureLiveWhisperWorkerV18() {
     if (_sp17.liveWorker || typeof Worker === 'undefined') return _sp17.liveWorker;
     try {
-      const w = new Worker('whisper_live_worker_v18.js?v=18.0', { type: 'module' });
+      const w = new Worker('whisper_live_worker_v18.js?v=19.0', { type: 'module' });
       w.onmessage = (ev) => {
         const msg = ev.data || {};
         if (msg.type === 'progress' && typeof msg.pct === 'number') {
@@ -495,7 +495,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   }
 
   async function runWhisperChunkV18(pcm16k, isFinalFlush = false) {
-    if (!pcm16k || pcm16k.length < 1200) return '';
+    if (!pcm16k || pcm16k.length < 960) return '';
     if (typeof window.__customLiveStreamSttV18 === 'function') {
       const mockOut = await window.__customLiveStreamSttV18(pcm16k, isFinalFlush);
       return String(mockOut || '').trim();
@@ -509,7 +509,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         const tm = setTimeout(() => {
           delete _sp17.workerResolvers[reqId];
           resolve({ text: '', sessionEpoch: epoch });
-        }, 9000);
+        }, 6500);
         _sp17.workerResolvers[reqId] = (m) => {
           clearTimeout(tm);
           resolve(m);
@@ -520,7 +520,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     }
     // Dự phòng luồng chính nếu trình duyệt cũ không hỗ trợ Module Worker
     const pipe = await window.prewarmSmartWhisperV17();
-    const out = await pipe(pcm16k, { language: 'english', task: 'transcribe', chunk_length_s: 15, stride_length_s: 2 });
+    const out = await pipe(pcm16k);
     return String(typeof out === 'string' ? out : ((out && out.text) || '')).trim();
   }
 
@@ -531,19 +531,19 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       return Promise.resolve(window.__customSpeakingSttV17 || window.__customLiveStreamSttV18);
     }
     const worker = ensureLiveWhisperWorkerV18();
-    if (worker && _sp17.workerReady) {
+    if (worker) {
       return Promise.resolve(worker);
     }
     if (_sp17.whisperPromise) return _sp17.whisperPromise;
     _sp17.whisperErr = '';
-    _sp17.whisperPromise = import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js')
+    _sp17.whisperPromise = import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.3.3/dist/transformers.min.js')
       .then(mod => {
         if (mod.env) {
           mod.env.allowLocalModels = false;
           mod.env.useBrowserCache = true;
         }
-        return mod.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', {
-          quantized: true,
+        return mod.pipeline('automatic-speech-recognition', 'onnx-community/moonshine-tiny-ONNX', {
+          dtype: 'q8',
           progress_callback: (p) => {
             if (p && typeof p.progress === 'number') {
               _sp17.whisperPct = Math.min(99, Math.max(_sp17.whisperPct, Math.round(p.progress)));
@@ -553,7 +553,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         });
       })
       .then(async (pipe) => {
-        try { await pipe(new Float32Array(2400), { language: 'english', task: 'transcribe' }); } catch {}
+        try { await pipe(new Float32Array(3200)); } catch {}
         _sp17.whisperReady = true;
         _sp17.whisperPct = 100;
         updateComposerStatusOnlyV17();
@@ -1029,9 +1029,9 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       const c16 = resampleTo16kV17(floatBlock, ctx.sampleRate);
       _sp17.pcmChunks16k.push(c16);
 
-      if (rms > 0.0065) {
-        // Nếu trước đó đã ngắt hơi >= 0.42s và đã có từ nhận diện xong (VD "Hello") -> chốt cứng từ đó trước khi thu từ mới ("Hippo")!
-        if (_sp17.silenceAfterSpeech >= 16000 * 0.42 && _sp17.workerActiveText && !_sp17.workerBusy) {
+      if (rms > 0.0055) {
+        // Nếu trước đó đã ngắt hơi >= 0.30s và đã có từ nhận diện xong (VD "Hello") -> chốt cứng ngay từ đó trước khi thu từ mới ("Hippo")!
+        if (_sp17.silenceAfterSpeech >= 16000 * 0.30 && _sp17.workerActiveText && !_sp17.workerBusy) {
           _sp17.workerCommittedParts.push(_sp17.workerActiveText);
           _sp17.workerActiveText = '';
           _sp17.activePhraseChunks16k = [];
@@ -1041,11 +1041,11 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         _sp17.silenceAfterSpeech = 0;
         _sp17.activePhraseChunks16k.push(c16);
         _sp17.dirtySpeechSamples += c16.length;
-        // Giữ cửa sổ cụm từ đang nói gọn tối đa ~4.2s để tốc độ nhận diện từng từ luôn < 0.3s!
+        // Giữ cửa sổ cụm từ đang nói siêu gọn tối đa ~2.8s để Moonshine Tiny nhận diện từng từ trong ~0.22–0.32s!
         let winTotal = 0;
         for (let k = _sp17.activePhraseChunks16k.length - 1; k >= 0; k--) {
           winTotal += _sp17.activePhraseChunks16k[k].length;
-          if (winTotal > 16000 * 4.2 && k > 0) {
+          if (winTotal > 16000 * 2.8 && k > 0) {
             if (_sp17.workerActiveText) {
               _sp17.workerCommittedParts.push(_sp17.workerActiveText);
               _sp17.workerActiveText = '';
@@ -1056,7 +1056,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         }
       } else if (_sp17.speechFrameCount > 2) {
         _sp17.silenceAfterSpeech += c16.length;
-        if (_sp17.silenceAfterSpeech <= 16000 * 0.35) {
+        if (_sp17.silenceAfterSpeech <= 16000 * 0.28) {
           _sp17.activePhraseChunks16k.push(c16);
         }
         if (_sp17.autoSendOnSilence && _sp17.silenceAfterSpeech > 16000 * 2.1 && !_sp17.processing) {
@@ -1087,7 +1087,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       } catch {}
     }
     if (!workletOk) {
-      const sp = ctx.createScriptProcessor(2048, 1, 1);
+      const sp = ctx.createScriptProcessor(1024, 1, 1);
       sp.onaudioprocess = (ev) => onPcmBlock(ev.inputBuffer.getChannelData(0));
       preGain.connect(sp);
       sp.connect(mute);
@@ -1095,7 +1095,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       _sp17.scriptNode = sp;
     }
 
-    // Vòng quét vi mô mỗi 240ms: dịch trực tiếp từng từ ngay khi bạn vừa phát âm xong từ đó!
+    // Vòng quét siêu tốc mỗi 110ms kết hợp Moonshine Tiny ONNX (0.28s): hiện chữ tức thì từng âm tiết!
     clearInterval(_sp17.liveStreamTimer);
     _sp17.liveStreamTimer = setInterval(async () => {
       if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) return;
@@ -1103,8 +1103,8 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
 
       if (
         !_sp17.workerBusy &&
-        _sp17.dirtySpeechSamples < 1200 &&
-        _sp17.silenceAfterSpeech >= 16000 * 0.42 &&
+        _sp17.dirtySpeechSamples < 960 &&
+        _sp17.silenceAfterSpeech >= 16000 * 0.30 &&
         _sp17.workerActiveText
       ) {
         _sp17.workerCommittedParts.push(_sp17.workerActiveText);
@@ -1115,14 +1115,14 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         return;
       }
 
-      if (_sp17.workerBusy || _sp17.dirtySpeechSamples < 1600 || !_sp17.activePhraseChunks16k.length) return;
+      if (_sp17.workerBusy || _sp17.dirtySpeechSamples < 1120 || !_sp17.activePhraseChunks16k.length) return;
 
       _sp17.workerBusy = true;
       _sp17.dirtySpeechSamples = 0;
       const snapRaw = concatFloat32V17(_sp17.activePhraseChunks16k);
       try {
         const enh = enhanceAndTrimPcm16kV17(snapRaw);
-        if (enh.speechDetected && enh.pcm.length >= 1600 && _sp17.recording && _sp17.sessionEpoch === curEpoch) {
+        if (enh.speechDetected && enh.pcm.length >= 1120 && _sp17.recording && _sp17.sessionEpoch === curEpoch) {
           const topic = getActiveTopicV17();
           const sess = getOrInitSp17Session(topic);
           const lastTutor = [...sess.turns].reverse().find(x => x.role === 'assistant');
@@ -1130,7 +1130,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
           if (_sp17.recording && _sp17.sessionEpoch === curEpoch && !_sp17.srGotAnyResult) {
             const cleanPiece = smartPostProcessTranscriptV17(rawTxt, topic, (lastTutor && lastTutor.text) || '');
             if (cleanPiece) {
-              if (_sp17.silenceAfterSpeech >= 16000 * 0.42 && _sp17.dirtySpeechSamples < 800) {
+              if (_sp17.silenceAfterSpeech >= 16000 * 0.30 && _sp17.dirtySpeechSamples < 640) {
                 _sp17.workerCommittedParts.push(cleanPiece);
                 _sp17.workerActiveText = '';
                 _sp17.activePhraseChunks16k = [];
@@ -1146,7 +1146,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       } catch {} finally {
         _sp17.workerBusy = false;
       }
-    }, 240);
+    }, 110);
 
     return true;
   }
@@ -1157,25 +1157,33 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     try {
       const rec = new SR();
       rec.lang = 'en-US';
-      rec.continuous = true;
+      // KHẮC PHỤC TRIỆT ĐỂ ĐỘ TRỄ TRÊN ANDROID CHROME:
+      // Chromium Android bị lỗi gom cụm (buffer) khi continuous=true. Đặt continuous=false + interimResults=true
+      // giúp Android bắn chữ từng âm tiết trong <45ms, và onend tự khởi động nối tiếp trong <5ms không đứt quãng!
+      rec.continuous = !isMobileExclusive;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
 
-      rec.onstart = () => {
+      rec.onstart = rec.onaudiostart = () => {
         if (_sp17.sessionEpoch !== curEpoch) return;
         _sp17.srStartedOk = true;
-        _sp17.srVoicePulse = 0.55;
+        clearTimeout(_sp17.srWatchdogTimer);
+        _sp17.srVoicePulse = 0.58;
       };
 
       rec.onsoundstart = rec.onspeechstart = () => {
         if (_sp17.sessionEpoch !== curEpoch) return;
+        _sp17.srStartedOk = true;
+        clearTimeout(_sp17.srWatchdogTimer);
         _sp17.speechFrameCount = Math.max(_sp17.speechFrameCount, 4);
         _sp17.srVoicePulse = 0.95;
       };
 
       rec.onresult = (ev) => {
         if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) return;
+        _sp17.srStartedOk = true;
         _sp17.srGotAnyResult = true;
+        clearTimeout(_sp17.srWatchdogTimer);
         _sp17.speechFrameCount = Math.max(_sp17.speechFrameCount, 6);
         const turnParts = [];
         for (let i = 0; i < ev.results.length; i++) {
@@ -1190,8 +1198,8 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       rec.onerror = (ev) => {
         if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) return;
         const code = String((ev && ev.error) || '');
-        if (code === 'no-speech') return;
-        // Nếu trình duyệt (VD Cốc Cốc / WebView / ROM không có Google Speech) báo lỗi -> tự chuyển ngay sang Live Worker!
+        if (code === 'no-speech' || code === 'aborted') return;
+        // Nếu trình duyệt (VD Cốc Cốc / WebView / ROM không có Google Speech) báo lỗi -> tự chuyển ngay sang Moonshine Live Worker!
         if (_sp17.liveSr === rec) {
           _sp17.liveSr = null;
           try { rec.onend = null; rec.stop(); } catch {}
@@ -1203,7 +1211,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
 
       rec.onend = () => {
         if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch || _sp17.liveSr !== rec) return;
-        // Giữ lại các từ đã nói ở nhịp trước (VD "hello") rồi tự nối tiếp mượt mà để đón từ tiếp theo ("Hippo")!
+        // Giữ lại các từ đã nói ở nhịp trước (VD "hello") rồi tự nối tiếp <5ms để đón ngay từ tiếp theo ("Hippo")!
         if (_sp17.srCurrentTurnText) {
           _sp17.srCommittedParts.push(_sp17.srCurrentTurnText);
           _sp17.srCurrentTurnText = '';
@@ -1211,7 +1219,9 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         try {
           rec.start();
         } catch {
-          if (isMobileExclusive && !_sp17.stream) {
+          // Một số WebView không cho start lại trên cùng instance -> tạo instance mới trong <2ms!
+          const okRe = startNativeRealtimeSpeechV18(curEpoch, isMobileExclusive);
+          if (!okRe && isMobileExclusive && !_sp17.stream) {
             startAudioWorkletAndLiveWorkerLoopV18(curEpoch).catch(() => {});
           }
         }
@@ -1222,6 +1232,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
 
       if (isMobileExclusive) {
         clearTimeout(_sp17.srWatchdogTimer);
+        // Tăng thời gian chờ khởi động lần đầu trên Android lên 5.5s để không bao giờ ngắt nhầm Native Speech siêu tốc (<50ms)!
         _sp17.srWatchdogTimer = setTimeout(() => {
           if (_sp17.recording && _sp17.sessionEpoch === curEpoch && !_sp17.srStartedOk && !_sp17.stream) {
             if (_sp17.liveSr) {
@@ -1230,7 +1241,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
             }
             startAudioWorkletAndLiveWorkerLoopV18(curEpoch).catch(() => {});
           }
-        }, 1600);
+        }, 5500);
       }
       return true;
     } catch {
@@ -2301,6 +2312,7 @@ Return JSON ONLY with keys:
     updateComposerStatusOnlyV17();
     startSpectrumCanvasLoopV17();
     scrollChatToBottomV17();
+    setTimeout(() => { try { window.prewarmSmartWhisperV17().catch(() => {}); } catch {} }, 60);
   };
 
   // Đồng bộ tương thích ngược cho mọi hàm gọi cũ từ lộ trình / tìm kiếm

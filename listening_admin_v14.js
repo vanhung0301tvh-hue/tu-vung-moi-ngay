@@ -522,17 +522,24 @@
     state.users.forEach(u => {
       if (!u || u.isAdmin) return;
       const exp = Number(u.planExpiresAtMs || 0);
-      if (exp > 0 && now >= exp && (u.planTier === 'pro' || u.planTier === 'ultra' || u.adminGrantedPlan)) {
-        const oldTier = (u.planTier || u.adminGrantedPlan || 'pro').toUpperCase();
+      if (exp > 0 && now >= exp && u.adminGrantedPlan) {
+        const oldTier = String(u.adminGrantedPlan || 'pro').toUpperCase();
         const expStr = window.fmtPlanDateTimeVi(exp);
         u.lastExpiredInfo = `Đã hết hạn gói ${oldTier} lúc ${expStr}`;
         u.adminGrantedPlan = null;
         u.basePlanTier = 'free';
-        u.planTier = 'free';
-        u.ultraFromTop = false;
         u.planGrantedAtMs = 0;
         u.planExpiresAtMs = 0;
         u.planDurationLabel = '';
+        if ((u.topRank || 0) > 0) {
+          u.planTier = 'ultra';
+          u.ultraFromTop = true;
+          u.ultraGrantedBy = 'WEB_TOP_RANK';
+        } else {
+          u.planTier = 'free';
+          u.ultraFromTop = false;
+          u.ultraGrantedBy = '';
+        }
         u.updatedAt = now;
         anyExpired = true;
 
@@ -541,7 +548,7 @@
         }
         if (state.currentUser && state.currentUser.username === u.username) {
           state.currentUser = u;
-          notify(`⏰ Gói ${oldTier} của bạn đã hết thời hạn (${expStr}) và hệ thống đã tự động chuyển về Gói Thường (Free).`);
+          notify(`⏰ Gói ${oldTier} đã hết hạn (${expStr}). ${u.ultraFromTop ? 'Bạn vẫn giữ Gói ULTRA do đang nằm trong Top Bảng Xếp Hạng!' : 'Hệ thống đã tự động chuyển về Gói Thường (Free).'}`);
         }
       }
     });
@@ -563,14 +570,20 @@
   const _origSyncChromeUi = window.syncChromeUi;
   window.syncChromeUi = function () {
     const expiredChanged = window.enforcePlanExpirationAllUsers();
+    if (typeof _origSyncTopRank === 'function') _origSyncTopRank();
     if (typeof _origSyncChromeUi === 'function') _origSyncChromeUi();
-    // Hiển thị thêm hạn gói ngay dưới tên học viên trên thanh Header
+    // Hiển thị rõ gói ULTRA do Web cấp khi đạt Top 1/2/3 hoặc hạn gói Admin cấp
     const u = state.currentUser;
     const topPlan = document.getElementById('top-user-plan');
-    if (u && !isAdmin() && topPlan && (u.planTier === 'pro' || u.planTier === 'ultra') && Number(u.planExpiresAtMs || 0) > Date.now()) {
-      const daysLeft = Math.max(1, Math.ceil((Number(u.planExpiresAtMs) - Date.now()) / 86400000));
-      topPlan.textContent = `${u.planTier === 'ultra' ? '💎 ULTRA' : '⚡ PRO'} • Còn ${daysLeft} ngày`;
-      topPlan.title = `Cấp lúc: ${window.fmtPlanDateTimeVi(u.planGrantedAtMs)} • Hết hạn: ${window.fmtPlanDateTimeVi(u.planExpiresAtMs)}`;
+    if (u && !isAdmin() && topPlan) {
+      if (u.ultraFromTop && (u.topRank || 0) > 0) {
+        topPlan.textContent = `💎 ULTRA (Web cấp • TOP ${u.topRank})`;
+        topPlan.title = `Web tự động cấp Gói ULTRA cho Top ${u.topRank} Bảng xếp hạng (mất Top = mất gói)`;
+      } else if ((u.planTier === 'pro' || u.planTier === 'ultra') && Number(u.planExpiresAtMs || 0) > Date.now()) {
+        const daysLeft = Math.max(1, Math.ceil((Number(u.planExpiresAtMs) - Date.now()) / 86400000));
+        topPlan.textContent = `${u.planTier === 'ultra' ? '💎 ULTRA' : '⚡ PRO'} • Còn ${daysLeft} ngày`;
+        topPlan.title = `Cấp lúc: ${window.fmtPlanDateTimeVi(u.planGrantedAtMs)} • Hết hạn: ${window.fmtPlanDateTimeVi(u.planExpiresAtMs)}`;
+      }
     }
     if (expiredChanged && typeof render === 'function') render();
   };
