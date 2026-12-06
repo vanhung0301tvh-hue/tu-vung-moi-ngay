@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <!-- TAMN_BUILD:19.0 -->
+  <!-- TAMN_BUILD:20.0 -->
   <script>
     (function () {
       var h = location.hostname;
@@ -15,7 +15,7 @@
           .then(function () { location.replace('https://' + location.host + location.pathname + location.search + location.hash); })
           .catch(function () {});
       }
-      var curBuild = '19.0';
+      var curBuild = '20.0';
       try {
         if ('caches' in window && localStorage.getItem('tamn_cache_purged_v') !== curBuild) {
           localStorage.setItem('tamn_cache_purged_v', curBuild);
@@ -63,7 +63,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-  <link rel="manifest" href="/manifest.json?v=19.0" />
+  <link rel="manifest" href="/manifest.json?v=20.0" />
 
   <!-- Open Graph & Social Brand Preview -->
   <meta property="og:type" content="website" />
@@ -128,27 +128,27 @@
         var jobs = [];
         regs.forEach(function (r) {
           var sUrl = (r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || '';
-          if (sUrl && sUrl.indexOf('v=19.0') === -1) {
+          if (sUrl && sUrl.indexOf('v=20.0') === -1) {
             hadLegacy = true;
             jobs.push(r.unregister());
           }
         });
         Promise.all(jobs).finally(function () {
-          navigator.serviceWorker.register('sw.js?v=19.0', { updateViaCache: 'none' }).then(function (reg) {
+          navigator.serviceWorker.register('sw.js?v=20.0', { updateViaCache: 'none' }).then(function (reg) {
             try { reg.update(); } catch (e) {}
-            if (hadLegacy && sessionStorage.getItem('tamn_sw_upgraded_19_0') !== '1') {
-              sessionStorage.setItem('tamn_sw_upgraded_19_0', '1');
-              location.replace(location.pathname + '?v=19.0' + location.hash);
+            if (hadLegacy && sessionStorage.getItem('tamn_sw_upgraded_20_0') !== '1') {
+              sessionStorage.setItem('tamn_sw_upgraded_20_0', '1');
+              location.replace(location.pathname + '?v=20.0' + location.hash);
             }
           }).catch(function () {});
         });
       }).catch(function () {
-        navigator.serviceWorker.register('sw.js?v=19.0', { updateViaCache: 'none' }).catch(function () {});
+        navigator.serviceWorker.register('sw.js?v=20.0', { updateViaCache: 'none' }).catch(function () {});
       });
     }
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="style.css?v=19.0" />
+  <link rel="stylesheet" href="style.css?v=20.0" />
 </head>
 <body class="antialiased m-0 p-0">
   <!-- Hidden Background Audio & YouTube Music Engine -->
@@ -594,27 +594,28 @@
     </div>
   </div>
 
-  <!-- Scripts at root with ?v=19.0 cache-busting for Vercel & GitHub Pages -->
+  <!-- Scripts at root with ?v=20.0 cache-busting for Vercel & GitHub Pages -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="config.js?v=19.0"></script>
-  <script src="data.js?v=19.0"></script>
-  <script src="listening_lnp.js?v=19.0"></script>
-  <script src="movies_listening_v14.js?v=19.0"></script>
-  <script src="grammar_lnp.js?v=19.0"></script>
-  <script src="seed_quizzes_lnp.js?v=19.0"></script>
-  <script src="exams_data_v19.js?v=19.0"></script>
-  <script src="exams_bibung_v19.js?v=19.0"></script>
-  <script src="app.js?v=19.0"></script>
-  <script src="cloud_sync_v13.js?v=19.0"></script>
-  <script src="ai_hydrogen_v13.js?v=19.0"></script>
-  <script src="reading_lnp_v13.js?v=19.0"></script>
-  <script src="games_luyentu_srs_v18.js?v=19.0"></script>
-  <script src="games_arcade_v13.js?v=19.0"></script>
-  <script src="grammar_home_v13.js?v=19.0"></script>
-  <script src="writing_v13.js?v=19.0"></script>
-  <script src="listening_admin_v14.js?v=19.0"></script>
-  <script src="speaking_lnp_v17.js?v=19.0"></script>
-  <script src="lounge_ometv_v15.js?v=19.0"></script>
+  <script src="config.js?v=20.0"></script>
+  <script src="data.js?v=20.0"></script>
+  <script src="listening_lnp.js?v=20.0"></script>
+  <script src="movies_listening_v14.js?v=20.0"></script>
+  <script src="grammar_lnp.js?v=20.0"></script>
+  <script src="seed_quizzes_lnp.js?v=20.0"></script>
+  <script src="exams_data_v19.js?v=20.0"></script>
+  <script src="exams_bibung_v19.js?v=20.0"></script>
+  <script src="app.js?v=20.0"></script>
+  <script src="cloud_sync_v13.js?v=20.0"></script>
+  <script src="ai_hydrogen_v13.js?v=20.0"></script>
+  <script src="reading_lnp_v13.js?v=20.0"></script>
+  <script src="games_luyentu_srs_v18.js?v=20.0"></script>
+  <script src="games_arcade_v13.js?v=20.0"></script>
+  <script src="grammar_home_v13.js?v=20.0"></script>
+  <script src="writing_v13.js?v=20.0"></script>
+  <script src="listening_admin_v14.js?v=20.0"></script>
+  <script src="speaking_lnp_v17.js?v=20.0"></script>
+  <script src="lounge_ometv_v15.js?v=20.0"></script>
+  <script src="session_integrity_v20.js?v=20.0"></script>
 </body>
 </html>

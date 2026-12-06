@@ -4,7 +4,7 @@
  * nhận diện giọng nói AI mở tức thì <0.25s không cần tải lại!)
  * ========================================================================== */
 
-const SW_VERSION = 'tamn-pwa-v19.0';
+const SW_VERSION = 'tamn-pwa-v20.0';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -24,7 +24,7 @@ self.addEventListener('activate', (event) => {
       const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of allClients) {
         try {
-          client.postMessage({ type: 'TAMN_SW_ACTIVATED', version: '19.0' });
+          client.postMessage({ type: 'TAMN_SW_ACTIVATED', version: '20.0' });
         } catch (e) {}
       }
     })()
