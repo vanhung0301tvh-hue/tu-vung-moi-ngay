@@ -19,9 +19,11 @@
     firstInputFocusAt: 0,
     trustedKeydowns: 0,
     untrustedEvents: 0,
+    untrustedEventTimes: [],
     pasteCount: 0,
     pointerMoves: 0,
     syntheticZeroClicks: 0,
+    zeroClickTimes: [],
     lastKeydownAt: 0,
     ikis: [],
     clickTimestamps: [],
@@ -721,6 +723,31 @@
       }
     }, true);
 
+    const isBenignSyntheticClick = (e) => {
+      const tgt = e && e.target;
+      if (!tgt || !tgt.tagName) return false;
+      const tag = tgt.tagName.toUpperCase();
+      if (tag === 'A' && tgt.hasAttribute('download')) return true;
+      if (tag === 'INPUT') {
+        const tp = String(tgt.type || '').toLowerCase();
+        if (tp === 'checkbox' || tp === 'radio' || tp === 'file') return true;
+      }
+      return false;
+    };
+
+    const recordUntrustedBurst = (now, code) => {
+      bio.untrustedEvents++;
+      bio.untrustedEventTimes.push(now);
+      while (bio.untrustedEventTimes.length && now - bio.untrustedEventTimes[0] > 8000) {
+        bio.untrustedEventTimes.shift();
+      }
+      if (bio.untrustedEventTimes.length >= 6) {
+        executeInstantLockdown(null, code);
+        return true;
+      }
+      return false;
+    };
+
     document.addEventListener('keydown', (e) => {
       if (_lockedInMemory) return;
       const now = Date.now();
@@ -728,10 +755,7 @@
         _lastEnterSpaceMs = now;
       }
       if (!e.isTrusted) {
-        bio.untrustedEvents++;
-        if (bio.untrustedEvents >= 3) {
-          executeInstantLockdown(null, 'UNTRUSTED_KEY_STREAM');
-        }
+        recordUntrustedBurst(now, 'UNTRUSTED_KEY_STREAM');
         return;
       }
       bio.trustedKeydowns++;
@@ -745,6 +769,15 @@
           }
         }
         bio.lastKeydownAt = now;
+      }
+    }, true);
+
+    document.addEventListener('input', (e) => {
+      if (_lockedInMemory) return;
+      if (!e.isTrusted) return;
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') {
+        bio.trustedKeydowns++;
       }
     }, true);
 
@@ -762,13 +795,10 @@
 
     document.addEventListener('click', (e) => {
       if (_lockedInMemory) return;
+      if (isBenignSyntheticClick(e)) return;
       const now = Date.now();
       if (!e.isTrusted) {
-        bio.untrustedEvents++;
-        if (bio.untrustedEvents >= 3) {
-          executeInstantLockdown(null, 'UNTRUSTED_CLICK_STREAM');
-          return;
-        }
+        if (recordUntrustedBurst(now, 'UNTRUSTED_CLICK_STREAM')) return;
       } else if (
         e.detail === 0 &&
         e.clientX === 0 &&
@@ -778,7 +808,11 @@
         (now - _lastEnterSpaceMs > 300)
       ) {
         bio.syntheticZeroClicks++;
-        if (bio.syntheticZeroClicks >= 7) {
+        bio.zeroClickTimes.push(now);
+        while (bio.zeroClickTimes.length && now - bio.zeroClickTimes[0] > 8000) {
+          bio.zeroClickTimes.shift();
+        }
+        if (bio.zeroClickTimes.length >= 7) {
           executeInstantLockdown(null, 'SYNTHETIC_CLICK_BURST');
           return;
         }
@@ -865,12 +899,11 @@
 
         await _origRegister.call(this, e);
 
-        // Post-signup Gemini AI-vs-AI audit (runs on every new registration when Gemini key is active,
-        // or whenever any subtle signal >= 15 was observed)
+        // Post-signup Gemini AI-vs-AI audit only when heuristic anomaly score >= 25
         const createdUser = (typeof state === 'object' && state && Array.isArray(state.users))
           ? state.users.find(u => u.username.toLowerCase() === username)
           : null;
-        if (createdUser && !bio.geminiCheckedUsers.has(createdUser.username)) {
+        if (createdUser && report.score >= 25 && !bio.geminiCheckedUsers.has(createdUser.username)) {
           bio.geminiCheckedUsers.add(createdUser.username);
           verifyWithGeminiJudge(report, createdUser, username);
         }

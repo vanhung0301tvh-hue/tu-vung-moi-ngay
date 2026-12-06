@@ -1,15 +1,16 @@
 /* ============================================================================
- * TIẾNG ANH MỖI NGÀY v17.0 — LUYỆN NÓI GIA SƯ AI CHUẨN LUYENNGUPHAP.COM
- * - Giao diện & luồng hội thoại giống 100% luyennguphap.com/speaking:
+ * TIẾNG ANH MỖI NGÀY v21.0 — PHÒNG LUYỆN NÓI GIA SƯ AI & MIC SIÊU TỐC (<50ms)
+ * - Giao diện & luồng hội thoại phản xạ AI 1-1:
  *   + Lọc Tất cả / A1..C2 + Chủ đề của tôi + Thẻ bài học có dấu ĐÃ HOÀN THÀNH
- *   + Gia sư Capybara đọc giọng tự nhiên (nút loa xanh 🔊 ngay cuối câu)
+ *   + Gia sư Bé Hà Mã Bò Sữa AI đọc giọng tự nhiên (nút loa xanh 🔊 ngay cuối câu)
  *   + Thẻ vàng "NHẬN XÉT CÂU NÓI CỦA BẠN" thông minh bám sát câu hỏi
  *   + Dải chấm điểm IELTS Band 4 tiêu chí + "Xem điểm phát âm" (/100 + IPA) + "Gợi ý ý tưởng"
  *   + Hộp thu âm 48 cột sóng tím thời gian thực + nút 3D xanh lá "🎙️ Bấm để nói" / "✈️ Gửi"
  * - TUYỆT ĐỐI KHÔNG CÓ "- KIM CƯƠNG" (luyện nói thoải mái không trừ kim cương!)
- * - MICRO STUDIO SIÊU NHẠY & THÔNG MINH ĐA TẦNG (Cốc Cốc Android/PC, Chrome, Safari, Edge):
- *   + Lọc tạp âm 85Hz + Khuếch đại giọng nhỏ tự động tới 16× (Auto-Gain) + Cắt khoảng lặng
- *   + Nạp sẵn AI Whisper Đa Ngôn Ngữ (hiểu cả Tiếng Anh & Tiếng Việt + đánh vần chữ cái!)
+ * - MICRO SIÊU TỐC & THÔNG MINH ĐA TẦNG (Chrome Android/PC, Safari, Cốc Cốc, Edge):
+ *   + Web Speech API continuous + interimResults + multi-alternative matcher (<50ms/từ)
+ *   + Tự động chuyển cực nhanh (1.1s/1.6s) sang Moonshine Tiny ONNX Worker nếu Speech API lỗi
+ *   + Lọc tạp âm 85Hz + Khuếch đại vừa phải (1.6x pre-gain, 6x max AGC) chống nhiễu nền!
  * ========================================================================== */
 
 (function () {
@@ -212,12 +213,12 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   ];
 
   // Linh vật Bé Hà Mã mặc bộ đồ Bò Sữa đặc trưng của Tiếng Anh Mỗi Ngày
-  function capybaraSvgV17(size = 40, mood = 'idle') {
+  function hippoTutorAvatarV21(size = 40, mood = 'idle') {
     const anim = mood === 'speaking' ? 'animation:mascotBob 1.3s ease-in-out infinite;' : '';
     return `<img src="mascot-hippo-cow.webp?v=18.0" alt="Bé Hà Mã Bò Sữa AI" width="${size}" height="${size}" style="width:${size}px;height:${size}px;border-radius:999px;object-fit:cover;display:inline-block;box-shadow:0 2px 8px rgba(15,23,42,0.14);border:1.5px solid #14b8a6;${anim}" draggable="false" />`;
   }
 
-  // Trạng thái phiên Luyện Nói v18 — Live Word-by-Word Streaming ("Nói từ nào hiện từ nấy")
+  // Trạng thái phiên Luyện Nói v21 — Live Word-by-Word Streaming ("Nói từ nào hiện từ nấy")
   const _sp17 = {
     whisperPromise: null,
     whisperReady: false,
@@ -231,6 +232,9 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     sessionEpoch: 0,
     liveStreamTimer: null,
     srWatchdogTimer: null,
+    srSpeechHangTimer: null,
+    srBrokenOnDevice: false,
+    lastSrResultAt: 0,
     srStartedOk: false,
     srGotAnyResult: false,
     srCommittedParts: [],
@@ -381,14 +385,14 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       if (r > maxRms) maxRms = r;
     }
 
-    // Cực nhạy: chỉ cần giọng thì thầm rất nhỏ (maxRms >= 0.0035) cũng bắt được!
-    if (maxRms < 0.0032) {
+    // Cực nhạy nhưng lọc nhiễu nền sạch: yêu cầu maxRms >= 0.0055 và giới hạn gain <= 6.0× tránh khuếch đại tiếng ồn!
+    if (maxRms < 0.0055) {
       return { pcm: clean, durationSec: n / 16000, speechDetected: false };
     }
 
     const sortedRms = Array.from(frameRms).sort((a, b) => a - b);
     const noiseFloor = sortedRms[Math.floor(sortedRms.length * 0.2)] || 0.001;
-    const thresh = Math.max(0.004, Math.min(maxRms * 0.22, noiseFloor * 2.4 + 0.002));
+    const thresh = Math.max(0.0045, Math.min(maxRms * 0.24, noiseFloor * 2.4 + 0.002));
 
     let firstFrame = 0;
     while (firstFrame < numFrames && frameRms[firstFrame] < thresh) firstFrame++;
@@ -400,13 +404,13 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     const endSample = Math.min(n, (lastFrame + 12) * win);
     const trimmed = clean.slice(startSample, Math.max(startSample + 3200, endSample));
 
-    // Khuếch đại tự động (AGC tới 16×) kèm bộ giới hạn mềm tanh để âm thanh trong trẻo như mic thu âm!
+    // Khuếch đại tự động vừa phải (AGC tối đa 6×) kèm bộ giới hạn mềm tanh để âm thanh trong trẻo không nhiễu!
     let peak = 0;
     for (let i = 0; i < trimmed.length; i++) {
       const a = Math.abs(trimmed[i]);
       if (a > peak) peak = a;
     }
-    const gain = peak > 0.001 ? Math.min(16.0, 0.88 / peak) : 1.0;
+    const gain = peak > 0.002 ? Math.min(6.0, 0.84 / peak) : 1.0;
     const boosted = new Float32Array(trimmed.length);
     for (let i = 0; i < trimmed.length; i++) {
       const v = trimmed[i] * gain;
@@ -464,7 +468,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   function ensureLiveWhisperWorkerV18() {
     if (_sp17.liveWorker || typeof Worker === 'undefined') return _sp17.liveWorker;
     try {
-      const w = new Worker('whisper_live_worker_v18.js?v=19.0', { type: 'module' });
+      const w = new Worker('whisper_live_worker_v18.js?v=21.0', { type: 'module' });
       w.onmessage = (ev) => {
         const msg = ev.data || {};
         if (msg.type === 'progress' && typeof msg.pct === 'number') {
@@ -505,11 +509,12 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       const reqId = ++_sp17.workerReqSeq;
       const epoch = _sp17.sessionEpoch;
       const copy = new Float32Array(pcm16k);
+      const timeoutMs = isFinalFlush ? 2500 : 5000;
       const resMsg = await new Promise((resolve) => {
         const tm = setTimeout(() => {
           delete _sp17.workerResolvers[reqId];
           resolve({ text: '', sessionEpoch: epoch });
-        }, 6500);
+        }, timeoutMs);
         _sp17.workerResolvers[reqId] = (m) => {
           clearTimeout(tm);
           resolve(m);
@@ -680,7 +685,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   }
 
   // =========================================================================
-  // 3. VẼ 48 CỘT SÓNG TÍM THỜI GIAN THỰC (GIỐNG 100% HÌNH 1 LUYENNGUPHAP.COM)
+  // 3. VẼ 44 CỘT SÓNG TÍM THỜI GIAN THỰC
   // =========================================================================
   function startSpectrumCanvasLoopV17() {
     cancelAnimationFrame(_sp17.rafWaveId);
@@ -842,6 +847,8 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     _sp17.liveStreamTimer = null;
     clearTimeout(_sp17.srWatchdogTimer);
     _sp17.srWatchdogTimer = null;
+    clearTimeout(_sp17.srSpeechHangTimer);
+    _sp17.srSpeechHangTimer = null;
     if (_sp17.liveSr) {
       const s = _sp17.liveSr;
       _sp17.liveSr = null;
@@ -997,7 +1004,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     presence.gain.value = 4.2;
 
     const preGain = ctx.createGain();
-    preGain.gain.value = 2.6;
+    preGain.gain.value = 1.6;
 
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
@@ -1041,17 +1048,26 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         _sp17.silenceAfterSpeech = 0;
         _sp17.activePhraseChunks16k.push(c16);
         _sp17.dirtySpeechSamples += c16.length;
-        // Giữ cửa sổ cụm từ đang nói siêu gọn tối đa ~2.8s để Moonshine Tiny nhận diện từng từ trong ~0.22–0.32s!
+        // Giữ cửa sổ cụm từ đang nói gọn <= 3.0s; khi đã có workerActiveText thì chốt và reset sạch sang [c16] để không lặp chữ!
         let winTotal = 0;
         for (let k = _sp17.activePhraseChunks16k.length - 1; k >= 0; k--) {
           winTotal += _sp17.activePhraseChunks16k[k].length;
-          if (winTotal > 16000 * 2.8 && k > 0) {
-            if (_sp17.workerActiveText) {
-              _sp17.workerCommittedParts.push(_sp17.workerActiveText);
-              _sp17.workerActiveText = '';
+        }
+        if (winTotal > 16000 * 3.0) {
+          if (_sp17.workerActiveText) {
+            _sp17.workerCommittedParts.push(_sp17.workerActiveText);
+            _sp17.workerActiveText = '';
+            _sp17.activePhraseChunks16k = [c16];
+          } else {
+            let kept = 0, cutIdx = Math.max(0, _sp17.activePhraseChunks16k.length - 1);
+            for (let k = _sp17.activePhraseChunks16k.length - 1; k >= 0; k--) {
+              kept += _sp17.activePhraseChunks16k[k].length;
+              if (kept > 16000 * 2.5) {
+                cutIdx = Math.min(_sp17.activePhraseChunks16k.length - 1, k + 1);
+                break;
+              }
             }
-            _sp17.activePhraseChunks16k = _sp17.activePhraseChunks16k.slice(k);
-            break;
+            _sp17.activePhraseChunks16k = _sp17.activePhraseChunks16k.slice(cutIdx);
           }
         }
       } else if (_sp17.speechFrameCount > 2) {
@@ -1095,7 +1111,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       _sp17.scriptNode = sp;
     }
 
-    // Vòng quét siêu tốc mỗi 110ms kết hợp Moonshine Tiny ONNX (0.28s): hiện chữ tức thì từng âm tiết!
+    // Vòng quét siêu tốc mỗi 85ms kết hợp Moonshine Tiny ONNX (~0.18s): chờ đủ 225ms tiếng nói thật (hoặc 120ms + 0.16s ngắt nhịp) rồi mới gọi AI để bắt trọn từ đầu tiên!
     clearInterval(_sp17.liveStreamTimer);
     _sp17.liveStreamTimer = setInterval(async () => {
       if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) return;
@@ -1115,14 +1131,16 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         return;
       }
 
-      if (_sp17.workerBusy || _sp17.dirtySpeechSamples < 1120 || !_sp17.activePhraseChunks16k.length) return;
+      const readyToInfer = _sp17.dirtySpeechSamples >= 3600 ||
+        (_sp17.dirtySpeechSamples >= 1920 && _sp17.silenceAfterSpeech >= 16000 * 0.16);
+      if (_sp17.workerBusy || !readyToInfer || !_sp17.activePhraseChunks16k.length) return;
 
       _sp17.workerBusy = true;
       _sp17.dirtySpeechSamples = 0;
       const snapRaw = concatFloat32V17(_sp17.activePhraseChunks16k);
       try {
         const enh = enhanceAndTrimPcm16kV17(snapRaw);
-        if (enh.speechDetected && enh.pcm.length >= 1120 && _sp17.recording && _sp17.sessionEpoch === curEpoch) {
+        if (enh.speechDetected && enh.pcm.length >= 1600 && _sp17.recording && _sp17.sessionEpoch === curEpoch) {
           const topic = getActiveTopicV17();
           const sess = getOrInitSp17Session(topic);
           const lastTutor = [...sess.turns].reverse().find(x => x.role === 'assistant');
@@ -1146,7 +1164,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       } catch {} finally {
         _sp17.workerBusy = false;
       }
-    }, 110);
+    }, 85);
 
     return true;
   }
@@ -1157,12 +1175,9 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     try {
       const rec = new SR();
       rec.lang = 'en-US';
-      // KHẮC PHỤC TRIỆT ĐỂ ĐỘ TRỄ TRÊN ANDROID CHROME:
-      // Chromium Android bị lỗi gom cụm (buffer) khi continuous=true. Đặt continuous=false + interimResults=true
-      // giúp Android bắn chữ từng âm tiết trong <45ms, và onend tự khởi động nối tiếp trong <5ms không đứt quãng!
-      rec.continuous = !isMobileExclusive;
+      rec.continuous = true;
       rec.interimResults = true;
-      rec.maxAlternatives = 1;
+      rec.maxAlternatives = 3;
 
       rec.onstart = rec.onaudiostart = () => {
         if (_sp17.sessionEpoch !== curEpoch) return;
@@ -1177,21 +1192,82 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         clearTimeout(_sp17.srWatchdogTimer);
         _sp17.speechFrameCount = Math.max(_sp17.speechFrameCount, 4);
         _sp17.srVoicePulse = 0.95;
+        if (isMobileExclusive && !_sp17.srGotAnyResult) {
+          clearTimeout(_sp17.srSpeechHangTimer);
+          _sp17.srSpeechHangTimer = setTimeout(() => {
+            if (_sp17.recording && _sp17.sessionEpoch === curEpoch && !_sp17.srGotAnyResult && !_sp17.stream) {
+              _sp17.srBrokenOnDevice = true;
+              if (_sp17.liveSr === rec) {
+                _sp17.liveSr = null;
+                try { rec.onend = null; rec.onerror = null; rec.stop(); } catch {}
+              }
+              startAudioWorkletAndLiveWorkerLoopV18(curEpoch).catch(() => {});
+            }
+          }, 1600);
+        }
       };
 
       rec.onresult = (ev) => {
-        if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) return;
+        if (_sp17.sessionEpoch !== curEpoch || (!_sp17.recording && !_sp17.processing)) return;
         _sp17.srStartedOk = true;
         _sp17.srGotAnyResult = true;
+        _sp17.lastSrResultAt = Date.now();
         clearTimeout(_sp17.srWatchdogTimer);
+        clearTimeout(_sp17.srSpeechHangTimer);
         _sp17.speechFrameCount = Math.max(_sp17.speechFrameCount, 6);
+
+        const topic = getActiveTopicV17();
+        const sess = getOrInitSp17Session(topic);
+        const lastTutor = [...sess.turns].reverse().find(x => x.role === 'assistant');
+        const lastTutorTxt = (lastTutor && lastTutor.text) || '';
+        const topicKws = new Set((topic && Array.isArray(topic.keywords) ? topic.keywords : []).map(k => String(k).toLowerCase()));
+        const isSpellCtx = /spell|letter/i.test(lastTutorTxt);
+
+        const pickSmartAlt = (resItem) => {
+          if (!resItem || !resItem.length) return '';
+          const first = String((resItem[0] && resItem[0].transcript) || '').trim();
+          if (!first || resItem.length === 1) return first;
+          const matchesHint = (txt) => {
+            const low = txt.toLowerCase().trim();
+            if (isSpellCtx && (low.length === 1 || SPOKEN_LETTER_MAP_V17[low])) return true;
+            for (const w of low.split(/\s+/)) {
+              if (topicKws.has(w)) return true;
+            }
+            return false;
+          };
+          if (matchesHint(first)) return first;
+          for (let altIdx = 1; altIdx < Math.min(3, resItem.length); altIdx++) {
+            const cand = String((resItem[altIdx] && resItem[altIdx].transcript) || '').trim();
+            if (cand && matchesHint(cand)) return cand;
+          }
+          return first;
+        };
+
         const turnParts = [];
         for (let i = 0; i < ev.results.length; i++) {
-          const seg = String((ev.results[i][0] && ev.results[i][0].transcript) || '').trim();
-          if (seg) turnParts.push(seg);
+          const resItem = ev.results[i];
+          const piece = pickSmartAlt(resItem);
+          if (!piece) continue;
+          if (turnParts.length > 0) {
+            const prev = turnParts[turnParts.length - 1];
+            const pLow = prev.toLowerCase();
+            const cLow = piece.toLowerCase();
+            if (cLow === pLow || cLow.startsWith(pLow + ' ') || cLow.startsWith(pLow)) {
+              turnParts[turnParts.length - 1] = piece;
+              continue;
+            }
+            if (!resItem.isFinal && pLow.startsWith(cLow)) {
+              continue;
+            }
+          }
+          turnParts.push(piece);
         }
+
         _sp17.srCurrentTurnText = turnParts.join(' ').replace(/\s+/g, ' ').trim();
-        const fullLive = [..._sp17.srCommittedParts, _sp17.srCurrentTurnText].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        let fullLive = [..._sp17.srCommittedParts, _sp17.srCurrentTurnText].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        if (isSpellCtx && fullLive) {
+          fullLive = smartPostProcessTranscriptV17(fullLive, topic, lastTutorTxt);
+        }
         setLiveTranscriptWordsV18(fullLive);
       };
 
@@ -1199,32 +1275,40 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) return;
         const code = String((ev && ev.error) || '');
         if (code === 'no-speech' || code === 'aborted') return;
-        // Nếu trình duyệt (VD Cốc Cốc / WebView / ROM không có Google Speech) báo lỗi -> tự chuyển ngay sang Moonshine Live Worker!
-        if (_sp17.liveSr === rec) {
-          _sp17.liveSr = null;
-          try { rec.onend = null; rec.stop(); } catch {}
+        if (code === 'not-allowed') {
+          window.cancelSp17Recording();
+          notify('🔒 Hãy bấm biểu tượng Ổ khóa 🔒 trên thanh địa chỉ → Cho phép Micro rồi bấm lại nhé!');
+          return;
         }
-        if (isMobileExclusive && !_sp17.stream) {
-          startAudioWorkletAndLiveWorkerLoopV18(curEpoch).catch(() => {});
+        if (code === 'service-not-allowed' || code === 'language-not-supported' || code === 'audio-capture' || (code === 'network' && !_sp17.srGotAnyResult)) {
+          _sp17.srBrokenOnDevice = true;
+          clearTimeout(_sp17.srWatchdogTimer);
+          clearTimeout(_sp17.srSpeechHangTimer);
+          if (_sp17.liveSr === rec) {
+            _sp17.liveSr = null;
+            try { rec.onend = null; rec.stop(); } catch {}
+          }
+          if (!_sp17.stream) {
+            startAudioWorkletAndLiveWorkerLoopV18(curEpoch).catch(() => {});
+          }
         }
       };
 
       rec.onend = () => {
         if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch || _sp17.liveSr !== rec) return;
-        // Giữ lại các từ đã nói ở nhịp trước (VD "hello") rồi tự nối tiếp <5ms để đón ngay từ tiếp theo ("Hippo")!
         if (_sp17.srCurrentTurnText) {
           _sp17.srCommittedParts.push(_sp17.srCurrentTurnText);
           _sp17.srCurrentTurnText = '';
         }
-        try {
-          rec.start();
-        } catch {
-          // Một số WebView không cho start lại trên cùng instance -> tạo instance mới trong <2ms!
-          const okRe = startNativeRealtimeSpeechV18(curEpoch, isMobileExclusive);
-          if (!okRe && isMobileExclusive && !_sp17.stream) {
-            startAudioWorkletAndLiveWorkerLoopV18(curEpoch).catch(() => {});
+        _sp17.liveSr = null;
+        setTimeout(() => {
+          if (_sp17.recording && _sp17.sessionEpoch === curEpoch && !_sp17.liveSr && !_sp17.srBrokenOnDevice) {
+            const okRe = startNativeRealtimeSpeechV18(curEpoch, isMobileExclusive);
+            if (!okRe && isMobileExclusive && !_sp17.stream) {
+              startAudioWorkletAndLiveWorkerLoopV18(curEpoch).catch(() => {});
+            }
           }
-        }
+        }, 25);
       };
 
       rec.start();
@@ -1232,16 +1316,16 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
 
       if (isMobileExclusive) {
         clearTimeout(_sp17.srWatchdogTimer);
-        // Tăng thời gian chờ khởi động lần đầu trên Android lên 5.5s để không bao giờ ngắt nhầm Native Speech siêu tốc (<50ms)!
+        // Nếu 1.1s mà Web Speech không khởi động được -> chuyển ngay sang Moonshine Worker!
         _sp17.srWatchdogTimer = setTimeout(() => {
           if (_sp17.recording && _sp17.sessionEpoch === curEpoch && !_sp17.srStartedOk && !_sp17.stream) {
-            if (_sp17.liveSr) {
-              try { _sp17.liveSr.onend = null; _sp17.liveSr.stop(); } catch {}
+            if (_sp17.liveSr === rec) {
+              try { rec.onend = null; rec.stop(); } catch {}
               _sp17.liveSr = null;
             }
             startAudioWorkletAndLiveWorkerLoopV18(curEpoch).catch(() => {});
           }
-        }, 5500);
+        }, 1100);
       }
       return true;
     } catch {
@@ -1262,6 +1346,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     _sp17.workerBusy = false;
     _sp17.srStartedOk = false;
     _sp17.srGotAnyResult = false;
+    _sp17.lastSrResultAt = 0;
     _sp17.srCommittedParts = [];
     _sp17.srCurrentTurnText = '';
     _sp17.srVoicePulse = 0.25;
@@ -1279,24 +1364,25 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     const ua = navigator.userAgent || '';
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
-    const isNonGoogle = /\bcoc_coc|coccoc|brave|vivaldi|duckduckgo|ucbrowser|opr\/|opera|firefox\b/i.test(ua);
+    const isDesktopNonGoogle = !isMobile && /\bcoc_coc|coccoc|brave|firefox\b/i.test(ua);
+    const canTrySr = Boolean(SR) && !isDesktopNonGoogle && !_sp17.srBrokenOnDevice;
     const hasCustomMock = typeof window.__customSpeakingSttV17 === 'function' || typeof window.__customLiveStreamSttV18 === 'function';
 
     try {
-      if (SR && isMobile && !isNonGoogle && !hasCustomMock) {
-        // Trên Chrome Android / Safari iOS: mở trực tiếp SpeechRecognition độc quyền Mic -> chữ nhảy <0.04s từng từ!
+      if (canTrySr && isMobile && !hasCustomMock) {
+        // Trên Mobile (Chrome/Safari/Cốc Cốc Android): ưu tiên SpeechRecognition continuous <50ms, tự dự phòng Moonshine sau 1.1s/1.6s nếu thiết bị lỗi!
         const okSr = startNativeRealtimeSpeechV18(curEpoch, true);
         if (!okSr) {
           const okStream = await startAudioWorkletAndLiveWorkerLoopV18(curEpoch);
           if (!okStream) throw new Error('mic_unavailable');
         }
       } else {
-        // Trên Máy tính & Cốc Cốc Android/PC: mở mạch thu Studio 16kHz + Live Worker 320ms (+ Native SR song song trên Chrome PC!)
+        // Trên Máy tính (hoặc thiết bị đã đánh dấu srBrokenOnDevice): mở mạch thu PCM 16kHz + Moonshine Live Worker (+ SpeechRecognition song song nếu hỗ trợ!)
         const okStream = await startAudioWorkletAndLiveWorkerLoopV18(curEpoch);
-        if (!okStream && !(SR && startNativeRealtimeSpeechV18(curEpoch, true))) {
+        if (!okStream && !(canTrySr && startNativeRealtimeSpeechV18(curEpoch, true))) {
           throw new Error('mic_unavailable');
         }
-        if (SR && !isMobile && !isNonGoogle && !hasCustomMock) {
+        if (canTrySr && !isMobile && !hasCustomMock) {
           startNativeRealtimeSpeechV18(curEpoch, false);
         }
       }
@@ -1321,14 +1407,32 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
 
   async function finishSp17RecordingAndSend() {
     if (!_sp17.recording || _sp17.processing) return;
-    const finishEpoch = ++_sp17.sessionEpoch;
-    _sp17.recording = false;
     _sp17.processing = true;
     const cancelBtn = document.getElementById('sp17-cancel-rec-btn');
     if (cancelBtn) cancelBtn.classList.add('hidden');
+    updateComposerStatusOnlyV17();
+
+    // Flush từ cuối đang dở trong Web Speech API trước khi dừng phần cứng Micro!
+    if (_sp17.liveSr) {
+      const activeSr = _sp17.liveSr;
+      _sp17.liveSr = null;
+      const waitMs = _sp17.partialText ? 220 : 600;
+      await Promise.race([
+        new Promise((resolve) => {
+          activeSr.onerror = () => resolve();
+          activeSr.onend = () => resolve();
+          try { activeSr.stop(); } catch { resolve(); }
+        }),
+        new Promise((resolve) => setTimeout(resolve, waitMs))
+      ]);
+      try { activeSr.onresult = null; activeSr.onend = null; activeSr.onerror = null; } catch {}
+    }
+
+    const finishEpoch = ++_sp17.sessionEpoch;
+    _sp17.recording = false;
 
     const alreadyLiveText = String(_sp17.partialText || '').trim();
-    const hadUnflushedTail = _sp17.dirtySpeechSamples >= 1800 && !_sp17.srGotAnyResult;
+    const hadUnflushedTail = _sp17.dirtySpeechSamples >= 1600 && !_sp17.srGotAnyResult;
     const activeTailRaw = concatFloat32V17(_sp17.activePhraseChunks16k);
     const committedSoFar = [..._sp17.workerCommittedParts];
     const rawAllPcm = concatFloat32V17(_sp17.pcmChunks16k);
@@ -1361,7 +1465,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
 
       let recognized = alreadyLiveText;
 
-      // Nếu người dùng vừa nói thêm 1 từ sát nút bấm Gửi trên Cốc Cốc -> chỉ dịch nhanh phần đuôi 0.5s đó!
+      // Nếu người dùng vừa nói thêm 1 từ sát nút bấm Gửi trên Moonshine Worker -> chỉ dịch nhanh phần đuôi đó (timeout 2.5s)!
       if (hadUnflushedTail && activeTailRaw.length >= 1600) {
         const tailEnh = enhanceAndTrimPcm16kV17(activeTailRaw);
         if (tailEnh.speechDetected && tailEnh.pcm.length >= 1600) {
@@ -1620,7 +1724,7 @@ Return JSON ONLY with keys:
   "feedback": "Specific coaching on the learner's sentence (did it answer the question? grammar/wording fix + 1 natural English example)",
   "better": "1 natural upgraded English version of what the learner wanted to say"
 }`;
-      const aiRes = await callGoogleHydrogenAi(prompt, { jsonMode: true, maxTokens: 420, temperature: 0.45 });
+      const aiRes = await callGoogleHydrogenAi(prompt, { jsonMode: true, maxTokens: 360, temperature: 0.4, timeoutMs: 3500 });
       if (aiRes && aiRes.text) {
         try {
           const parsed = JSON.parse(aiRes.text);
@@ -1789,7 +1893,7 @@ Return JSON ONLY with keys:
   }
 
   // =========================================================================
-  // 6. CÁC HÀNH ĐỘNG TƯƠNG TÁC TRÊN GIAO DIỆN LUYENNGUPHAP.COM/SPEAKING
+  // 6. CÁC HÀNH ĐỘNG TƯƠNG TÁC TRÊN GIAO DIỆN PHÒNG LUYỆN NÓI AI
   // =========================================================================
   window.openSp17Topic = function (topicId) {
     if (!window.requireAuthForLearningV20('bài Luyện Nói')) return;
@@ -1932,7 +2036,7 @@ Return JSON ONLY with keys:
   };
 
   // =========================================================================
-  // 7. RENDER DANH SÁCH BÀI & PHÒNG NÓI CHUẨN LUYENNGUPHAP.COM/SPEAKING
+  // 7. RENDER DANH SÁCH BÀI & PHÒNG NÓI GIA SƯ AI
   // =========================================================================
   function renderIusBandStripV17(uTurn) {
     if (!uTurn || !uTurn.pron) return '';
@@ -1959,7 +2063,7 @@ Return JSON ONLY with keys:
               <span>• Ngữ pháp (Grammar): <b>${escapeHtml(p.grammar)}</b></span>
               <span>• Phát âm: <b>${p.score}/100 (Band ${escapeHtml(p.pronBand)})</b></span>
             </div>
-            ${uTurn.better ? `<div class="pt-1 text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-2 text-xs"><b>✨ Nói hay hơn:</b> ${escapeHtml(uTurn.better)} <button type="button" onclick="speak(${JSON.stringify(uTurn.better)}, 'en-US', 0.92)" class="ml-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold cursor-pointer">🔊 Nghe</button></div>` : ''}
+            ${uTurn.better ? `<div class="pt-1 text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-2 text-xs"><b>✨ Nói hay hơn:</b> ${escapeHtml(uTurn.better)} <button type="button" onclick="speak(${jsStrAttr(uTurn.better)}, 'en-US', 0.92)" class="ml-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold cursor-pointer">🔊 Nghe</button></div>` : ''}
           </div>
         ` : ''}
       </div>`;
@@ -1989,7 +2093,7 @@ Return JSON ONLY with keys:
               ${pr.guideWords.map(gw => `
                 <div class="p-2 rounded-xl bg-white border border-slate-200">
                   <div class="font-bold text-slate-900">${escapeHtml(gw.word)} <span class="font-mono text-teal-700">${escapeHtml(gw.ipa)}</span>
-                    <button type="button" onclick="speak(${JSON.stringify(gw.word)}, 'en-US', 0.85)" class="ml-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold cursor-pointer">🔊 Nghe từ</button>
+                    <button type="button" onclick="speak(${jsStrAttr(gw.word)}, 'en-US', 0.85)" class="ml-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold cursor-pointer">🔊 Nghe từ</button>
                   </div>
                   <div class="text-slate-600 mt-0.5">👄 ${escapeHtml(gw.how)}</div>
                   <div class="text-amber-800">💡 ${escapeHtml(gw.tip)}</div>
@@ -2007,7 +2111,7 @@ Return JSON ONLY with keys:
               <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-0.5">
                 <div class="font-bold text-slate-900 text-xs sm:text-sm flex items-start justify-between gap-2">
                   <span>${escapeHtml(it.en)}</span>
-                  <button type="button" onclick="speak(${JSON.stringify(it.en)}, 'en-US', ${Number(state.sp17Speed) || 0.9})" class="shrink-0 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold cursor-pointer">🔊 Nghe</button>
+                  <button type="button" onclick="speak(${jsStrAttr(it.en)}, 'en-US', ${Number(state.sp17Speed) || 0.9})" class="shrink-0 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold cursor-pointer">🔊 Nghe</button>
                 </div>
                 <div class="text-xs text-slate-500">🇻🇳 ${escapeHtml(it.vi)}</div>
               </div>
@@ -2043,7 +2147,7 @@ Return JSON ONLY with keys:
     const allTopics = getAllSpeakingTopicsV17();
 
     // =====================================================================
-    // MÀN HÌNH 1: DANH SÁCH BÀI LUYỆN NÓI (GIỐNG LUYENNGUPHAP.COM/SPEAKING)
+    // MÀN HÌNH 1: DANH SÁCH BÀI LUYỆN NÓI 4:3
     // =====================================================================
     if (state.speakingView !== 'practice') {
       stopSp17AllCleanup();
@@ -2066,7 +2170,7 @@ Return JSON ONLY with keys:
         <div class="sp-lnp-wrap">
           <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-xs">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="shrink-0">${capybaraSvgV17(48, 'speaking')}</div>
+              <div class="shrink-0">${hippoTutorAvatarV21(48, 'speaking')}</div>
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-extrabold">🐄🦛 GIA SƯ HÀ MÃ BÒ SỮA AI • KHÔNG TRỪ KIM CƯƠNG</span>
@@ -2088,7 +2192,7 @@ Return JSON ONLY with keys:
               `).join('')}
             </div>
             <button type="button" onclick="openSp17CustomModal()" class="sp-my-topic-btn">
-              <span>${capybaraSvgV17(24)}</span>
+              <span>${hippoTutorAvatarV21(24)}</span>
               <span>Chủ đề của tôi</span>
             </button>
           </div>
@@ -2104,7 +2208,7 @@ Return JSON ONLY with keys:
                     <img src="${item.img || 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=600&q=80'}" alt="${escapeHtml(item.title)}" loading="lazy" />
                     ${doneBand ? `<span class="sp-lesson-completed-stamp" onclick="toggleSp17CompletedStamp(event,'${item.id}')">✓ ĐÃ HOÀN THÀNH</span>` : ''}
                     <span class="sp-lesson-level ${lvCls}">${escapeHtml(lv)}</span>
-                    <span style="position:absolute;right:6px;bottom:5px;pointer-events:none;">${capybaraSvgV17(36)}</span>
+                    <span style="position:absolute;right:6px;bottom:5px;pointer-events:none;">${hippoTutorAvatarV21(36)}</span>
                   </span>
                   <strong class="sp-lesson-card-title">${escapeHtml(item.title)}</strong>
                   ${item.viSub ? `<span class="sp-lesson-card-sub">${escapeHtml(item.viSub)}</span>` : ''}
@@ -2125,7 +2229,7 @@ Return JSON ONLY with keys:
               <form onsubmit="submitSp17CustomTopic(event)" class="bg-white rounded-3xl p-6 w-full max-w-lg space-y-4 shadow-2xl border border-slate-200 text-xs">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2.5">
-                    ${capybaraSvgV17(40)}
+                    ${hippoTutorAvatarV21(40)}
                     <h2 class="text-lg font-black text-slate-900">Chủ đề của tôi</h2>
                   </div>
                   <button type="button" onclick="state.speakingCustomModalOpen=false;render()" class="w-8 h-8 rounded-full bg-slate-100 font-bold cursor-pointer">✕</button>
@@ -2163,7 +2267,7 @@ Return JSON ONLY with keys:
     }
 
     // =====================================================================
-    // MÀN HÌNH 2: PHÒNG LUYỆN NÓI GIA SƯ AI (GIỐNG 100% HÌNH 1 LUYENNGUPHAP.COM)
+    // MÀN HÌNH 2: PHÒNG LUYỆN NÓI GIA SƯ AI TƯƠNG TÁC TRỰC TIẾP
     // =====================================================================
     const topic = getActiveTopicV17();
     const sess = getOrInitSp17Session(topic);
@@ -2174,7 +2278,7 @@ Return JSON ONLY with keys:
     v.innerHTML = `
       <div class="sp-lnp-wrap">
         <div class="sp-practice-shell ${isSavage ? 'is-savage' : ''}">
-          <!-- Thanh tiêu đề trên cùng chuẩn luyennguphap.com -->
+          <!-- Thanh tiêu đề trên cùng -->
           <header class="sp-practice-header">
             <button type="button" onclick="backToSp17TopicList()" class="sp-back-btn" title="Danh sách bài">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
@@ -2219,9 +2323,9 @@ Return JSON ONLY with keys:
             ` : ''}
           </header>
 
-          <!-- Linh vật Capybara nổi góc phải giống hệt ảnh 1 -->
+          <!-- Linh vật Hà Mã Bò Sữa nổi góc phải -->
           <div style="position:absolute;top:58px;right:14px;z-index:15;pointer-events:none;">
-            ${capybaraSvgV17(56, 'speaking')}
+            ${hippoTutorAvatarV21(56, 'speaking')}
           </div>
 
           <!-- Khung chat lịch sử hội thoại -->
@@ -2236,7 +2340,7 @@ Return JSON ONLY with keys:
                 const isPlaying = _sp17.playingTurnId === t.id;
                 return `
                   <div class="sp-chat-row sp-chat-row--assistant">
-                    <span class="sp-chat-avatar">${capybaraSvgV17(38)}</span>
+                    <span class="sp-chat-avatar">${hippoTutorAvatarV21(38)}</span>
                     <p class="sp-tutor-line sp-tutor-line--assistant">
                       <span>${escapeHtml(t.text)}</span>
                       <button type="button" data-sp-speaker="${t.id}" onclick="playSpTutorClipV17('${t.id}')" class="sp-tutor-speaker ${isPlaying ? 'is-playing' : ''}" aria-label="Nghe gia sư đọc">
@@ -2269,7 +2373,7 @@ Return JSON ONLY with keys:
             </div>
           </div>
 
-          <!-- Hộp điều khiển Micro dưới đáy chuẩn luyennguphap.com (KHÔNG CÓ -2 💎! Nói từ nào hiện ngay từ nấy!) -->
+          <!-- Hộp điều khiển Micro dưới đáy (KHÔNG CÓ - KIM CƯƠNG! Nói từ nào hiện ngay từ nấy!) -->
           <div class="sp-chat-composer">
             <div id="sp17-live-words-panel" class="${_sp17.recording ? '' : 'hidden '}mb-2 p-2.5 sm:p-3 rounded-2xl bg-emerald-50/90 border-2 border-emerald-400/80 shadow-xs space-y-1">
               <div class="flex items-center justify-between gap-2 text-[11px] font-black text-emerald-800">
@@ -2297,7 +2401,7 @@ Return JSON ONLY with keys:
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-slate-500">
-              <span>🎙️ Hiện chữ trực tiếp từng từ khi nói • Khuếch đại 16× • Chrome, Cốc Cốc, Safari</span>
+              <span>🎙️ Hiện chữ trực tiếp từng từ khi nói • Khuếch đại thông minh • Chrome, Cốc Cốc, Safari</span>
               <button type="button" onclick="document.getElementById('sp17-type-form')?.classList.toggle('hidden')" class="font-bold text-indigo-600 hover:underline cursor-pointer">⌨️ Không tiện bật mic? Gõ câu nói tại đây</button>
             </div>
 
@@ -2322,4 +2426,13 @@ Return JSON ONLY with keys:
   window.selectSpeakingTopic = function (id) {
     window.openSp17Topic(id);
   };
+
+  // Khởi tạo sẵn Moonshine Worker sau 1.5s lúc rảnh để khi bấm Mic nhận diện tức thì!
+  setTimeout(() => {
+    try {
+      if (typeof window.prewarmSmartWhisperV17 === 'function') {
+        window.prewarmSmartWhisperV17().catch(() => {});
+      }
+    } catch {}
+  }, 1500);
 })();

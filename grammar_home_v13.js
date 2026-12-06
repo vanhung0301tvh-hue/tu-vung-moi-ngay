@@ -1,5 +1,5 @@
 /* ============================================================================
- * TIẾNG ANH MỖI NGÀY v13 — GRAMMAR (100% LUYENNGUPHAP.COM + 180K+ BANK),
+ * TIẾNG ANH MỖI NGÀY v21.0 — LỘ TRÌNH NGỮ PHÁP TOÀN DIỆN (180K+ BANK),
  * REDESIGNED HOME DASHBOARD & ROYAL 3D LEADERBOARD
  * ========================================================================== */
 
@@ -253,7 +253,7 @@
     const totalLessons = paths.reduce((s, p) => s + (p.ls ? p.ls.length : 0), 0);
     const totalRealEx = paths.reduce((s, p) => s + (p.ls || []).reduce((ss, l) => ss + ((l.e || []).length), 0), 0);
 
-    // 1. HUB VIEW (Giống 100% Screenshot 11–13 luyennguphap.com/grammar)
+    // 1. HUB VIEW
     if (state.grView === 'hub') {
       const groupsOrder = ['Ngữ pháp cơ bản', 'Destination', 'Ngữ pháp Toeic', 'Luyện thi THPT Quốc gia'];
       const filterTabs = ['ALL', ...groupsOrder, 'BANK_180K'];
@@ -263,13 +263,13 @@
         <div class="space-y-6">
           <div class="text-center space-y-2 pt-2">
             <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-extrabold text-emerald-800">
-              📐 CHUẨN 100% LUYENNGUPHAP.COM • ${paths.length} LỘ TRÌNH • ${totalLessons} BÀI HỌC • ${totalRealEx.toLocaleString('vi-VN')} BÀI TẬP SÁCH + NGÂN HÀNG 180.000+ CÂU
+              📐 LỘ TRÌNH NGỮ PHÁP TOÀN DIỆN • ${paths.length} LỘ TRÌNH • ${totalLessons} BÀI HỌC • ${totalRealEx.toLocaleString('vi-VN')} BÀI TẬP SÁCH + NGÂN HÀNG 180.000+ CÂU
             </div>
             <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 uppercase">LỘ TRÌNH HỌC NGỮ PHÁP</h1>
             <p class="text-xs sm:text-sm text-slate-500 max-w-2xl mx-auto">Chọn lộ trình phù hợp với trình độ của bạn — đầy đủ lý thuyết, công thức, bài tập trắc nghiệm, điền từ, sửa lỗi, sắp xếp câu và giải thích chi tiết từng câu.</p>
           </div>
 
-          <!-- Filter Pills (Giống hệt Screenshot 11) -->
+          <!-- Filter Pills -->
           <div class="flex flex-wrap items-center justify-center gap-2">
             ${filterTabs.map(tab => {
               const active = state.grGroupFilter === tab;
@@ -477,7 +477,7 @@
       return;
     }
 
-    // 4. LESSON PRACTICE VIEW (Giống LessonPage của luyennguphap.com + Tab Ngân hàng mở rộng)
+    // 4. LESSON PRACTICE VIEW + Tab Ngân hàng mở rộng
     const lsList = curPath.ls || [];
     const lsIdx = Math.max(0, lsList.findIndex(x => x.id === state.grLessonId));
     const ls = lsList[lsIdx] || lsList[0];
@@ -663,8 +663,8 @@
       { nav: 'reading', icon: '📚', name: 'Luyện Đọc Toàn Diện', stat: '5.520+ Báo & Đề thi', desc: 'Song ngữ • THPT • A1-A2 • TOEIC • IELTS Split-Pane', grad: 'from-amber-500 to-orange-600', done: Object.keys(state.completedItems.reading || {}).length },
       { nav: 'writing', icon: '✍️', name: 'Luyện Viết IELTS & Dịch', stat: '540+ Đề + 120 Paraphrase', desc: 'Biểu đồ trực quan • Dịch theo Band • Viết từng đoạn', grad: 'from-purple-500 to-pink-600', done: Object.keys(state.completedItems.writing || {}).length },
       { nav: 'grammar', icon: '📐', name: 'Lộ Trình Ngữ Pháp', stat: '18 Lộ trình • 180.000+ câu', desc: 'Destination B1/B2/C1 • TOEIC • THPT • Giải thích chi tiết', grad: 'from-rose-500 to-red-600', done: Object.keys(state.completedItems.grammar || {}).length },
-      { nav: 'vocab', icon: '🌱', name: 'Từ Vựng & Lộ Trình Bibung', stat: `${typeof ATLAS_TOPICS !== 'undefined' ? ATLAS_TOPICS.length.toLocaleString('vi-VN') : 1599} Chủ đề (${totalWords.toLocaleString('vi-VN')} từ)`, desc: 'Toàn bộ kho từ bibung.com • Phát âm bản xứ • SRS & Sổ từ', grad: 'from-emerald-500 to-cyan-600', done: (state.learnedWords || []).length },
-      { nav: 'exams', icon: '📝', name: 'Thi Thử IELTS • SAT • TOEIC • THPT', stat: `${Array.isArray(window.EXAMS_CATALOG_V19) ? window.EXAMS_CATALOG_V19.length : 124} Đề Tiếng Anh Chuẩn`, desc: 'Giao diện thi Bibung Split-Pane • Chế độ Exam & Practice • Chấm Band', grad: 'from-indigo-600 to-teal-600', done: Object.keys(state.exAttemptsMap || {}).length }
+      { nav: 'vocab', icon: '🌱', name: 'Từ Vựng & Lộ Trình Học Thuật', stat: `${typeof ATLAS_TOPICS !== 'undefined' ? ATLAS_TOPICS.length.toLocaleString('vi-VN') : 1599} Chủ đề (${totalWords.toLocaleString('vi-VN')} từ)`, desc: 'Kho từ vựng chuẩn quốc tế • Phát âm bản xứ • SRS & Sổ từ', grad: 'from-emerald-500 to-cyan-600', done: (state.learnedWords || []).length },
+      { nav: 'exams', icon: '📝', name: 'Thi Thử IELTS • SAT • TOEIC • THPT', stat: `${Array.isArray(window.EXAMS_CATALOG_V19) ? window.EXAMS_CATALOG_V19.length : 124} Đề Tiếng Anh Chuẩn`, desc: 'Giao diện thi Split-Pane • Chế độ Exam & Practice • Chấm Band', grad: 'from-indigo-600 to-teal-600', done: Object.keys(state.exAttemptsMap || {}).length }
     ];
 
     v.innerHTML = `
@@ -680,10 +680,10 @@
                 <button onclick="openHydrogenAiConfigModal()" class="px-3 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/50 text-amber-200 text-[11px] font-extrabold cursor-pointer transition">${escapeHtml(aiLabel)} ⚙️</button>
               </div>
               <h1 class="text-2xl sm:text-4xl font-black leading-tight tracking-tight">
-                Chinh Phục <span class="text-amber-300">IELTS • SAT • TOEIC • THPT</span> Với Kho Bibung & Đề Thi Thử
+                Chinh Phục <span class="text-amber-300">IELTS • SAT • TOEIC • THPT</span> Với Kho Từ Vựng & Đề Thi Thử
               </h1>
               <p class="text-xs sm:text-sm text-teal-50/90 leading-relaxed max-w-2xl">
-                Kho từ vựng <strong>Bibung 56.000+ từ</strong> • Phòng <strong>Thi Thử IELTS/SAT/TOEIC/THPT</strong> • Mic Luyện Nói AI siêu tốc • Đua Top Biểu Đồ Cột nhận 💎 ULTRA!
+                Kho từ vựng <strong>56.000+ từ chuẩn quốc tế</strong> • Phòng <strong>Thi Thử IELTS/SAT/TOEIC/THPT</strong> • Mic Luyện Nói AI siêu tốc • Đua Top Biểu Đồ Cột nhận 💎 ULTRA!
               </p>
               <div class="flex flex-wrap gap-2.5 pt-1">
                 <button onclick="go('exams')" class="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-xl transition">📝 Thi Thử IELTS • SAT • TOEIC</button>

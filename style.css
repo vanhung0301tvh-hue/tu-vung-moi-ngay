@@ -199,7 +199,7 @@ html { scroll-behavior: smooth; }
 .q-jump-btn:hover { transform: scale(1.08); }
 
 /* =========================================================================
-   LUYENNGUPHAP.COM 100% AUTHENTIC UI/UX STYLES (LISTENING • SPEAKING • READING • MUSIC)
+   AUTHENTIC UI/UX STYLES (LISTENING • SPEAKING • READING • MUSIC)
    ========================================================================= */
 .lnp-lvl-a1 { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
 .lnp-lvl-a2 { background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; }
@@ -252,7 +252,7 @@ html { scroll-behavior: smooth; }
 .sh-tok-near { background: #fff4d6; color: #b45309; border: 1px solid #f2c96b; }
 .sh-tok-bad { background: #fdecec; color: #b42318; border: 1px solid #f2a5a5; }
 
-/* Speaking Lesson Cards (luyennguphap 4:3 card style) */
+/* Speaking Lesson Cards (4:3 card style) */
 .sp-card-lnp {
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -324,7 +324,7 @@ html { scroll-behavior: smooth; }
 }
 
 /* ============================================================================
- * v17.0 LUYỆN NÓI CHUẨN LUYENNGUPHAP.COM (KHÔNG TRỪ KIM CƯƠNG • MIC SIÊU NHẠY)
+ * v17.0 LUYỆN NÓI THÔNG MINH (KHÔNG TRỪ KIM CƯƠNG • MIC SIÊU NHẠY)
  * ========================================================================== */
 .sp-lnp-wrap {
   width: min(1240px, 100%);
@@ -501,7 +501,7 @@ html { scroll-behavior: smooth; }
   line-height: 1.35;
 }
 
-/* Practice Room Shell (giống 100% luyennguphap.com/speaking) */
+/* Practice Room Shell (Giao diện Phòng Luyện Nói AI) */
 .sp-practice-shell {
   position: relative;
   background: #ffffff;
@@ -727,7 +727,7 @@ html { scroll-behavior: smooth; }
   box-shadow: 0 2px 0 #9f1239;
 }
 
-/* Khung NHẬN XÉT CÂU NÓI CỦA BẠN chuẩn luyennguphap.com */
+/* Khung NHẬN XÉT CÂU NÓI CỦA BẠN */
 .sp-tutor-feedback {
   align-self: flex-start;
   margin: -2px 0 4px 50px;
@@ -832,7 +832,7 @@ html { scroll-behavior: smooth; }
   line-height: 1.55;
 }
 
-/* Khung Bấm Mic Gửi ở đáy chuẩn luyennguphap.com (KHÔNG CÓ - KIM CƯƠNG) */
+/* Khung Bấm Mic Gửi ở đáy (KHÔNG CÓ - KIM CƯƠNG) */
 .sp-chat-composer {
   display: grid;
   gap: 10px;

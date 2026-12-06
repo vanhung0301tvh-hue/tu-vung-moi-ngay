@@ -1,5 +1,5 @@
 // =========================================================================
-// TIẾNG ANH MỖI NGÀY v18.0 — KHO 24 TRÒ CHƠI HD CANVAS & LUYỆN TỪ LUYENTU.COM
+// TIẾNG ANH MỖI NGÀY v21.0 — KHO 24 TRÒ CHƠI HD CANVAS & LUYỆN TỪ SRS
 // Tích hợp 100% với GameBatchV18:
 // - Chọn Bộ từ vựng • Bộ lọc • Thứ tự • Số lượng (5 / 10 / 15 / 20 / 25 / Tất cả)
 // - Trả lời đúng hết số từ đã chọn trong ván -> KẾT THÚC GAME NGAY (KHÔNG LẶP LẠI TỪ CŨ!)
@@ -194,7 +194,7 @@ function renderSilksongHD(v) {
       <div id="ss-fx" class="min-h-11 rounded-2xl bg-[var(--content)] border border-[var(--border)] flex items-center justify-center font-mono text-lg font-black"></div>
       <form id="ss-f" class="flex flex-wrap justify-center gap-2 max-w-lg mx-auto">
         <input id="ss-in" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh để Hornet phóng kim phá ấn..." class="flex-1 min-w-48 px-4 py-2.5 rounded-xl bg-white border-2 border-rose-300 focus:border-rose-600 outline-none font-mono text-sm text-center font-bold" />
-        <button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)})" class="px-3 py-2.5 rounded-xl bg-slate-100 font-bold text-xs cursor-pointer">🔊 Gợi ý âm</button>
+        <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)})" class="px-3 py-2.5 rounded-xl bg-slate-100 font-bold text-xs cursor-pointer">🔊 Gợi ý âm</button>
         <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-black text-white cursor-pointer shadow-lg" style="background:linear-gradient(135deg,#be123c,#e11d48);">⚔️ Phóng Kim</button>
       </form>`;
     const inp = document.getElementById('ss-in');
@@ -479,7 +479,7 @@ function renderOfflineRemasterV18(v) {
     if (sk === 'listen') {
       const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
       host.innerHTML = `<span class="text-xs font-black px-3 py-1 rounded-full bg-teal-50 text-teal-700">🎧 ẢI NGHE</span>
-        <div class="flex justify-center gap-2"><button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)},false)" class="px-4 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">🔊 Nghe chuẩn</button><button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)},true)" class="px-4 py-2.5 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer">🐢 Nghe chậm</button></div>
+        <div class="flex justify-center gap-2"><button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)},false)" class="px-4 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">🔊 Nghe chuẩn</button><button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)},true)" class="px-4 py-2.5 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer">🐢 Nghe chậm</button></div>
         <div class="grid sm:grid-cols-2 gap-2.5 text-left">${opts.map(o => `<button class="ol p-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 hover:border-teal-500 text-xs font-extrabold cursor-pointer" data-ok="${o.word === w.word ? '1' : '0'}">${escapeHtml(o.word)} — ${escapeHtml(o.meaning)}</button>`).join('')}</div>`;
       playLtWordAudioV18(w.word, false);
       host.querySelectorAll('.ol').forEach(b => b.onclick = () => award(b.dataset.ok === '1', 15, 'NGHE'));
@@ -492,7 +492,7 @@ function renderOfflineRemasterV18(v) {
       host.innerHTML = `<span class="text-xs font-black px-3 py-1 rounded-full bg-orange-50 text-orange-700">🎙️ ẢI ĐỌC PHÁT ÂM</span>
         <div class="text-2xl font-black font-mono text-slate-900">${escapeHtml(w.word)}</div>
         <div class="text-xs font-mono text-slate-500">${escapeHtml(w.ipa || '')} • ${escapeHtml(w.meaning)}</div>
-        <div class="flex justify-center gap-2 flex-wrap"><button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)})" class="px-4 py-2.5 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer">🔊 Nghe mẫu</button><button type="button" id="os-ok" class="px-5 py-2.5 rounded-xl text-xs font-black text-white cursor-pointer bg-orange-600">🎙️ Đã đọc chuẩn (+30 PTS)</button></div>`;
+        <div class="flex justify-center gap-2 flex-wrap"><button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)})" class="px-4 py-2.5 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer">🔊 Nghe mẫu</button><button type="button" id="os-ok" class="px-5 py-2.5 rounded-xl text-xs font-black text-white cursor-pointer bg-orange-600">🎙️ Đã đọc chuẩn (+30 PTS)</button></div>`;
       playLtWordAudioV18(w.word);
       document.getElementById('os-ok').onclick = () => award(true, 30, 'NÓI');
     }
@@ -556,7 +556,7 @@ function renderListenChooseViRemasterV18(v) {
       <div class="max-w-xl mx-auto space-y-4">
         ${arcadeTopBarHtml('🎧', 'Nghe Tiếng Anh → Chọn Nghĩa Việt', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-blue-700">${score} PTS</span>`)}
         <div class="bg-white border-2 border-blue-200 rounded-3xl p-6 text-center space-y-4 shadow-lg">
-          <div class="flex justify-center gap-2"><button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)},false)" class="px-5 py-2.5 rounded-2xl bg-blue-600 text-white text-xs font-black cursor-pointer">🔊 Nghe phát âm (1.0×)</button><button type="button" onclick="playLtWordAudioV18(${JSON.stringify(w.word)},true)" class="px-4 py-2.5 rounded-2xl bg-slate-100 text-xs font-bold cursor-pointer">🐢 Nghe chậm (0.7×)</button></div>
+          <div class="flex justify-center gap-2"><button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)},false)" class="px-5 py-2.5 rounded-2xl bg-blue-600 text-white text-xs font-black cursor-pointer">🔊 Nghe phát âm (1.0×)</button><button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)},true)" class="px-4 py-2.5 rounded-2xl bg-slate-100 text-xs font-bold cursor-pointer">🐢 Nghe chậm (0.7×)</button></div>
           <div class="grid sm:grid-cols-2 gap-2.5 text-left">${opts.map((o, i) => `<button class="lcv p-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 hover:border-blue-500 text-xs sm:text-sm font-extrabold cursor-pointer" data-ok="${o.word === w.word ? '1' : '0'}">${i + 1}. ${escapeHtml(o.meaning)}</button>`).join('')}</div>
         </div>
       </div>`;
@@ -610,7 +610,7 @@ function renderTypingRemasterV18(v) {
         ${arcadeTopBarHtml('⌨️', 'Gõ Từ Vựng Cầu Vồng (Typing)', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-pink-600">${score} PTS</span>`)}
         <div class="bg-white border-2 border-orange-200 rounded-3xl p-6 space-y-4 text-center shadow-lg">
           <div class="text-2xl font-black text-slate-900">${escapeHtml(cur.meaning)}</div>
-          <div class="text-xs font-mono text-slate-500">${escapeHtml(cur.ipa || '')} • ${cur.word.length} ký tự • Chữ đầu: <strong class="text-orange-600">${escapeHtml(cur.word[0])}</strong> <button type="button" onclick="playLtWordAudioV18(${JSON.stringify(cur.word)})" class="ml-1 px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 font-bold cursor-pointer">🔊 Gợi ý âm</button></div>
+          <div class="text-xs font-mono text-slate-500">${escapeHtml(cur.ipa || '')} • ${cur.word.length} ký tự • Chữ đầu: <strong class="text-orange-600">${escapeHtml(cur.word[0])}</strong> <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(cur.word)})" class="ml-1 px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 font-bold cursor-pointer">🔊 Gợi ý âm</button></div>
           <div id="fx-st" class="min-h-12 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center font-mono text-2xl font-black"></div>
           <form id="ty-f" class="flex gap-2"><input id="ty-i" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh (${cur.word.length} chữ cái)..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border-2 border-orange-300 focus:border-orange-500 text-center font-mono text-sm font-bold outline-none" /><button class="px-5 py-3 rounded-2xl bg-orange-600 text-white text-xs font-black cursor-pointer">Kiểm tra</button></form>
         </div>
@@ -1297,7 +1297,7 @@ function renderVocabWordle(v) {
           <form id="wd-form" class="flex flex-wrap gap-2 justify-center">
             <input id="wd-inp" maxlength="${len}" required autofocus placeholder="Nhập ${len} chữ cái..." class="px-4 py-2.5 rounded-xl bg-[var(--content)] border-2 border-emerald-400 font-mono uppercase font-black text-center text-sm w-52" />
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs cursor-pointer">Đoán</button>
-            <button type="button" onclick="playLtWordAudioV18(${JSON.stringify(wObj.word)})" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold text-xs cursor-pointer">🔊 Nghe</button>
+            <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(wObj.word)})" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold text-xs cursor-pointer">🔊 Nghe</button>
           </form>
         </div>
       </div>`;

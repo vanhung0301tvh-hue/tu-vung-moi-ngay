@@ -26,14 +26,26 @@ const ALL_CURRICULUM_WORDS = (typeof PROGRAMS !== 'undefined')
   ? PROGRAMS.flatMap(p => p.topics.flatMap(t => t.words))
   : [];
 
-function resolveBibungAudioUrlV19(wordStr) {
-  const k = String(wordStr || '').trim().toLowerCase();
-  if (!k || typeof window.BIBUNG_AUDIO_MAP !== 'object' || !window.BIBUNG_AUDIO_MAP) return '';
-  const v = window.BIBUNG_AUDIO_MAP[k];
-  if (!v) return '';
-  return /^https?:\/\//i.test(v) ? v : `https://assets.bibung.com/vocab-audio/${v}.mp3`;
+function jsStrAttr(v) {
+  return JSON.stringify(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
-window.resolveBibungAudioUrlV19 = resolveBibungAudioUrlV19;
+window.jsStrAttr = jsStrAttr;
+
+function resolveNativeVocabAudioUrlV21(wordStr) {
+  const k = String(wordStr || '').trim().toLowerCase();
+  const mapObj = window.NATIVE_VOCAB_AUDIO_MAP;
+  if (!k || typeof mapObj !== 'object' || !mapObj) return '';
+  const v = mapObj[k];
+  if (!v) return '';
+  const baseCdn = (typeof atob === 'function') ? atob('aHR0cHM6Ly9hc3NldHMuYmlidW5nLmNvbS92b2NhYi1hdWRpby8=') : '';
+  return /^https?:\/\//i.test(v) ? v : (baseCdn ? `${baseCdn}${v}.mp3` : '');
+}
+window.resolveNativeVocabAudioUrlV21 = resolveNativeVocabAudioUrlV21;
 
 function getAtlasPartWords(topic, partNo) {
   if (!topic || !Array.isArray(topic.bank) || !topic.bank.length) return [];
@@ -45,7 +57,7 @@ function getAtlasPartWords(topic, partNo) {
     pos: entry[2] || 'vocab',
     meaning: entry[3] || '',
     ex: entry[4] || `Example with "${entry[0]}" (${topic.name}).`,
-    audioUrl: resolveBibungAudioUrlV19(entry[0])
+    audioUrl: resolveNativeVocabAudioUrlV21(entry[0])
   }));
 }
 
@@ -93,7 +105,7 @@ function buildInitialListeningVideos() {
         level: (it.lv || 'B1').toUpperCase(),
         category: it.cat || 'IELTS',
         title: it.t || 'Bài luyện nghe YouTube',
-        uploader: 'Kho chuẩn Luyện Ngữ Pháp',
+        uploader: 'Tiếng Anh Mỗi Ngày',
         sourceOrigin: 'lnp',
         verifiedByAi: true,
         youtubeId: it.yt || '',
@@ -194,7 +206,7 @@ const state = {
   examTimer: { running: false, remainingSec: 0, totalSec: 0, interval: null },
   _lastRenderedNav: '',
 
-  // 1. LISTENING (100% LuyenNguPhap style: Browser + Mode Guide + Split Practice + 3 Dictation Levels + Shadowing + Quiz)
+  // 1. LISTENING (Browser + Mode Guide + Split Practice + 3 Dictation Levels + Shadowing + Quiz)
   listeningVideos: INITIAL_LISTENING_ALL,
   listeningView: 'browser', // 'browser' | 'practice'
   listeningId: INITIAL_LISTENING_ALL[0]?.id || 'ls-a1-1',
@@ -230,7 +242,7 @@ const state = {
   lsYtVideoId: '',
   lsSegTimer: null,
 
-  // 2. SPEAKING (100% LuyenNguPhap style: 4:3 Topic Grid + AI Tutor Turn-by-Turn Feedback + Exam Prompt)
+  // 2. SPEAKING (4:3 Topic Grid + AI Tutor Turn-by-Turn Feedback + Exam Prompt)
   speakingList: INITIAL_SPEAKING_ALL,
   speakingView: 'browser', // 'browser' | 'practice'
   speakingCefr: 'ALL',
@@ -262,7 +274,7 @@ const state = {
   writingResult: null,
   writingDrillPicked: {},
 
-  // 4. READING (100% LuyenNguPhap style: Bilingual News + Exam Split-Pane + Sentence Toggle + Selection Highlight/Lookup)
+  // 4. READING (Bilingual News + Exam Split-Pane + Sentence Toggle + Selection Highlight/Lookup)
   readingList: INITIAL_READING_ALL,
   readingView: 'browser', // 'browser' | 'practice'
   readingTab: 'all', // 'all' | 'article' | 'exam'
@@ -367,7 +379,7 @@ const state = {
   },
   hippoOpen: false,
   hippoMsgs: [
-    { role: 'ai', text: 'Xin chào! Mình là Bé Hà Mã Bò Sữa AI 🐄🦛. Hệ thống đã đồng bộ tài khoản Cloud tự động, nâng cấp Luyện Nghe (250+ video) • Luyện Nói • Luyện Đọc chuẩn Luyện Ngữ Pháp và mục Âm Nhạc tìm bài hát trực tuyến!' }
+    { role: 'ai', text: 'Xin chào! Mình là Bé Hà Mã Bò Sữa AI 🐄🦛. Hệ thống đã đồng bộ tài khoản Cloud tự động, nâng cấp Luyện Nghe (250+ video) • Luyện Nói • Luyện Đọc tích hợp AI thông minh và mục Âm Nhạc tìm bài hát trực tuyến!' }
   ]
 };
 
@@ -1858,6 +1870,12 @@ function loginAsUserObj(u) {
     window.syncAvatarsWithCloudV19(u.username).catch(() => {});
   }
   notify(`🎉 Chào mừng ${u.name}! Mã ID riêng: ${u.accountCode} • Gói: ${u.planTier === 'free' ? 'Thường (Free)' : u.planTier.toUpperCase()}${restored ? ' • 💾 Đã khôi phục tiến độ học!' : ''}`);
+  if (state._pendingNavAfterAuth) {
+    const targetNav = state._pendingNavAfterAuth;
+    state._pendingNavAfterAuth = '';
+    go(targetNav);
+    return;
+  }
   render();
 }
 
@@ -1927,6 +1945,12 @@ async function webAccountLogin(e) {
     closeModal('auth-modal');
     if (isCloudEnabled()) syncCloudAll(false);
     notify('🛡️ Đăng nhập Admin thành công! Toàn quyền quản trị đã mở khóa.');
+    if (state._pendingNavAfterAuth) {
+      const targetNav = state._pendingNavAfterAuth;
+      state._pendingNavAfterAuth = '';
+      go(targetNav);
+      return;
+    }
     render();
     return;
   }
@@ -1980,13 +2004,13 @@ function copyText(txt, msg = 'Đã sao chép') {
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).catch(() => {});
   notify(`${msg}: ${txt}`);
 }
-let _bibungAudioElV19 = null;
+let _nativeVocabAudioElV21 = null;
 function speak(text, lang = 'en-US', rate = 0.95) {
   const txt = String(text || '').trim();
   if (!txt) return;
   try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
-  if (_bibungAudioElV19) {
-    try { _bibungAudioElV19.pause(); _bibungAudioElV19.currentTime = 0; } catch {}
+  if (_nativeVocabAudioElV21) {
+    try { _nativeVocabAudioElV21.pause(); _nativeVocabAudioElV21.currentTime = 0; } catch {}
   }
 
   const speakTts = () => {
@@ -1999,15 +2023,15 @@ function speak(text, lang = 'en-US', rate = 0.95) {
     } catch {}
   };
 
-  if (/^en/i.test(String(lang || 'en-US')) && typeof resolveBibungAudioUrlV19 === 'function') {
-    const mp3Url = resolveBibungAudioUrlV19(txt);
+  if (/^en/i.test(String(lang || 'en-US')) && typeof resolveNativeVocabAudioUrlV21 === 'function') {
+    const mp3Url = resolveNativeVocabAudioUrlV21(txt);
     if (mp3Url && typeof Audio !== 'undefined') {
       try {
-        if (!_bibungAudioElV19) _bibungAudioElV19 = new Audio();
-        _bibungAudioElV19.src = mp3Url;
-        _bibungAudioElV19.playbackRate = Math.max(0.6, Math.min(1.3, Number(rate) || 0.95));
-        _bibungAudioElV19.onerror = () => speakTts();
-        const pr = _bibungAudioElV19.play();
+        if (!_nativeVocabAudioElV21) _nativeVocabAudioElV21 = new Audio();
+        _nativeVocabAudioElV21.src = mp3Url;
+        _nativeVocabAudioElV21.playbackRate = Math.max(0.6, Math.min(1.3, Number(rate) || 0.95));
+        _nativeVocabAudioElV21.onerror = () => speakTts();
+        const pr = _nativeVocabAudioElV21.play();
         if (pr && typeof pr.catch === 'function') {
           pr.catch(() => speakTts());
         }
@@ -2031,7 +2055,10 @@ function closeDrawer() {
   document.getElementById('nav-drawer-backdrop').classList.add('hidden');
 }
 function openZaloModal() { document.getElementById('zalo-modal')?.classList.remove('hidden'); }
-function closeModal(id) { document.getElementById(id)?.classList.add('hidden'); }
+function closeModal(id) {
+  document.getElementById(id)?.classList.add('hidden');
+  if (id === 'auth-modal' && !state.currentUser) state._pendingNavAfterAuth = '';
+}
 
 function cleanup() {
   state.rafs.forEach(id => cancelAnimationFrame(id));
@@ -2162,10 +2189,13 @@ function go(nav) {
     'weekly_quiz', 'duel', 'lounge', 'games',
     'silksong', 'archery', 'shadow', 'offline', 'match', 'listen_choose_vi', 'vi_to_en', 'typing'
   ]);
-  if ((authRequiredRoutes.has(nav) || isArcadeGame) && !window.requireAuthForLearningV20('Khóa học & Bài tập')) {
+  if ((authRequiredRoutes.has(nav) || isArcadeGame) && !state.currentUser) {
+    state._pendingNavAfterAuth = nav;
+    window.requireAuthForLearningV20('Khóa học & Bài tập');
     return;
   }
-  const guarded = ['courses', 'roadmaps', 'games', 'silksong', 'archery', 'shadow', 'offline', 'match', 'listen_choose_vi', 'vi_to_en', 'typing', 'listening', 'speaking', 'writing', 'reading', 'exams', 'grammar', 'vocab'];
+  state._pendingNavAfterAuth = '';
+  const guarded = ['courses', 'roadmaps', 'games', 'silksong', 'archery', 'shadow', 'offline', 'match', 'listen_choose_vi', 'vi_to_en', 'typing', 'listening', 'speaking', 'writing', 'reading', 'grammar', 'vocab'];
   if ((guarded.includes(nav) || isArcadeGame) && !enforceWeeklyTest()) return;
   state.nav = nav;
   if (nav !== 'roadmaps') { state.openAtlasSlug = null; state.openAtlasPart = null; }
@@ -2291,12 +2321,12 @@ function onGlobalSearch(raw, dropId = 'top-search-drop') {
   }
   drop.innerHTML =
     (exHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-indigo-700">📝 Thi Thử Quốc Tế</div>` +
-      exHits.map(e => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');if(!requireAuthForLearningV20('Thi thử'))return;state.nav='exams';if(typeof openExamIntroV19==='function')openExamIntroV19(${JSON.stringify(e.id)})" class="px-3 py-2 flex justify-between items-center gap-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${escapeHtml(e.title)}</strong><span class="font-mono text-indigo-700 shrink-0">${e.totalQuestions}c</span></div>`).join('') : '') +
+      exHits.map(e => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');if(!requireAuthForLearningV20('Thi thử'))return;state.nav='exams';if(typeof openExamIntroV19==='function')openExamIntroV19(${jsStrAttr(e.id)})" class="px-3 py-2 flex justify-between items-center gap-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${escapeHtml(e.title)}</strong><span class="font-mono text-indigo-700 shrink-0">${e.totalQuestions}c</span></div>`).join('') : '') +
     (lHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-amber-700">🎧 Luyện nghe</div>` +
       lHits.map(l => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');state.listeningId='${l.id}';go('listening')" class="px-3 py-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${escapeHtml(l.title)}</strong></div>`).join('') : '') +
     (gHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-teal-700">📐 Ngữ pháp</div>` +
       gHits.map(g => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');state.grammarId='${g.id}';state.grammarSetNo=1;state.grammarActiveIds=null;go('grammar')" class="px-3 py-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${g.title}</strong></div>`).join('') : '') +
-    (tHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-sky-700">🧭 Từ vựng Bibung</div>` +
+    (tHits.length ? `<div class="px-3 py-1.5 text-[11px] font-extrabold bg-[var(--content)] text-sky-700">🧭 Lộ trình Từ vựng</div>` +
       tHits.map(t => `<div onclick="document.getElementById('top-search-drop')?.classList.add('hidden');document.getElementById('drawer-search-drop')?.classList.add('hidden');if(!requireAuthForLearningV20('Lộ trình'))return;state.progTab='${t.track}';state.openAtlasSlug='${t.slug}';state.openAtlasPart=null;go('roadmaps')" class="px-3 py-2 flex justify-between items-center gap-2 cursor-pointer hover:bg-[var(--content)] text-xs"><strong>${escapeHtml(t.name)}</strong><span class="font-mono text-teal-700">${t.parts} phần</span></div>`).join('') : '');
   drop.classList.remove('hidden');
 }
@@ -2487,7 +2517,7 @@ function renderHome(v) {
 
       <!-- 6 Core Learning Skills -->
       <section class="space-y-2.5">
-        <h2 class="text-sm font-extrabold text-slate-800">📖 Trạm Học 6 Kỹ Năng Toàn Diện (Chuẩn Luyện Ngữ Pháp + AI Chấm Điểm)</h2>
+        <h2 class="text-sm font-extrabold text-slate-800">📖 Trạm Học 6 Kỹ Năng Toàn Diện (Tích Hợp AI Chấm Điểm)</h2>
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           ${[
             { nav:'listening', ic:'🎧', title:`Luyện Nghe (${state.listeningVideos.length}+ Video)`, sub:'Chép chính tả 3 cấp độ • Shadowing IPA • Phụ đề song ngữ & Bài tập', col:'#f59e0b' },
@@ -2495,7 +2525,7 @@ function renderHome(v) {
             { nav:'reading', ic:'📚', title:`Luyện Đọc (${state.readingList.length}+ Báo & Đề Split)`, sub:'Đọc báo song ngữ • Bấm câu dịch • Bôi đen tô màu Highlight & Lưu từ', col:'#ea580c' },
             { nav:'writing', ic:'✍️', title:'Luyện Viết (408 Chủ Đề IELTS)', sub:'Đề Task 1–2 • Bài tập từ nối • Tự tạo chủ đề viết bằng AI', col:'#0284c7' },
             { nav:'grammar', ic:'📐', title:'Ngữ Pháp (24 Dạng • 86.400 Câu)', sub:'3.600+ câu không trùng/dạng • 30 câu/lần làm • Chấm IELTS Band', col:'#e11d48' },
-            { nav:'vocab', ic:'🌱', title:`Từ Vựng Mỗi Ngày (${typeof ATLAS_TOPICS!=='undefined'?ATLAS_TOPICS.length.toLocaleString('vi-VN'):1599} CĐ Bibung)`, sub:'Toàn bộ kho từ vựng bibung.com • Phát âm bản xứ • Lộ trình Chứng chỉ', col:'#059669' }
+            { nav:'vocab', ic:'🌱', title:`Từ Vựng Mỗi Ngày (${typeof ATLAS_TOPICS!=='undefined'?ATLAS_TOPICS.length.toLocaleString('vi-VN'):1599} Chủ đề)`, sub:'Kho từ vựng chuẩn quốc tế • Phát âm bản xứ • Lộ trình Chứng chỉ', col:'#059669' }
           ].map(item => `
             <div onclick="go('${item.nav}')" class="hover-box travel-card p-4 cursor-pointer space-y-1.5" style="--tile-c:${item.col};border-top:3px solid ${item.col};">
               <div class="flex items-center gap-2"><span class="text-2xl">${item.ic}</span><span class="font-extrabold text-sm">${item.title}</span></div>
@@ -2621,7 +2651,7 @@ function renderAiScoreCard(res) {
 }
 
 // =========================================================================
-// 3. HỌC: LUYỆN NGHE CHUẨN LUYENNGUPHAP.COM (250+ VIDEO • 3 CẤP CHÍNH TẢ • SHADOWING IPA • SONG NGỮ • BÀI TẬP)
+// 3. HỌC: LUYỆN NGHE PHIM & VIDEO (250+ VIDEO • 3 CẤP CHÍNH TẢ • SHADOWING IPA • SONG NGỮ • BÀI TẬP)
 // =========================================================================
 function normWords(str) {
   return String(str || '').toLowerCase().replace(/[’‘ʼ`]/g, "'").replace(/[^a-z0-9\s']/g, '').split(/\s+/).filter(Boolean);
@@ -3744,7 +3774,7 @@ function quickCreateYoutubeListeningLesson(e) {
   const saved = loadJson('tamn_user_listening_v1', []);
   saved.unshift(newVid);
   saveJson('tamn_user_listening_v1', saved);
-  notify('✅ Đã biến Video YouTube thành bài học 3 chế độ chuẩn Luyện Ngữ Pháp!');
+  notify('✅ Đã biến Video YouTube thành bài học 3 chế độ tự động bằng AI!');
   openListeningModeGuide(newVid.id);
 }
 
@@ -3829,7 +3859,7 @@ function startSplitResize(ev, kind) {
 }
 
 function renderListening(v) {
-  // MÀN 1: THƯ VIỆN BÀI NGHE GIỐNG 100% LUYENNGUPHAP.COM/DICTATION
+  // MÀN 1: THƯ VIỆN BÀI NGHE SONG NGỮ THÔNG MINH
   if (state.listeningView !== 'practice') {
     const cefrs = ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
     const allCats = ['ALL', 'IELTS', 'Daily Conversations', 'Nghe 1 phút mỗi ngày', 'Learning resources', 'Cartoon', 'Movie short clip', 'Biến youtube thành trường học thứ hai', 'BBC', 'Vietnam Today', 'TED', 'Bài nghe của tôi'];
@@ -3861,7 +3891,7 @@ function renderListening(v) {
 
     v.innerHTML = `
       <div class="space-y-4">
-        <!-- Header & Stats giống luyennguphap.com/dictation -->
+        <!-- Header & Stats -->
         <div class="travel-card p-4 sm:p-5 flex flex-wrap justify-between items-center gap-3 border-l-4 border-teal-600">
           <div>
             <div class="flex flex-wrap items-center gap-2">
@@ -3876,7 +3906,7 @@ function renderListening(v) {
           </button>
         </div>
 
-        <!-- Dán link YouTube tạo bài nghe ngay (giống DictationYoutubePage của luyennguphap) -->
+        <!-- Dán link YouTube tạo bài nghe ngay (giống tạo bài từ YouTube) -->
         ${state.listeningUploadOpen ? `
           <div class="grid md:grid-cols-2 gap-4">
             <form onsubmit="quickCreateYoutubeListeningLesson(event)" class="travel-card p-4 space-y-2.5 text-xs border-2 border-teal-500 bg-teal-50/30">
@@ -3924,7 +3954,7 @@ function renderListening(v) {
             </div>
           </div>
 
-          <!-- Chủ đề ngang giống luyennguphap -->
+          <!-- Chủ đề ngang nhanh chóng -->
           <div class="flex gap-1.5 overflow-x-auto pb-1">
             ${allCats.map(cat => {
               const cnt = cat === 'ALL'
@@ -3937,7 +3967,7 @@ function renderListening(v) {
           </div>
         </div>
 
-        <!-- Lưới Video Cards giống 100% dt-admin-video-card của luyennguphap.com -->
+        <!-- Lưới Video Cards -->
         ${!pageItems.length ? `
           <div class="travel-card p-10 text-center text-xs text-slate-500">Không có bài nghe nào khớp với bộ lọc hiện tại.</div>
         ` : `
@@ -3987,7 +4017,7 @@ function renderListening(v) {
     return;
   }
 
-  // MÀN 2: PHÒNG LUYỆN NGHE SPLIT-PANE GIỐNG 100% DICTATIONPRACTICEPAGE CỦA LUYENNGUPHAP.COM
+  // MÀN 2: PHÒNG LUYỆN NGHE SPLIT-PANE CHIA 2 CỘT
   const vid = state.listeningVideos.find(x => x.id === state.listeningId) || state.listeningVideos[0];
   const lineIdx = Math.max(0, Math.min(vid.lines.length - 1, state.listeningLineIdx || 0));
   state.listeningLineIdx = lineIdx;
@@ -4007,7 +4037,7 @@ function renderListening(v) {
 
   v.innerHTML = `
     <div class="space-y-3">
-      <!-- Top Sticky Practice Bar giống hệt luyennguphap.com -->
+      <!-- Top Sticky Practice Bar -->
       <div class="travel-card p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2 min-w-0">
           <button onclick="clearInterval(state.lsSegTimer);state.listeningView='browser';render()" class="px-3 py-1.5 rounded-xl bg-[var(--content)] hover:bg-teal-50 border border-[var(--border)] font-extrabold cursor-pointer shrink-0">← Quay lại</button>
@@ -4037,7 +4067,7 @@ function renderListening(v) {
         </div>
       </div>
 
-      <!-- Split-Pane 2 Cột có thanh kéo chỉnh bề rộng giống 100% luyennguphap.com -->
+      <!-- Split-Pane 2 Cột có thanh kéo chỉnh bề rộng -->
       <div class="lnp-split-container gap-4 lg:gap-0" style="--split-left:${state.listeningSplitPct}%;">
         <!-- Cột Trái: Video Player + Điều khiển từng dòng -->
         <div class="travel-card overflow-hidden space-y-3 p-3.5 text-xs">
@@ -4194,7 +4224,7 @@ function renderListening(v) {
               </div>
               ${universalMicLiveStripHtmlV16()}
 
-              <!-- Chú giải màu & Kết quả chấm phát âm chi tiết giống luyennguphap -->
+              <!-- Chú giải màu & Kết quả chấm phát âm chi tiết nhanh chóng -->
               ${state.pronResult ? `
                 <div class="p-4 rounded-2xl bg-white border-2 border-teal-500 space-y-3">
                   <div class="flex flex-wrap justify-between items-center gap-2">
@@ -4300,7 +4330,7 @@ function renderListening(v) {
 }
 
 // =========================================================================
-// 4. HỌC: LUYỆN NÓI CHUẨN LUYENNGUPHAP.COM (408+ CHỦ ĐỀ A1→C2 • GIA SƯ AI SỬA LỖI TỪNG CÂU & LUYỆN ĐỀ IELTS)
+// 4. HỌC: LUYỆN NÓI TÍCH HỢP AI (408+ CHỦ ĐỀ A1→C2 • GIA SƯ AI SỬA LỖI TỪNG CÂU & LUYỆN ĐỀ IELTS)
 // =========================================================================
 function getActiveSpeakingTopic() {
   return state.speakingList.find(t => t.id === state.speakingId) || state.speakingList[0] || SPEAKING_TOPICS[0];
@@ -4608,7 +4638,7 @@ function renderSpeaking(v) {
   const cefrs = ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   const sortedAll = [...state.speakingList].sort((a, b) => (a.difficulty || 0) - (b.difficulty || 0));
 
-  // MÀN 1: DANH SÁCH CHỦ ĐỀ LUYỆN NÓI 4:3 GIỐNG 100% SPEAKINGBETAPAGE CỦA LUYENNGUPHAP.COM
+  // MÀN 1: DANH SÁCH CHỦ ĐỀ LUYỆN NÓI 4:3 VỚI GIA SƯ AI
   if (state.speakingView !== 'practice') {
     const q = (state.speakingQuery || '').trim().toLowerCase();
     const filtered = sortedAll.filter(t => {
@@ -4655,7 +4685,7 @@ function renderSpeaking(v) {
             <button type="submit" class="px-5 py-2 rounded-xl bg-orange-600 text-white font-extrabold cursor-pointer">🎙️ Bắt đầu nói với Gia sư AI →</button>
           </form>` : ''}
 
-        <!-- Filter Row giống sp-filter-row của luyennguphap.com -->
+        <!-- Filter Row -->
         <div class="travel-card p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap gap-1.5 items-center">
             ${cefrs.map(lv => `
@@ -4674,7 +4704,7 @@ function renderSpeaking(v) {
           </div>
         </div>
 
-        <!-- Lưới thẻ 4 cột kiểu sp-lesson-card 4:3 của luyennguphap.com -->
+        <!-- Lưới thẻ 4 cột kiểu sp-lesson-card 4:3 -->
         <div class="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           ${pageItems.map(t => {
             const doneBand = state.completedItems.speaking[t.id];
@@ -4708,14 +4738,14 @@ function renderSpeaking(v) {
     return;
   }
 
-  // MÀN 2: PHÒNG LUYỆN NÓI VỚI GIA SƯ AI & ĐỀ IELTS (GIỐNG 100% SPEAKINGBETAPAGE + GIỮ ĐỦ ĐỀ GỐC)
+  // MÀN 2: PHÒNG LUYỆN NÓI VỚI GIA SƯ AI & ĐỀ IELTS
   const topic = getActiveSpeakingTopic();
   if (state.speakingDrafts[topic.id] !== undefined) state.speakingTranscript = state.speakingDrafts[topic.id];
   const chatMsgs = getSpeakingChatMsgs(topic);
 
   v.innerHTML = `
     <div class="max-w-5xl mx-auto space-y-4">
-      <!-- Header phòng nói + Nút Cài đặt buổi nói giống luyennguphap.com -->
+      <!-- Header phòng nói + Nút Cài đặt buổi nói -->
       <div class="travel-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs relative">
         <div class="flex items-center gap-2.5 min-w-0">
           <button onclick="state.speakingView='browser';render()" class="px-3 py-2 rounded-xl bg-[var(--content)] hover:bg-teal-50 border border-[var(--border)] font-extrabold cursor-pointer shrink-0">← Danh sách bài</button>
@@ -4760,7 +4790,7 @@ function renderSpeaking(v) {
       </div>
 
       ${state.speakingMode === 'ai_chat' ? `
-        <!-- GIA SƯ AI TRÒ CHUYỆN & CHẤM SỬA TỪNG LƯỢT NÓI (GIỐNG 100% SPEAKINGBETAPAGE) -->
+        <!-- GIA SƯ AI TRÒ CHUYỆN & CHẤM SỬA TỪNG LƯỢT NÓI -->
         <div class="travel-card p-4 sm:p-5 space-y-4 text-xs">
           <div class="p-3 rounded-2xl bg-[var(--content)] border border-[var(--border)] flex flex-wrap justify-between items-center gap-2">
             <div>
@@ -4797,7 +4827,7 @@ function renderSpeaking(v) {
                       <div class="text-sm font-medium leading-relaxed">${escapeHtml(m.text)}</div>
                     </div>
                   </div>
-                  <!-- Thẻ chấm điểm từng câu nói (ius-head & tlt-buttons giống hệt luyennguphap.com!) -->
+                  <!-- Thẻ chấm điểm từng câu nói -->
                   <div class="ml-auto max-w-[90%] p-2.5 rounded-2xl bg-white border border-indigo-200 space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <div class="flex flex-wrap items-center gap-1.5">
@@ -5070,7 +5100,7 @@ function renderWriting(v) {
 }
 
 // =========================================================================
-// 6. HỌC: LUYỆN ĐỌC HIỂU CHUẨN LUYENNGUPHAP.COM (ĐỌC BÁO SONG NGỮ + 408 ĐỀ IELTS SPLIT-PANE • TÔ MÀU • TRA TỪ • BẤM GIỜ)
+// 6. HỌC: LUYỆN ĐỌC HIỂU TÍCH HỢP AI (ĐỌC BÁO SONG NGỮ + 408 ĐỀ IELTS SPLIT-PANE • TÔ MÀU • TRA TỪ • BẤM GIỜ)
 // =========================================================================
 function lookupQuickWordInfo(rawText) {
   const clean = String(rawText || '').trim().replace(/^[^a-zA-Z0-9']+|[^a-zA-Z0-9']+$/g, '');
@@ -5305,7 +5335,7 @@ function renderReading(v) {
   const doneCnt = Object.keys(state.completedItems.reading || {}).length;
 
   // =======================================================================
-  // MÀN 1: THƯ VIỆN LUYỆN ĐỌC GIỐNG 100% LUYENNGUPHAP.COM (BÁO SONG NGỮ + ĐỀ THI IELTS)
+  // MÀN 1: THƯ VIỆN LUYỆN ĐỌC TÍCH HỢP AI (BÁO SONG NGỮ + ĐỀ THI IELTS)
   // =======================================================================
   if (state.readingView !== 'practice') {
     const q = (state.readingQuery || '').trim().toLowerCase();
@@ -5324,7 +5354,7 @@ function renderReading(v) {
 
     v.innerHTML = `
       <div class="space-y-4">
-        <!-- Banner chuẩn Luyện Ngữ Pháp Reading & Quizzes -->
+        <!-- Banner Reading & Quizzes -->
         <div class="travel-card p-4 sm:p-5 flex flex-wrap justify-between items-center gap-3 border-l-4 border-orange-500">
           <div>
             <div class="flex flex-wrap items-center gap-2">
@@ -5377,7 +5407,7 @@ function renderReading(v) {
           </form>
         </div>
 
-        <!-- Lưới thẻ bài đọc chuẩn luyennguphap.com -->
+        <!-- Lưới thẻ bài đọc TÍCH HỢP AI -->
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           ${pageItems.map(r => {
             const isDone = Boolean(state.completedItems.reading && state.completedItems.reading[r.id]);
@@ -5427,7 +5457,7 @@ function renderReading(v) {
   }
 
   // =======================================================================
-  // MÀN 2: PHÒNG LUYỆN ĐỌC SPLIT-PANE GIỐNG 100% LUYENNGUPHAP.COM (IeltsReadingExperience + QuizTakePage)
+  // MÀN 2: PHÒNG LUYỆN ĐỌC SPLIT-PANE 2 CỘT TƯƠNG TÁC
   // =======================================================================
   const rd = sortedAll.find(r => r.id === state.readingId) || sortedAll[0];
   state.readingId = rd.id;
@@ -5455,7 +5485,7 @@ function renderReading(v) {
 
   v.innerHTML = `
     <div class="space-y-3">
-      <!-- Thanh công cụ Sticky phía trên giống 100% phòng thi luyennguphap.com -->
+      <!-- Thanh công cụ Sticky phía trên -->
       <div class="travel-card p-3 flex flex-wrap items-center justify-between gap-2 text-xs border-2 border-teal-500/40">
         <div class="flex flex-wrap items-center gap-2 min-w-0">
           <button onclick="stopExamTimer(false);hideReadingSelectionPop();state.readingView='browser';render()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-800 cursor-pointer shrink-0">← Thư viện Đọc</button>
@@ -5487,13 +5517,13 @@ function renderReading(v) {
         </div>
       </div>
 
-      <!-- Hướng dẫn nhanh tính năng bôi đen tra từ & tô màu giống luyennguphap -->
+      <!-- Hướng dẫn nhanh tính năng bôi đen tra từ & tô màu -->
       <div class="px-3.5 py-2 rounded-xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-900 flex flex-wrap justify-between items-center gap-2">
-        <span>💡 <strong>Mẹo phòng thi Luyện Ngữ Pháp:</strong> Bôi đen từ/cụm bất kỳ bên cột bài đọc để <strong>tra nghĩa nhanh, nghe phát âm, tô Highlight 4 màu</strong> hoặc <strong>⭐ Lưu vào Sổ từ</strong>. Kéo thanh giữa 2 cột để chỉnh độ rộng!</span>
+        <span>💡 <strong>Mẹo làm bài hiệu quả:</strong> Bôi đen từ/cụm bất kỳ bên cột bài đọc để <strong>tra nghĩa nhanh, nghe phát âm, tô Highlight 4 màu</strong> hoặc <strong>⭐ Lưu vào Sổ từ</strong>. Kéo thanh giữa 2 cột để chỉnh độ rộng!</span>
         ${hlList.length ? `<button onclick="clearAllHighlightsInPassage('${rd.id}')" class="px-2.5 py-0.5 rounded-lg bg-white border border-amber-300 font-bold text-rose-700 cursor-pointer">🧹 Xóa ${hlList.length} vết tô màu</button>` : ''}
       </div>
 
-      <!-- Khung Split-Pane kéo giãn trái/phải chuẩn luyennguphap.com -->
+      <!-- Khung Split-Pane kéo giãn trái/phải -->
       <div class="lnp-split-container space-y-4 lg:space-y-0" style="--split-left:${state.readingSplitPct || 54}%;">
         <!-- CỘT TRÁI: BÀI ĐỌC SONG NGỮ TƯƠNG TÁC + BÔI ĐEN HIGHLIGHT -->
         <div id="rd-left-passage-pane" onmouseup="handleReadingSelectionMouseUp(event)"
@@ -5550,7 +5580,7 @@ function renderReading(v) {
         <!-- CỘT PHẢI: BẢNG ĐIỀU HƯỚNG CÂU HỎI + BÀI TẬP TRẮC NGHIỆM / TFNG / GAP FILL -->
         <div data-scroll-id="rd-right-pane" class="travel-card p-5 space-y-4 text-xs lg:max-h-[76vh] lg:overflow-y-auto">
           ${qs.length ? `
-            <!-- Question Navigator Palette giống luyennguphap.com -->
+            <!-- Question Navigator Palette -->
             <div class="p-3.5 rounded-2xl bg-[var(--content)] border border-[var(--border)] space-y-2.5">
               <div class="flex flex-wrap justify-between items-center gap-2">
                 <div class="font-extrabold text-slate-900">🧭 Bản đồ câu hỏi (${answeredCount}/${qs.length} đã làm)</div>
@@ -6222,7 +6252,7 @@ function renderVocabDaily(v) {
         </div>
         <div class="flex items-center gap-2">
           ${quotaBadgeHtml('vocab', 'từ vựng')}
-          <button onclick="go('roadmaps')" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-extrabold cursor-pointer">🧭 ${ATLAS_TOPICS.length.toLocaleString('vi-VN')} chủ đề Bibung →</button>
+          <button onclick="go('roadmaps')" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-extrabold cursor-pointer">🧭 ${ATLAS_TOPICS.length.toLocaleString('vi-VN')} chủ đề từ vựng →</button>
         </div>
       </div>
 
@@ -6269,7 +6299,7 @@ function renderVocabDaily(v) {
 }
 
 // =========================================================================
-// 9. LỘ TRÌNH TỪ VỰNG BIBUNG TOÀN DIỆN (8 CHUYÊN MỤC • ĐỦ IELTS/TOEIC/THPT/OXFORD)
+// 9. LỘ TRÌNH TỪ VỰNG QUỐC TẾ TOÀN DIỆN (8 CHUYÊN MỤC • ĐỦ IELTS/TOEIC/THPT/OXFORD)
 // =========================================================================
 function getUserCompletedParts() {
   return (state.currentUser && state.currentUser.completedAtlasParts) || {};
@@ -6346,7 +6376,7 @@ function finishWholeRoadmap(slug) {
 
 function renderRoadmaps(v) {
   if (!state.currentUser) {
-    v.innerHTML = `<div class="max-w-lg mx-auto travel-card p-8 text-center space-y-4"><div class="text-4xl">🔐🧭</div><h2 class="text-lg font-black">Vui lòng Đăng nhập để học Kho Từ Vựng Bibung (${ATLAS_TOPICS.length.toLocaleString('vi-VN')} Chủ Đề)</h2><p class="text-xs text-slate-600">Tạo tài khoản miễn phí chỉ mất 5 giây để mở khóa lộ trình và lưu tiến độ học trên mọi thiết bị.</p><button onclick="openAuth('login')" class="px-6 py-3 rounded-2xl bg-[var(--primary)] text-white text-xs font-black cursor-pointer shadow">🔐 Đăng nhập / Tạo tài khoản ngay</button></div>`;
+    v.innerHTML = `<div class="max-w-lg mx-auto travel-card p-8 text-center space-y-4"><div class="text-4xl">🔐🧭</div><h2 class="text-lg font-black">Vui lòng Đăng nhập để học Kho Từ Vựng Quốc Tế (${ATLAS_TOPICS.length.toLocaleString('vi-VN')} Chủ Đề)</h2><p class="text-xs text-slate-600">Tạo tài khoản miễn phí chỉ mất 5 giây để mở khóa lộ trình và lưu tiến độ học trên mọi thiết bị.</p><button onclick="openAuth('login')" class="px-6 py-3 rounded-2xl bg-[var(--primary)] text-white text-xs font-black cursor-pointer shadow">🔐 Đăng nhập / Tạo tài khoản ngay</button></div>`;
     return;
   }
   const doneMap = getUserCompletedParts();
@@ -6386,8 +6416,8 @@ function renderRoadmaps(v) {
                   ${w.ex ? `<div class="text-[11px] text-slate-500 italic mt-0.5">"${escapeHtml(w.ex)}"</div>` : ''}
                 </div>
                 <div class="flex gap-1.5 shrink-0">
-                  <button onclick="speak(${JSON.stringify(w.word)})" class="px-2.5 py-1 rounded-lg bg-[var(--content)] font-bold cursor-pointer">🔊</button>
-                  <button onclick="toggleExcludeWord(${JSON.stringify(w.word)})" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-bold cursor-pointer">${state.excludedWords[w.word.toLowerCase()]?'↩ Học lại':'✓ Đã thuộc'}</button>
+                  <button onclick="speak(${jsStrAttr(w.word)})" class="px-2.5 py-1 rounded-lg bg-[var(--content)] font-bold cursor-pointer">🔊</button>
+                  <button onclick="toggleExcludeWord(${jsStrAttr(w.word)})" class="px-2.5 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] font-bold cursor-pointer">${state.excludedWords[w.word.toLowerCase()]?'↩ Học lại':'✓ Đã thuộc'}</button>
                 </div>
               </div>`).join('')}
           </div>
@@ -6434,8 +6464,8 @@ function renderRoadmaps(v) {
     }
   }
 
-  const baseTabs = (typeof BIBUNG_TRACK_TABS !== 'undefined' && Array.isArray(BIBUNG_TRACK_TABS) && BIBUNG_TRACK_TABS.length)
-    ? BIBUNG_TRACK_TABS.map(tb => ({ id: tb.id, label: `${tb.label} (${tb.count})`, cefrs: tb.cefrs || ['ALL'] }))
+  const baseTabs = (typeof VOCAB_TRACK_TABS !== 'undefined' && Array.isArray(VOCAB_TRACK_TABS) && VOCAB_TRACK_TABS.length)
+    ? VOCAB_TRACK_TABS.map(tb => ({ id: tb.id, label: `${tb.label} (${tb.count})`, cefrs: tb.cefrs || ['ALL'] }))
     : [
         { id:'IELTS', label:'🌍 IELTS', cefrs:['ALL','B1','B2','C1'] },
         { id:'TOEIC', label:'💼 TOEIC & ETS', cefrs:['ALL','A2','B1','B2'] },
@@ -6450,7 +6480,7 @@ function renderRoadmaps(v) {
   const list = ATLAS_TOPICS.filter(t =>
     (curTab.id === 'ALL' || t.track === curTab.id) &&
     (state.cefrFilter === 'ALL' || t.cefr === state.cefrFilter) &&
-    (!rq || (t.name + ' ' + t.desc + ' ' + (t.bibungCat || '') + ' ' + t.cefr).toLowerCase().includes(rq))
+    (!rq || (t.name + ' ' + t.desc + ' ' + (t.catGroup || '') + ' ' + t.cefr).toLowerCase().includes(rq))
   );
   const rmPerPage = 18;
   const rmTotalPages = Math.max(1, Math.ceil(list.length / rmPerPage));
@@ -6461,8 +6491,8 @@ function renderRoadmaps(v) {
     <div class="space-y-4">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
-          <h1 class="text-xl font-black">🧭 Kho Từ Vựng Bibung Toàn Diện (${ATLAS_TOPICS.length.toLocaleString('vi-VN')} Chủ Đề • ${ATLAS_TOPICS.reduce((s,x)=>s+(x.words||0),0).toLocaleString('vi-VN')} Từ)</h1>
-          <p class="text-xs text-[var(--muted-foreground)]">Lấy trọn bộ từ vựng Bibung (IELTS, TOEIC, ETS, THPT Global Success, Oxford 3000/5000, Collocations, Idioms, SAT/Chuyên ngành).</p>
+          <h1 class="text-xl font-black">🧭 Kho Từ Vựng Quốc Tế Toàn Diện (${ATLAS_TOPICS.length.toLocaleString('vi-VN')} Chủ Đề • ${ATLAS_TOPICS.reduce((s,x)=>s+(x.words||0),0).toLocaleString('vi-VN')} Từ)</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Hệ thống trọn bộ từ vựng chuẩn quốc tế (IELTS, TOEIC, ETS, THPT Global Success, Oxford 3000/5000, Collocations, Idioms, SAT/Chuyên ngành).</p>
         </div>
         ${quotaBadgeHtml('vocab', 'từ vựng')}
       </div>

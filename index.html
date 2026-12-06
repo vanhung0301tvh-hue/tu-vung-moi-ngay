@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <!-- TAMN_BUILD:20.0 -->
+  <!-- TAMN_BUILD:21.0 -->
   <script>
     (function () {
       var h = location.hostname;
@@ -15,7 +15,7 @@
           .then(function () { location.replace('https://' + location.host + location.pathname + location.search + location.hash); })
           .catch(function () {});
       }
-      var curBuild = '20.0';
+      var curBuild = '21.0';
       try {
         if ('caches' in window && localStorage.getItem('tamn_cache_purged_v') !== curBuild) {
           localStorage.setItem('tamn_cache_purged_v', curBuild);
@@ -63,7 +63,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-  <link rel="manifest" href="/manifest.json?v=20.0" />
+  <link rel="manifest" href="/manifest.json?v=21.0" />
 
   <!-- Open Graph & Social Brand Preview -->
   <meta property="og:type" content="website" />
@@ -128,27 +128,27 @@
         var jobs = [];
         regs.forEach(function (r) {
           var sUrl = (r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || '';
-          if (sUrl && sUrl.indexOf('v=20.0') === -1) {
+          if (sUrl && sUrl.indexOf('v=21.0') === -1) {
             hadLegacy = true;
             jobs.push(r.unregister());
           }
         });
         Promise.all(jobs).finally(function () {
-          navigator.serviceWorker.register('sw.js?v=20.0', { updateViaCache: 'none' }).then(function (reg) {
+          navigator.serviceWorker.register('sw.js?v=21.0', { updateViaCache: 'none' }).then(function (reg) {
             try { reg.update(); } catch (e) {}
-            if (hadLegacy && sessionStorage.getItem('tamn_sw_upgraded_20_0') !== '1') {
-              sessionStorage.setItem('tamn_sw_upgraded_20_0', '1');
-              location.replace(location.pathname + '?v=20.0' + location.hash);
+            if (hadLegacy && sessionStorage.getItem('tamn_sw_upgraded_21_0') !== '1') {
+              sessionStorage.setItem('tamn_sw_upgraded_21_0', '1');
+              location.replace(location.pathname + '?v=21.0' + location.hash);
             }
           }).catch(function () {});
         });
       }).catch(function () {
-        navigator.serviceWorker.register('sw.js?v=20.0', { updateViaCache: 'none' }).catch(function () {});
+        navigator.serviceWorker.register('sw.js?v=21.0', { updateViaCache: 'none' }).catch(function () {});
       });
     }
   </script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="style.css?v=20.0" />
+  <link rel="stylesheet" href="style.css?v=21.0" />
 </head>
 <body class="antialiased m-0 p-0">
   <!-- Hidden Background Audio & YouTube Music Engine -->
@@ -248,7 +248,7 @@
 
       <!-- 1. HỌC -->
       <div class="space-y-1">
-        <div class="px-2.5 pt-1 text-[10px] font-extrabold uppercase tracking-widest text-teal-700">📖 Học (Chuẩn Luyện Ngữ Pháp + Hydrogen AI)</div>
+        <div class="px-2.5 pt-1 text-[10px] font-extrabold uppercase tracking-widest text-teal-700">📖 Học 6 Kỹ Năng (+ Hydrogen AI)</div>
         <button data-nav="listening" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
           <span>🎬 Luyện Nghe (1.630+ Phim & Video)</span><span class="text-[10px] opacity-75">77 phim</span>
         </button>
@@ -265,7 +265,7 @@
           <span>📐 Ngữ Pháp (18 Lộ Trình)</span><span class="text-[10px] opacity-75">180K+ câu</span>
         </button>
         <button data-nav="vocab" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
-          <span>🌱 Từ Vựng Mỗi Ngày (Bibung)</span><span class="text-[10px] opacity-75">56K+ từ</span>
+          <span>🌱 Từ Vựng Mỗi Ngày</span><span class="text-[10px] opacity-75">56K+ từ</span>
         </button>
         <button data-nav="exams" class="snav w-full text-left px-3 py-2 rounded-xl font-bold flex items-center justify-between cursor-pointer text-indigo-800 bg-indigo-50/70 hover:bg-indigo-100">
           <span>📝 Thi Thử (IELTS • SAT • TOEIC • THPT)</span><span class="px-1.5 py-0.5 rounded-full text-[10px] font-black text-white bg-indigo-600">Mới</span>
@@ -385,10 +385,10 @@
     <button onclick="musicStopAll()" title="Tắt nhạc" class="px-1.5 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-[10px] font-bold cursor-pointer">✕</button>
   </div>
 
-  <!-- Reading Text Selection Floating Toolbar (Giống 100% luyennguphap.com) -->
+  <!-- Reading Text Selection Floating Toolbar -->
   <div id="reading-selection-pop" class="hidden fixed z-50 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700 p-2.5 text-xs max-w-sm space-y-2"></div>
 
-  <!-- Listening Mode Picker Modal (Giống 100% DictationModeGuide của luyennguphap.com) -->
+  <!-- Listening Mode Picker Modal -->
   <div id="listening-mode-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-[2px]"></div>
 
 
@@ -594,28 +594,28 @@
     </div>
   </div>
 
-  <!-- Scripts at root with ?v=20.0 cache-busting for Vercel & GitHub Pages -->
+  <!-- Scripts at root with ?v=21.0 cache-busting for Vercel & GitHub Pages -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="config.js?v=20.0"></script>
-  <script src="data.js?v=20.0"></script>
-  <script src="listening_lnp.js?v=20.0"></script>
-  <script src="movies_listening_v14.js?v=20.0"></script>
-  <script src="grammar_lnp.js?v=20.0"></script>
-  <script src="seed_quizzes_lnp.js?v=20.0"></script>
-  <script src="exams_data_v19.js?v=20.0"></script>
-  <script src="exams_bibung_v19.js?v=20.0"></script>
-  <script src="app.js?v=20.0"></script>
-  <script src="cloud_sync_v13.js?v=20.0"></script>
-  <script src="ai_hydrogen_v13.js?v=20.0"></script>
-  <script src="reading_lnp_v13.js?v=20.0"></script>
-  <script src="games_luyentu_srs_v18.js?v=20.0"></script>
-  <script src="games_arcade_v13.js?v=20.0"></script>
-  <script src="grammar_home_v13.js?v=20.0"></script>
-  <script src="writing_v13.js?v=20.0"></script>
-  <script src="listening_admin_v14.js?v=20.0"></script>
-  <script src="speaking_lnp_v17.js?v=20.0"></script>
-  <script src="lounge_ometv_v15.js?v=20.0"></script>
-  <script src="session_integrity_v20.js?v=20.0"></script>
+  <script src="config.js?v=21.0"></script>
+  <script src="data.js?v=21.0"></script>
+  <script src="listening_lnp.js?v=21.0"></script>
+  <script src="movies_listening_v14.js?v=21.0"></script>
+  <script src="grammar_lnp.js?v=21.0"></script>
+  <script src="seed_quizzes_lnp.js?v=21.0"></script>
+  <script src="exams_data_v19.js?v=21.0"></script>
+  <script src="exams_center_v21.js?v=21.0"></script>
+  <script src="app.js?v=21.0"></script>
+  <script src="cloud_sync_v13.js?v=21.0"></script>
+  <script src="ai_hydrogen_v13.js?v=21.0"></script>
+  <script src="reading_lnp_v13.js?v=21.0"></script>
+  <script src="games_vocab_srs_v21.js?v=21.0"></script>
+  <script src="games_arcade_v13.js?v=21.0"></script>
+  <script src="grammar_home_v13.js?v=21.0"></script>
+  <script src="writing_v13.js?v=21.0"></script>
+  <script src="listening_admin_v14.js?v=21.0"></script>
+  <script src="speaking_lnp_v17.js?v=21.0"></script>
+  <script src="lounge_video_v21.js?v=21.0"></script>
+  <script src="session_integrity_v20.js?v=21.0"></script>
 </body>
 </html>

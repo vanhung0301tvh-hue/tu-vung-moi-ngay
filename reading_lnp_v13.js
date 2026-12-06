@@ -1,5 +1,5 @@
 // =========================================================================
-// TIẾNG ANH MỖI NGÀY v13 — HỆ THỐNG LUYỆN ĐỌC CHUẨN 100% LUYENNGUPHAP.COM (5.520+ BÀI & ĐỀ)
+// TIẾNG ANH MỖI NGÀY v21.0 — HỆ THỐNG LUYỆN ĐỌC TOÀN DIỆN (5.520+ BÀI & ĐỀ)
 // 1. Đọc báo song ngữ: 3.000 bài (20 chủ đề • A1→C2 • 2 cột câu song song + loa + từ in đậm)
 // 2. Đề thi THPT Quốc gia: 500 đề (chuẩn cấu trúc mới • 40 câu • Split-Pane + In đề)
 // 3. Đọc hiểu cơ bản A1–A2: 500 đề (ngắn gọn dễ hiểu cho người mới • giải thích chi tiết)
@@ -128,7 +128,7 @@ const RD_IELTS_COLLECTIONS = [
 ];
 
 // =========================================================================
-// 5 LINH VẬT PIXEL/VECTOR ĐẶC TRƯNG CỦA 5 CỔNG LUYỆN ĐỌC (GIỐNG 100% ẢNH CHỤP 1)
+// 5 LINH VẬT PIXEL/VECTOR ĐẶC TRƯNG CỦA 5 CỔNG LUYỆN ĐỌC
 // =========================================================================
 function lnpReadingMascotSvg(kind) {
   if (kind === 'article') {
@@ -805,14 +805,14 @@ function printCurrentReadingExam() {
 }
 
 // =========================================================================
-// RENDER LUYỆN ĐỌC CHUẨN 100% 9 ẢNH CHỤP LUYENNGUPHAP.COM
+// RENDER LUYỆN ĐỌC TOÀN DIỆN (5 CỔNG HỌC TẬP THÔNG MINH)
 // =========================================================================
 function renderReadingV13(v) {
   const cat = ensureReadingMegaCatalog();
   const doneMap = state.completedItems.reading || {};
 
   // -----------------------------------------------------------------------
-  // MÀN 1: TRANG CHỦ 5 CỔNG LINH VẬT LUYỆN ĐỌC (ẢNH CHỤP 1!)
+  // MÀN 1: TRANG CHỦ 5 CỔNG LUYỆN ĐỌC
   // -----------------------------------------------------------------------
   if (!state.rdCatMode || state.rdCatMode === 'home' || state.readingView === 'hub') {
     const cards = [
@@ -836,7 +836,7 @@ function renderReadingV13(v) {
           </div>
         </div>
 
-        <!-- 5 CỔNG LINH VẬT Y HỆT ẢNH CHỤP LUYENNGUPHAP.COM/QUIZZES -->
+        <!-- 5 CỔNG LINH VẬT HỌC TẬP -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           ${cards.map(c => `
             <div onclick="selectReadingHubCategory('${c.key}')"
@@ -1134,7 +1134,7 @@ function renderReadingV13(v) {
   }
 
   // -----------------------------------------------------------------------
-  // MÀN 3B: PHÒNG THI SPLIT-PANE CHUẨN QUIZTAKEPAGE (Y HỆT ẢNH CHỤP 4!)
+  // MÀN 3B: PHÒNG THI SPLIT-PANE 2 CỘT TƯƠNG TÁC
   // -----------------------------------------------------------------------
   const qs = rd.questions || [];
   let answeredCount = 0, correctCount = 0;

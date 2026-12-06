@@ -1,5 +1,5 @@
 /* ============================================================================
- * TIẾNG ANH MỖI NGÀY v13 — WRITING 100% LUYENNGUPHAP.COM WORKFLOW
+ * TIẾNG ANH MỖI NGÀY v21.0 — PHÒNG LUYỆN VIẾT HỌC THUẬT & DỊCH THEO BAND AI
  * (540+ TOPICS • SVG CHARTS • CHỌN CHẾ ĐỘ MODAL: DỊCH THEO BAND & VIẾT ĐOẠN • 120 PARAPHRASE)
  * ========================================================================== */
 
@@ -217,7 +217,7 @@
     const baseList = Array.isArray(state.writingList) ? state.writingList : [];
     const out = [];
 
-    // 1. Preserve all 408 existing topics and enrich them with luyennguphap metadata
+    // 1. Preserve all 408 existing topics and enrich them with academic metadata
     baseList.forEach((w, idx) => {
       const isT1 = String(w.type || '').toLowerCase().includes('task 1') || idx % 3 === 0;
       const subtype = isT1 ? TASK1_SUBTYPES[idx % TASK1_SUBTYPES.length] : TASK2_SUBTYPES[idx % TASK2_SUBTYPES.length];
@@ -567,7 +567,7 @@
 
             <div class="lg:col-span-7 space-y-3.5">
               <div class="bg-teal-50 border border-teal-200 rounded-2xl p-3.5 text-xs text-teal-950 font-semibold">
-                💡 <strong>Phương pháp Dịch bài theo Band (Chuẩn Luyện Ngữ Pháp):</strong> Dịch từng câu tiếng Việt sang tiếng Anh học thuật dựa trên từ vựng gợi ý, bấm <strong>Chấm câu</strong> để AI sửa lỗi & đối chiếu câu mẫu Band 8.0+.
+                💡 <strong>Phương pháp Dịch bài nâng Band học thuật:</strong> Dịch từng câu tiếng Việt sang tiếng Anh học thuật dựa trên từ vựng gợi ý, bấm <strong>Chấm câu</strong> để AI sửa lỗi & đối chiếu câu mẫu Band 8.0+.
               </div>
               ${coach.sentences.map((s, idx) => {
                 const key = `${topic.id}_${idx}`;
@@ -694,13 +694,13 @@
         <!-- Header -->
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span class="px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-800 text-[11px] font-extrabold">✍️ CHUẨN 100% LUYENNGUPHAP.COM • ${_wrTopics.length} ĐỀ IELTS WRITING + ${_wrParaphrases.length} BÀI PARAPHRASE</span>
+            <span class="px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-800 text-[11px] font-extrabold">✍️ PHÒNG LUYỆN VIẾT HỌC THUẬT AI • ${_wrTopics.length} ĐỀ IELTS WRITING + ${_wrParaphrases.length} BÀI PARAPHRASE</span>
             <h1 class="text-2xl font-black text-slate-900 mt-1">Luyện Viết IELTS Theo Band & Từng Đoạn</h1>
           </div>
           <button onclick="openHydrogenAiConfigModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-amber-300 text-xs font-extrabold cursor-pointer">⚡ ${typeof getActiveAiEngineBadgeText === 'function' ? escapeHtml(getActiveAiEngineBadgeText()) : 'Gemini 4 Hydrogen'}</button>
         </div>
 
-        <!-- 4 TOP MODE CARDS (Giống 100% bố cục luyennguphap.com/writing) -->
+        <!-- 4 TOP MODE CARDS -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           ${[
             { id: 'task1', icon: '📊', title: 'Writing Task 1', sub: `${t1Count} đề Biểu đồ • Map • Process`, activeBg: 'border-orange-500 bg-orange-50/70' },

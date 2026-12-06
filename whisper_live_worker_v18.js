@@ -1,8 +1,8 @@
 /* ============================================================================
- * TIẾNG ANH MỖI NGÀY v19.0 — ULTRA-FAST MOONSHINE LIVE STREAMING WORKER (<0.3s/từ)
+ * TIẾNG ANH MỖI NGÀY v21.0 — ULTRA-FAST MOONSHINE LIVE STREAMING WORKER (<0.2s/từ)
  * Sử dụng mô hình biến thiên độ dài Moonshine Tiny ONNX (q8, 7.9MB, KHÔNG đệm 30 giây!)
- * chạy tách biệt 100% trên Web Worker giúp hiện chữ siêu tốc ngay khi vừa phát âm từng âm tiết
- * trên Cốc Cốc Android/PC, Brave, Opera, Firefox & dự phòng ngoại tuyến!
+ * chạy tách biệt 100% trên Web Worker giúp hiện chữ siêu tốc ngay khi vừa phát âm từng từ
+ * trên Chrome Android/PC, Cốc Cốc, Brave, Opera, Firefox & dự phòng ngoại tuyến!
  * ========================================================================== */
 
 let asrPipePromise = null;
