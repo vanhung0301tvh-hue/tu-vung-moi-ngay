@@ -701,6 +701,9 @@ async function fbRequest(path, method = 'GET', bodyObj = null) {
 
 // Compact serializer for Auto Cloud per-user objects (~260 bytes each -> zero size limit issues!)
 function compactUserForAutoCloud(u) {
+  const isTempTopUltra = Boolean(u.ultraFromTop && !u.adminGrantedPlan);
+  const persistedTier = isTempTopUltra ? (u.basePlanTier || 'free') : (u.planTier || 'free');
+  const persistedGrant = u.adminGrantedPlan || ((!isTempTopUltra && (persistedTier === 'pro' || persistedTier === 'ultra')) ? persistedTier : '');
   return {
     i: u.id || Date.now(),
     u: String(u.username || '').trim().toLowerCase(),
@@ -708,8 +711,8 @@ function compactUserForAutoCloud(u) {
     c: String(u.accountCode || '').toUpperCase(),
     p: String(u.password || ''),
     h: u.passwordNeedsHydrate ? 1 : 0,
-    t: u.planTier || 'free',
-    ag: u.adminGrantedPlan || ((u.planTier === 'pro' || u.planTier === 'ultra') ? u.planTier : ''),
+    t: persistedTier,
+    ag: persistedGrant,
     pg: Number(u.planGrantedAtMs || 0),
     pe: Number(u.planExpiresAtMs || 0),
     pl: String(u.planDurationLabel || '').slice(0, 24),

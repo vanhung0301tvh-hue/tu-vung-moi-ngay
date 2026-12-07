@@ -5,6 +5,51 @@
  * ========================================================================== */
 
 (function () {
+  const REVOKED_BOT_CODES = new Set([
+    'TAMN-4386186', 'TAMN-4334764', 'TAMN-7221299', 'TAMN-7002240', 'TAMN-3521721',
+    'TAMN-3661127', 'TAMN-9801438', 'TAMN-7549758', 'TAMN-7104929', 'TAMN-9208274'
+  ]);
+  const REVOKED_BOT_USERS = new Set([
+    'minhanh_kbwcd', 'minhanh_aqvwj', 'minhanh_xmeqf', 'minhanh_cnbqp', 'minhanh_ibqyd',
+    'minhanh_nihad', 'minhanh_bgxcd', 'minhanh7153', 'minhanh7234', 'minhanh7368'
+  ]);
+
+  function isLocalSandboxHost() {
+    try {
+      const h = String(location.hostname || '').toLowerCase();
+      return (h === 'localhost' || h === '127.0.0.1' || h === '[::1]') && window.__TAMN_ALLOW_LOCAL_CLOUD_WRITE !== true;
+    } catch {
+      return false;
+    }
+  }
+
+  function isRevokedBotAccount(obj) {
+    if (!obj || typeof obj !== 'object') return false;
+    const uname = String(obj.username || obj.u || '').trim().toLowerCase();
+    const code = String(obj.accountCode || obj.c || '').trim().toUpperCase();
+    const pass = String(obj.password || obj.p || '');
+    if (code && REVOKED_BOT_CODES.has(code)) return true;
+    if (uname && REVOKED_BOT_USERS.has(uname)) return true;
+    if (uname && /^minhanh(?:_[a-z]{4,8}|\d{4})$/i.test(uname) && pass === 'HocTiengAnh2026!') return true;
+    return false;
+  }
+
+  // Chặn ghi mây từ môi trường localhost để test cục bộ không bao giờ đẩy user rác lên web thật
+  if (typeof window.broadcastRealtimeSyncSignal === 'function') {
+    const _origBroadcastSync = window.broadcastRealtimeSyncSignal;
+    window.broadcastRealtimeSyncSignal = async function () {
+      if (isLocalSandboxHost()) return false;
+      return _origBroadcastSync.apply(this, arguments);
+    };
+  }
+  if (typeof window.upsertAutoCloudSingleUser === 'function') {
+    const _origUpsertAuto = window.upsertAutoCloudSingleUser;
+    window.upsertAutoCloudSingleUser = async function () {
+      if (isLocalSandboxHost()) return false;
+      return _origUpsertAuto.apply(this, arguments);
+    };
+  }
+
   function getCfg() {
     return window.TAMN_CLOUD_CONFIG || {};
   }
@@ -77,6 +122,7 @@
   }
 
   async function textDbPut(key, obj, timeoutMs = 7000) {
+    if (isLocalSandboxHost()) return false;
     const base = getCfg().textDbBase || 'https://textdb.dev/api/data';
     const ctrl = new AbortController();
     const tm = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -99,16 +145,19 @@
   // TẦNG 2: IMMANUEL KEYVALUE CLOUD (ĐÁM MÂY ĐỘC LẬP THỨ 2 — TUPLE GỌN <140 KÝ TỰ)
   // -------------------------------------------------------------------------
   async function kvPutUserTuple(u) {
+    if (isLocalSandboxHost()) return false;
     const appKey = getCfg().kvAppKey;
     if (!appKey || !u || !u.username) return false;
     try {
+      const isTempTopUltra = Boolean(u.ultraFromTop && !u.adminGrantedPlan);
+      const persistedTier = isTempTopUltra ? (u.basePlanTier || 'free') : (u.planTier || 'free');
       const tup = [
         String(u.username).trim().toLowerCase(),
         String(u.name || u.username).trim().slice(0, 24),
         String(u.accountCode || '').toUpperCase().replace(/^TAMN-/, ''),
         String(u.password || ''),
         u.passwordNeedsHydrate ? 1 : 0,
-        u.planTier || 'free',
+        persistedTier,
         u.status || 'active',
         Number(u.streak || 0),
         Number(u.coins || 0),
@@ -177,6 +226,7 @@
   // TẦNG 3: NTFY PER-USER EVENT STREAM (<350 BYTES -> KHÔNG BAO GIỜ LỖI 4KB)
   // -------------------------------------------------------------------------
   async function ntfyPublishUserEvent(compactUser) {
+    if (isLocalSandboxHost()) return false;
     const cfg = getCfg();
     const tasks = [];
     if (cfg.ntfyUserStreamTopic) {
@@ -209,19 +259,47 @@
       clearTimeout(tm);
       if (!res.ok) return out;
       const lines = (await res.text()).trim().split('\n').filter(Boolean);
+      const streamDelCodes = new Set(REVOKED_BOT_CODES);
+      const streamDelUsers = new Set(REVOKED_BOT_USERS);
+      if (typeof getDeletedUserCodes === 'function') {
+        getDeletedUserCodes().forEach(c => streamDelCodes.add(String(c).toUpperCase()));
+      }
+
       lines.forEach(line => {
         try {
           const ev = JSON.parse(line);
           if (ev.event !== 'message' || !ev.message) return;
           const msg = JSON.parse(ev.message);
+          if (msg && msg.tp === 'del_u13') {
+            const dc = String(msg.c || '').trim().toUpperCase();
+            const du = String(msg.u || '').trim().toLowerCase();
+            if (dc) {
+              streamDelCodes.add(dc);
+              if (typeof addDeletedUserCode === 'function') addDeletedUserCode(dc);
+            }
+            if (du) streamDelUsers.add(du);
+            return;
+          }
           if (msg && msg.tp === 'u13' && msg.u && msg.u.u) {
+            if (isRevokedBotAccount(msg.u)) return;
             const u = expandUserFromAutoCloud(msg.u);
             if (u) {
+              const code = String(u.accountCode || '').toUpperCase();
+              const uname = String(u.username || '').toLowerCase();
+              if ((code && streamDelCodes.has(code)) || streamDelUsers.has(uname)) return;
               const prev = out[u.username];
               if (!prev || (u.updatedAt || 0) >= (prev.updatedAt || 0)) out[u.username] = u;
             }
           }
         } catch {}
+      });
+
+      Object.keys(out).forEach(k => {
+        const u = out[k];
+        const code = String((u && u.accountCode) || '').toUpperCase();
+        if (streamDelUsers.has(k) || (code && streamDelCodes.has(code)) || isRevokedBotAccount(u)) {
+          delete out[k];
+        }
       });
     } catch {}
     return out;
@@ -295,7 +373,8 @@
   // ĐẨY 1 TÀI KHOẢN LÊN ĐỒNG THỜI CẢ 4 TẦNG ĐÁM MÂY (CÓ XÁC NHẬN HTTP 200)
   // -------------------------------------------------------------------------
   window.pushSingleUserToCloud = async function (u, opts = {}) {
-    if (!isCloudEnabled() || !u || !u.username || u.isAdmin) return false;
+    if (isLocalSandboxHost()) return false;
+    if (!isCloudEnabled() || !u || !u.username || u.isAdmin || isRevokedBotAccount(u)) return false;
     u.username = String(u.username).trim().toLowerCase();
     if (!u.accountCode) u.accountCode = generateUniqueAccountCode();
     u.accountCode = String(u.accountCode).toUpperCase();
@@ -346,7 +425,7 @@
   // -------------------------------------------------------------------------
   window.fetchDirectUserFromCloud = async function (rawInput) {
     const q = String(rawInput || '').trim().toLowerCase();
-    if (!q) return null;
+    if (!q || REVOKED_BOT_USERS.has(q) || REVOKED_BOT_CODES.has(q.toUpperCase())) return null;
     const cfg = getCfg();
     const slug = cloudUserSlug(q);
     const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
@@ -360,15 +439,16 @@
     ]);
 
     const delSet = getDeletedUserCodes();
+    REVOKED_BOT_CODES.forEach(c => delSet.add(c));
     if (vaultObj && Array.isArray(vaultObj.del)) {
       vaultObj.del.forEach(c => delSet.add(String(c).toUpperCase()));
     }
 
     let candidate = null;
     const consider = (uObj) => {
-      if (!uObj) return;
+      if (!uObj || isRevokedBotAccount(uObj)) return;
       const expanded = uObj.username ? uObj : expandUserFromAutoCloud(uObj);
-      if (!expanded || !expanded.accountCode) return;
+      if (!expanded || !expanded.accountCode || isRevokedBotAccount(expanded)) return;
       if (delSet.has(String(expanded.accountCode).toUpperCase())) return;
       const match = expanded.username === q ||
         expanded.accountCode.toLowerCase() === q ||
@@ -407,11 +487,13 @@
   // -------------------------------------------------------------------------
   let _v13ProgTimer = null;
   window.pushProgressToCloudDebounced = function (snap) {
+    if (isLocalSandboxHost()) return;
     if (!state.currentUser || state.currentUser.isAdmin || !snap) return;
     const uname = String(state.currentUser.username || '').trim().toLowerCase();
     if (!uname) return;
     clearTimeout(_v13ProgTimer);
     _v13ProgTimer = setTimeout(() => {
+      if (isLocalSandboxHost()) return;
       const payload = { ...snap, updatedAtMs: Number(snap.updatedAtMs) || Date.now(), username: uname };
       textDbPut(`tamn-prog13-${cloudUserSlug(uname)}`, payload).catch(() => {});
       if (getActiveCloudDbUrl()) {
@@ -478,6 +560,7 @@
       if (coldData) _coldBackupFetchedOnce = true;
 
       const delSet = getDeletedUserCodes();
+      REVOKED_BOT_CODES.forEach(c => delSet.add(c));
       if (vaultData && Array.isArray(vaultData.del)) {
         vaultData.del.forEach(c => delSet.add(String(c).toUpperCase()));
       }
@@ -488,9 +571,9 @@
 
       const byUsername = new Map();
       const ingest = (rawOrExpanded) => {
-        if (!rawOrExpanded) return;
+        if (!rawOrExpanded || isRevokedBotAccount(rawOrExpanded)) return;
         const u = rawOrExpanded.username ? rawOrExpanded : expandUserFromAutoCloud(rawOrExpanded);
-        if (!u || !u.username) return;
+        if (!u || !u.username || isRevokedBotAccount(u)) return;
         const uname = String(u.username).trim().toLowerCase();
         const code = String(u.accountCode || '').toUpperCase();
         if (code && delSet.has(code)) return;
@@ -509,10 +592,10 @@
       const localNeedPush = [];
 
       state.users.forEach(lu => {
-        if (!lu || !lu.username || lu.isAdmin) return;
+        if (!lu || !lu.username || lu.isAdmin || isRevokedBotAccount(lu)) return;
         const uname = String(lu.username).trim().toLowerCase();
         const code = String(lu.accountCode || '').toUpperCase();
-        if (code && delSet.has(code) && !vaultUsersMap[uname]) return;
+        if (code && delSet.has(code)) return;
 
         const merged = mergeTwoUserRecords(byUsername.get(uname), lu);
         byUsername.set(uname, merged);
@@ -575,8 +658,15 @@
       saveJson('tamn_orders_v1', state.orders);
 
       // Nếu máy này có cập nhật hoặc vừa xóa đơn VietQR -> đẩy bản sạch lên TextDB Vault (giữ nguyên delOrders)!
-      if (localNeedPush.length > 0 || ordersNeedPush || !vaultData) {
-        const nextVaultUsers = { ...vaultUsersMap };
+      if ((localNeedPush.length > 0 || ordersNeedPush || !vaultData) && !isLocalSandboxHost()) {
+        const nextVaultUsers = {};
+        Object.keys(vaultUsersMap).forEach(k => {
+          const vu = vaultUsersMap[k];
+          const vc = String((vu && vu.c) || '').toUpperCase();
+          if (vu && !isRevokedBotAccount(vu) && !(vc && delSet.has(vc))) {
+            nextVaultUsers[k] = vu;
+          }
+        });
         finalUsers.forEach(u => { nextVaultUsers[u.username] = compactUserForAutoCloud(u); });
         const nextOrdersObj = {};
         state.orders.slice(0, 60).forEach(o => {
@@ -639,12 +729,14 @@
     }
   };
 
-  // Xóa tài khoản đồng bộ trên cả TextDB Vault
+  // Xóa tài khoản đồng bộ trên cả TextDB Vault + Ntfy Stream tombstone
   const _origPushDelete = window.pushDeleteUserToCloud;
   window.pushDeleteUserToCloud = async function (accountCode) {
+    if (isLocalSandboxHost()) return false;
     const code = String(accountCode || '').toUpperCase();
     const target = state.users.find(x => x.accountCode === code);
-    const vaultKey = getCfg().textDbVaultKey || 'tamn-vault13-1939eb1958fd';
+    const cfg = getCfg();
+    const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
     try {
       const curVault = await textDbGet(vaultKey);
       if (curVault && curVault.users) {
@@ -658,6 +750,12 @@
       }
       if (target && target.username) {
         await textDbPut(`tamn-u13-${cloudUserSlug(target.username)}`, {});
+      }
+      if (cfg.ntfyUserStreamTopic) {
+        await fetch(`https://ntfy.sh/${cfg.ntfyUserStreamTopic}`, {
+          method: 'POST',
+          body: JSON.stringify({ tp: 'del_u13', c: code, u: target && target.username ? target.username : '', ts: Date.now() })
+        }).catch(() => {});
       }
     } catch {}
     if (typeof _origPushDelete === 'function') await _origPushDelete(accountCode);
@@ -700,7 +798,7 @@
 
   window.purgeDeletedOrdersFromCloud = async function (codes) {
     const delOrdSet = window.markOrderCodesDeletedV18(codes);
-    if (!isCloudEnabled()) return true;
+    if (isLocalSandboxHost() || !isCloudEnabled()) return true;
     const vaultKey = getCfg().textDbVaultKey || 'tamn-vault13-1939eb1958fd';
     try {
       const curVault = (await textDbGet(vaultKey, 4500)) || { v: 13, users: {}, del: [], delOrders: [], orders: {} };
@@ -734,7 +832,7 @@
   };
 
   window.pushOrderToCloud = async function (ord) {
-    if (!isCloudEnabled() || !ord || !ord.code) return false;
+    if (isLocalSandboxHost() || !isCloudEnabled() || !ord || !ord.code) return false;
     ord.updatedAt = Number(ord.updatedAt || Date.now());
     const vaultKey = getCfg().textDbVaultKey || 'tamn-vault13-1939eb1958fd';
     try {
@@ -923,6 +1021,19 @@
       }, 1200);
     }
   };
+
+  // Dọn ngay các tài khoản bot đã thu hồi khỏi bộ nhớ đệm cục bộ ngay khi khởi chạy (kể cả khi mất mạng)
+  if (typeof state === 'object' && state && Array.isArray(state.users)) {
+    const cleaned = state.users.filter(u => !isRevokedBotAccount(u));
+    if (cleaned.length !== state.users.length) {
+      state.users = cleaned;
+      if (state.currentUser && !state.currentUser.isAdmin && isRevokedBotAccount(state.currentUser)) {
+        state.currentUser = null;
+      }
+      if (typeof syncTopRankRewards === 'function') syncTopRankRewards();
+      if (typeof saveJson === 'function') saveJson('tamn_real_users_v1', state.users);
+    }
+  }
 
   // Khởi chạy đồng bộ ngay lập tức với cơ chế mới (hủy vòng lặp 6s cũ để không bao giờ bị chặn IP)
   if (typeof startCloudAutoSyncLoop === 'function') {

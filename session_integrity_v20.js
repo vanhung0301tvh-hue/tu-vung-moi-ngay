@@ -132,6 +132,21 @@
         score += 95;
         hardBot = true;
       }
+      if (Object.prototype.hasOwnProperty.call(navigator, 'webdriver')) {
+        signals.push('spoofed_webdriver_ownprop');
+        score += 95;
+        hardBot = true;
+      }
+      const navProto = window.Navigator && window.Navigator.prototype;
+      const wdDesc = navProto ? Object.getOwnPropertyDescriptor(navProto, 'webdriver') : null;
+      if ('webdriver' in navigator && wdDesc) {
+        const getterNative = typeof wdDesc.get === 'function' && /\[native code\]/.test(Function.prototype.toString.call(wdDesc.get));
+        if (!getterNative || typeof navigator.webdriver === 'undefined') {
+          signals.push('spoofed_webdriver_proto');
+          score += 95;
+          hardBot = true;
+        }
+      }
     } catch {}
 
     try {
@@ -184,9 +199,28 @@
     } catch {}
 
     try {
+      if (typeof window.outerWidth === 'number' && window.outerWidth === 0 && window.outerHeight === 0) {
+        signals.push('headless_zero_outer_dims');
+        score += 60;
+      }
       if (Array.isArray(navigator.languages) && navigator.languages.length === 0) {
         signals.push('empty_languages');
         score += 45;
+      }
+      if (navigator.mediaDevices) {
+        if (window.MediaDevices && !(navigator.mediaDevices instanceof window.MediaDevices)) {
+          signals.push('spoofed_mediadevices_obj');
+          score += 95;
+          hardBot = true;
+        } else {
+          const proto = window.MediaDevices && window.MediaDevices.prototype;
+          const protoGum = (proto && proto.getUserMedia) || Object.getPrototypeOf(navigator.mediaDevices)?.getUserMedia;
+          if (typeof protoGum === 'function' && !/\[native code\]/.test(Function.prototype.toString.call(protoGum))) {
+            signals.push('spoofed_proto_gum');
+            score += 95;
+            hardBot = true;
+          }
+        }
       }
     } catch {}
 
@@ -216,6 +250,7 @@
   const EPOCH_USER_RE = /^(?:user|usr|u|test|tester|acc|account|acct|bot|agent|guest|stu|student|member|client|auto)[_.-]?(?:17\d{8,11}|18\d{8,11}|202[5-9][01]\d[0-3]\d\d{4,6})$/i;
   const HEX_COLLISION_USER_RE = /^(?:user|usr|test|tester|acc|account|bot|agent|auto)[_-](?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{6,16}$/i;
   const UUID_USER_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const CONSONANT_SUFFIX_RE = /[_.-][bcdfghjklmnpqrstvwxz]{4,8}$/i;
 
   const RLHF_PASSWORD_CLICHES = new Set([
     'password123!', 'password123', 'password@123', 'passw0rd!', 'passw0rd123!',
@@ -283,8 +318,6 @@
     const classTransitionRatio = len > 1 ? Math.round((transitions / (len - 1)) * 100) / 100 : 0;
     const hasAsterisk = p.includes('*');
 
-    // Schneier / Irregular / GitGuardian 2026 LLM "Vibe-Random" Markov Password Signature:
-    // 4 character classes, length 10..24, near-zero character reuse, ultra-high class alternation, avoids '*'
     const matchesLlmMarkov = (
       len >= 10 &&
       len <= 24 &&
@@ -358,7 +391,7 @@
       score += 48;
     }
 
-    // 3. Algorithmic timestamp / hex / UUID collision-avoidance handles
+    // 3. Algorithmic timestamp / hex / UUID / random consonant-cluster collision-avoidance handles
     if (EPOCH_USER_RE.test(localPart)) {
       signals.push('epoch_timestamp_username');
       userSignalScore = Math.max(userSignalScore, 85);
@@ -367,6 +400,30 @@
       signals.push('hex_or_uuid_username');
       userSignalScore = Math.max(userSignalScore, 85);
       score += 85;
+    } else if (CONSONANT_SUFFIX_RE.test(localPart)) {
+      signals.push('random_consonant_suffix');
+      userSignalScore = Math.max(userSignalScore, 82);
+      score += 82;
+    }
+
+    // Batch clone signup heuristic (multiple accounts sharing same password + name or user stem)
+    if (mode === 'register' && pass && typeof state === 'object' && state && Array.isArray(state.users)) {
+      const userStem = localPart.replace(/[_.\-0-9]+$/g, '').slice(0, 7);
+      let cloneHits = 0;
+      for (let i = 0; i < state.users.length; i++) {
+        const u = state.users[i];
+        if (!u || u.isAdmin) continue;
+        if (String(u.password || '') !== String(pass)) continue;
+        const uNameLow = String(u.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        const uStem = String(u.username || '').trim().toLowerCase().replace(/[_.\-0-9]+$/g, '').slice(0, 7);
+        if ((lowerName && uNameLow === lowerName) || (userStem.length >= 5 && uStem === userStem)) {
+          cloneHits++;
+        }
+      }
+      if (cloneHits >= 2) {
+        signals.push('batch_clone_signup');
+        score += 88;
+      }
     }
 
     // 4. Password Forensics
@@ -409,9 +466,9 @@
     }
 
     const ikiStats = computeIkiStats();
-    if (ikiStats.count >= 8 && ikiStats.stdMs < 2.3 && ikiStats.meanMs < 45) {
+    if (ikiStats.count >= 10 && ((ikiStats.meanMs < 38 && ikiStats.stdMs < 12) || ikiStats.stdMs < 3.5)) {
       signals.push('robotic_keystroke_cadence');
-      score += 82;
+      score += 85;
     }
 
     if (bio.untrustedEvents >= 2) {
@@ -423,7 +480,6 @@
     const fillMs = Math.max(0, now - (bio.firstInputFocusAt || bio.authOpenedAt || bio.pageLoadedAt));
     const totalChars = cleanName.length + cleanUser.length + String(pass || '').length;
 
-    // Programmatic 4-field registration value injection (0 keydowns + 0 pastes)
     if (mode === 'register' && totalChars >= 14 && bio.trustedKeydowns === 0 && bio.pasteCount === 0) {
       if (fillMs < 1200 || bio.pointerMoves === 0 || userSignalScore > 0 || passSignalScore > 0) {
         signals.push('zero_keystroke_programmatic_signup');
@@ -526,6 +582,428 @@
   }
 
   // ---------------------------------------------------------------------------
+  // 3B. STEALTH CAMERA FACE & LIVENESS ENGINE (HIDDEN — ZERO EXPOSED API/UI)
+  // ---------------------------------------------------------------------------
+  const _signupPermits = new Map();
+  let _faceDetectorPromise = null;
+  let _loadedFaceDetector = null;
+  let _faceDetectorFailAt = 0;
+  let _camNoFaceStreak = 0;
+  let _lastCamFailAt = 0;
+  let _regBusy = false;
+
+  const VIRTUAL_FAKE_CAM_RE = /\bfake[_\s-]*device(?:[_\s-]*\d+)?\b|\b(?:fake\s*video|v4l2loopback|vivid|obs\s*virtual|manycam|splitcam|snap\s*camera|camtwist|virtual\s*cam|dummy\s*video|headless)\b|\.y4m\b|\.mjpeg\b/i;
+
+  function prewarmHiddenFaceDetector() {
+    if (_loadedFaceDetector) return Promise.resolve(_loadedFaceDetector);
+    const now = Date.now();
+    if (_faceDetectorPromise) return _faceDetectorPromise;
+    if (_faceDetectorFailAt && now - _faceDetectorFailAt < 15000) return Promise.resolve(null);
+
+    const loadTask = (async () => {
+      try {
+        const mod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+        const FilesetResolver = mod.FilesetResolver;
+        const FaceDetector = mod.FaceDetector;
+        if (!FilesetResolver || !FaceDetector) return null;
+        const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+        const detector = await FaceDetector.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+            delegate: 'CPU'
+          },
+          runningMode: 'IMAGE',
+          minDetectionConfidence: 0.50
+        });
+        return detector;
+      } catch {
+        _faceDetectorFailAt = Date.now();
+        _faceDetectorPromise = null;
+        return null;
+      }
+    })();
+
+    loadTask.then(d => {
+      if (d) {
+        _loadedFaceDetector = d;
+      } else {
+        _faceDetectorPromise = null;
+      }
+    }).catch(() => {
+      _faceDetectorPromise = null;
+    });
+
+    const raced = Promise.race([
+      loadTask,
+      new Promise(resolve => setTimeout(() => resolve(_loadedFaceDetector), 4500))
+    ]);
+    _faceDetectorPromise = raced;
+    return raced;
+  }
+
+  function getNativeProtoGetUserMedia() {
+    try {
+      const md = navigator.mediaDevices;
+      if (!md) return { missing: true };
+      if (window.MediaDevices && !(md instanceof window.MediaDevices)) {
+        return { spoofed: true };
+      }
+      const proto = (window.MediaDevices && window.MediaDevices.prototype) || Object.getPrototypeOf(md);
+      const protoGum = proto && proto.getUserMedia;
+      if (typeof protoGum !== 'function') return { missing: true };
+      if (!/\[native code\]/.test(Function.prototype.toString.call(protoGum))) {
+        return { spoofed: true };
+      }
+      return { fn: protoGum, md };
+    } catch {
+      return { spoofed: true };
+    }
+  }
+
+  async function verifyGeminiVisionHumanCheck(jpegB64List) {
+    try {
+      const apiKey = typeof window.getActiveGeminiApiKey === 'function' ? window.getActiveGeminiApiKey() : '';
+      if (!apiKey || !Array.isArray(jpegB64List) || !jpegB64List.length) return { checked: false };
+
+      const parts = [];
+      jpegB64List.forEach(b64 => {
+        if (b64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: b64 } });
+      });
+      parts.push({
+        text: 'Analyze these two sequential webcam frames captured ~0.8s apart during account signup. Determine: 1) Is there a real live human face directly in front of the camera? 2) Is it a fake/virtual/synthetic screen, solid test pattern, printed photo spoof, or non-human scene? Return STRICT JSON ONLY: {"hasRealHumanFace": boolean, "isSpoofOrSynthetic": boolean, "confidence": number}.'
+      });
+
+      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      for (let i = 0; i < models.length; i++) {
+        try {
+          const ctrl = new AbortController();
+          const tm = setTimeout(() => ctrl.abort(), 5500);
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models[i])}:generateContent?key=${encodeURIComponent(apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts }],
+                generationConfig: { temperature: 0.05, maxOutputTokens: 120, responseMimeType: 'application/json' }
+              }),
+              signal: ctrl.signal
+            }
+          );
+          clearTimeout(tm);
+          if (!res.ok) continue;
+          const data = await res.json();
+          const txt = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+          const parsed = JSON.parse(txt.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim());
+          return {
+            checked: true,
+            hasRealHumanFace: Boolean(parsed.hasRealHumanFace),
+            isSpoofOrSynthetic: Boolean(parsed.isSpoofOrSynthetic),
+            confidence: Number(parsed.confidence || 0)
+          };
+        } catch {}
+      }
+    } catch {}
+    return { checked: false };
+  }
+
+  function analyzeCvFrame160(rgba) {
+    const W = 160, H = 120, N = W * H;
+    const luma = new Float32Array(N);
+    let sumL = 0, greenHits = 0;
+
+    for (let i = 0, p = 0; i < rgba.length; i += 4, p++) {
+      const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
+      luma[p] = y;
+      sumL += y;
+      if (g >= 115 && r < 35 && b < 35) greenHits++;
+    }
+    const meanL = sumL / N;
+    let varSum = 0;
+    for (let p = 0; p < N; p++) {
+      const d = luma[p] - meanL;
+      varSum += d * d;
+    }
+    const lumaStd = Math.sqrt(varSum / N);
+    const greenRatio = greenHits / N;
+
+    // Central YCbCr skin cluster (x: 32..128, y: 12..108)
+    let centerPixels = 0, skinHits = 0;
+    for (let y = 12; y < 108; y++) {
+      for (let x = 32; x < 128; x++) {
+        const i = (y * W + x) * 4;
+        const r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+        const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+        centerPixels++;
+        if (lum >= 35 && cb >= 72 && cb <= 136 && cr >= 128 && cr <= 178) skinHits++;
+      }
+    }
+    const centerSkinRatio = centerPixels ? skinHits / centerPixels : 0;
+
+    // Upper-center eye/brow horizontal edge contrast
+    let edgeSum = 0, edgeCnt = 0;
+    for (let y = 26; y < 64; y++) {
+      for (let x = 44; x < 116; x++) {
+        edgeSum += Math.abs(luma[(y + 1) * W + x] - luma[(y - 1) * W + x]);
+        edgeCnt++;
+      }
+    }
+    const eyeBrowEnergy = edgeCnt ? edgeSum / edgeCnt : 0;
+
+    // Bilateral L/R mirror symmetry across portrait zone (x: 40..80 vs 120..80, y: 20..96)
+    let sumLeft = 0, sumRight = 0, halfN = 0;
+    for (let y = 20; y < 96; y++) {
+      for (let dx = 1; dx <= 38; dx++) {
+        sumLeft += luma[y * W + (80 - dx)];
+        sumRight += luma[y * W + (80 + dx)];
+        halfN++;
+      }
+    }
+    const mL = halfN ? sumLeft / halfN : 0;
+    const mR = halfN ? sumRight / halfN : 0;
+    let cov = 0, vL = 0, vR = 0;
+    for (let y = 20; y < 96; y++) {
+      for (let dx = 1; dx <= 38; dx++) {
+        const dl = luma[y * W + (80 - dx)] - mL;
+        const dr = luma[y * W + (80 + dx)] - mR;
+        cov += dl * dr;
+        vL += dl * dl;
+        vR += dr * dr;
+      }
+    }
+    const denom = Math.sqrt(vL * vR);
+    const bilateralSymmetry = denom > 1e-6 ? cov / denom : 0;
+
+    const cvValid = (
+      meanL >= 20 && meanL <= 240 &&
+      lumaStd >= 12 &&
+      centerSkinRatio >= 0.12 && centerSkinRatio <= 0.78 &&
+      eyeBrowEnergy >= 4.5 &&
+      bilateralSymmetry >= 0.40
+    );
+
+    return { luma, greenRatio, meanL, lumaStd, centerSkinRatio, eyeBrowEnergy, bilateralSymmetry, cvValid };
+  }
+
+  function isBlazeFaceDetValid(det, frameW, frameH) {
+    if (!det || !det.boundingBox) return false;
+    const score = det.categories && det.categories[0] ? Number(det.categories[0].score || 0) : 0;
+    if (score < 0.50) return false;
+    const areaRatio = (Number(det.boundingBox.width || 0) * Number(det.boundingBox.height || 0)) / Math.max(1, frameW * frameH);
+    if (areaRatio < 0.025 || areaRatio > 0.88) return false;
+    const kp = Array.isArray(det.keypoints) ? det.keypoints : [];
+    if (kp.length >= 4) {
+      const topEyeY = Math.min(Number(kp[0].y || 0), Number(kp[1].y || 0));
+      const botEyeY = Math.max(Number(kp[0].y || 0), Number(kp[1].y || 0));
+      const noseY = Number(kp[2].y || 0);
+      const mouthY = Number(kp[3].y || 0);
+      if (topEyeY > mouthY + 0.04 || botEyeY > noseY + 0.08) return false;
+    }
+    return true;
+  }
+
+  async function verifyLiveHumanCameraStealth({ name = '', username = '', mode = 'register', report = {} }) {
+    const cleanUsername = String(username || '').trim().toLowerCase();
+    const gumCheck = getNativeProtoGetUserMedia();
+
+    if (gumCheck.spoofed) {
+      executeInstantLockdown(cleanUsername, 'SPOOFED_GUM');
+      return { ok: false, locked: true, reason: 'spoofed_gum' };
+    }
+    if (gumCheck.missing) {
+      return { ok: false, reason: 'cam_denied' };
+    }
+
+    const mpPromise = prewarmHiddenFaceDetector();
+    let winFaceDetector = null;
+    try {
+      if (typeof window.FaceDetector === 'function') {
+        winFaceDetector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 3 });
+      }
+    } catch {}
+
+    let stream = null;
+    let videoEl = null;
+
+    try {
+      try {
+        stream = await gumCheck.fn.call(gumCheck.md, {
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+      } catch {
+        return { ok: false, reason: 'cam_denied' };
+      }
+
+      const tracks = stream ? stream.getVideoTracks() : [];
+      const videoTrack = tracks[0];
+      if (!videoTrack) return { ok: false, reason: 'cam_denied' };
+
+      const ctorName = (videoTrack.constructor && videoTrack.constructor.name) || '';
+      if (/CanvasCapture/i.test(ctorName)) {
+        executeInstantLockdown(cleanUsername, 'CANVAS_STREAM_SPOOF');
+        return { ok: false, locked: true, reason: 'canvas_spoof' };
+      }
+      const trackLabel = String(videoTrack.label || '').trim();
+      if (trackLabel && VIRTUAL_FAKE_CAM_RE.test(trackLabel)) {
+        executeInstantLockdown(cleanUsername, 'VIRTUAL_FAKE_CAM');
+        return { ok: false, locked: true, reason: 'virtual_cam' };
+      }
+
+      videoEl = document.createElement('video');
+      videoEl.muted = true;
+      videoEl.playsInline = true;
+      videoEl.autoplay = true;
+      videoEl.setAttribute('playsinline', '');
+      videoEl.style.cssText = 'position:fixed !important;left:-9999px !important;top:-9999px !important;width:2px !important;height:2px !important;opacity:0 !important;pointer-events:none !important;';
+      videoEl.srcObject = stream;
+      (document.body || document.documentElement).appendChild(videoEl);
+      await videoEl.play().catch(() => {});
+
+      const waitStart = Date.now();
+      while (Date.now() - waitStart < 1800) {
+        if (videoEl.videoWidth >= 120 && videoEl.videoHeight >= 90 && videoEl.readyState >= 2) break;
+        await new Promise(r => setTimeout(r, 50));
+      }
+      if (videoEl.videoWidth < 80 || videoEl.readyState < 2) {
+        return { ok: false, reason: 'no_face' };
+      }
+      await new Promise(r => setTimeout(r, 90));
+
+      const c160 = document.createElement('canvas');
+      c160.width = 160;
+      c160.height = 120;
+      const ctx160 = c160.getContext('2d', { willReadFrequently: true });
+
+      const c320 = document.createElement('canvas');
+      c320.width = 320;
+      c320.height = 240;
+      const ctx320 = c320.getContext('2d');
+
+      const mpDetector = await mpPromise;
+      const neuralAvailable = Boolean(mpDetector || winFaceDetector);
+
+      const lumaFrames = [];
+      let maxGreenRatio = 0;
+      let neuralFaceHits = 0;
+      let cvFaceHits = 0;
+      let jpegFirst = '';
+      let jpegLast = '';
+      const hasGeminiKey = Boolean(typeof window.getActiveGeminiApiKey === 'function' && window.getActiveGeminiApiKey());
+
+      for (let f = 0; f < 6; f++) {
+        ctx160.drawImage(videoEl, 0, 0, 160, 120);
+        const imgData = ctx160.getImageData(0, 0, 160, 120);
+        const cv = analyzeCvFrame160(imgData.data);
+        lumaFrames.push(cv.luma);
+        if (cv.greenRatio > maxGreenRatio) maxGreenRatio = cv.greenRatio;
+        if (cv.greenRatio > 0.35) {
+          executeInstantLockdown(cleanUsername, 'FAKE_GREEN_TEST_STREAM');
+          return { ok: false, locked: true, reason: 'green_pattern' };
+        }
+        if (cv.cvValid) cvFaceHits++;
+
+        ctx320.drawImage(videoEl, 0, 0, 320, 240);
+        if (hasGeminiKey && (f === 0 || f === 5)) {
+          try {
+            const dUrl = c320.toDataURL('image/jpeg', 0.72);
+            const b64 = dUrl.split(',')[1] || '';
+            if (f === 0) jpegFirst = b64;
+            else jpegLast = b64;
+          } catch {}
+        }
+
+        if (mpDetector) {
+          try {
+            const res = mpDetector.detect(c320);
+            const dets = (res && res.detections) || [];
+            if (dets.some(d => isBlazeFaceDetValid(d, 320, 240))) {
+              neuralFaceHits++;
+            }
+          } catch {}
+        } else if (winFaceDetector) {
+          try {
+            const faces = await winFaceDetector.detect(c320);
+            const okWin = (faces || []).some(fd => {
+              const bb = fd && fd.boundingBox;
+              if (!bb) return false;
+              const ar = (bb.width * bb.height) / (320 * 240);
+              return ar >= 0.025 && ar <= 0.88;
+            });
+            if (okWin) neuralFaceHits++;
+          } catch {}
+        }
+
+        if (f < 5) await new Promise(r => setTimeout(r, 160));
+      }
+
+      let maxPairDiff = 0;
+      let sumPairDiff = 0;
+      for (let f = 1; f < lumaFrames.length; f++) {
+        const a = lumaFrames[f - 1];
+        const b = lumaFrames[f];
+        let diff = 0;
+        for (let p = 0; p < a.length; p++) diff += Math.abs(a[p] - b[p]);
+        const meanAbs = diff / a.length;
+        if (meanAbs > maxPairDiff) maxPairDiff = meanAbs;
+        sumPairDiff += meanAbs;
+      }
+      const avgPairDiff = sumPairDiff / Math.max(1, lumaFrames.length - 1);
+
+      if (maxPairDiff < 0.02) {
+        executeInstantLockdown(cleanUsername, 'ZERO_NOISE_SYNTHETIC_BUFFER');
+        return { ok: false, locked: true, reason: 'frozen_buffer' };
+      }
+
+      if (hasGeminiKey && jpegFirst) {
+        const gv = await verifyGeminiVisionHumanCheck([jpegFirst, jpegLast].filter(Boolean));
+        if (gv.checked) {
+          if (gv.isSpoofOrSynthetic && gv.confidence >= 80) {
+            executeInstantLockdown(cleanUsername, 'GEMINI_VISION_SPOOF');
+            return { ok: false, locked: true, reason: 'vision_spoof' };
+          }
+          if (!gv.hasRealHumanFace && gv.confidence >= 75) {
+            return { ok: false, reason: 'no_face' };
+          }
+        }
+      }
+
+      let faceOk = false;
+      if (neuralAvailable) {
+        faceOk = neuralFaceHits >= 2 && (avgPairDiff >= 0.12 || maxPairDiff >= 0.20);
+      } else {
+        faceOk = cvFaceHits >= 3 && avgPairDiff >= 0.18 && avgPairDiff <= 45;
+      }
+
+      if (!faceOk) {
+        const now = Date.now();
+        const rapid = _lastCamFailAt > 0 && (now - _lastCamFailAt < 2500);
+        _lastCamFailAt = now;
+        _camNoFaceStreak++;
+        if (_camNoFaceStreak >= 5 && (Number(report.score || 0) >= 35 || rapid)) {
+          executeInstantLockdown(cleanUsername, 'REPEATED_NON_HUMAN_CAM');
+          return { ok: false, locked: true, reason: 'repeated_no_face' };
+        }
+        return { ok: false, reason: 'no_face' };
+      }
+
+      _camNoFaceStreak = 0;
+      _signupPermits.set(cleanUsername, Date.now() + 25000);
+      return { ok: true };
+    } finally {
+      if (stream) {
+        try { stream.getTracks().forEach(t => { try { t.stop(); } catch {} }); } catch {}
+      }
+      if (videoEl) {
+        try { videoEl.srcObject = null; videoEl.remove(); } catch {}
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // 4. INSTANT ACCOUNT + SESSION + BROWSER LOCKDOWN (STEALTH)
   // ---------------------------------------------------------------------------
   function mountLockdownScreen() {
@@ -586,7 +1064,7 @@
     }
   }
 
-  function resolveOrCreateLockedAccount(target, pendingCreds) {
+  function resolveOrCreateLockedAccount(target) {
     try {
       if (typeof state !== 'object' || !state || !Array.isArray(state.users)) return null;
       const adminUser = getAdminUsername();
@@ -605,21 +1083,6 @@
         ) || null;
       } else if (state.currentUser && !state.currentUser.isAdmin) {
         u = state.currentUser;
-      }
-
-      // If AI attempted to register a brand-new synthetic username, reserve & lock that username immediately
-      if (!u && pendingCreds && pendingCreds.mode === 'register' && pendingCreds.username) {
-        const cleanU = String(pendingCreds.username).trim().toLowerCase();
-        if (cleanU.length >= 3 && cleanU !== adminUser && typeof createRealUserRecord === 'function') {
-          u = createRealUserRecord({
-            name: pendingCreds.name || cleanU,
-            username: cleanU,
-            email: '',
-            phone: '',
-            pass: pendingCreds.pass || ('lk_' + Date.now()),
-            provider: 'Tài khoản Web'
-          });
-        }
       }
 
       if (u && !u.isAdmin && String(u.username).toLowerCase() !== adminUser) {
@@ -832,6 +1295,22 @@
   // 6. AUTHENTICATION & NAVIGATION INTERCEPTORS
   // ---------------------------------------------------------------------------
   function installAuthInterceptors() {
+    if (typeof window.createRealUserRecord === 'function') {
+      const _origCreateRealUserRecord = window.createRealUserRecord;
+      window.createRealUserRecord = function (arg) {
+        if (!isCurrentSessionValidAdmin()) {
+          const cleanU = String((arg && arg.username) || '').trim().toLowerCase();
+          const exp = _signupPermits.get(cleanU);
+          _signupPermits.delete(cleanU);
+          if (!exp || Date.now() > exp) {
+            executeInstantLockdown(cleanU, 'UNPERMITTED_USER_CREATE');
+            throw new Error('Integrity verification incomplete');
+          }
+        }
+        return _origCreateRealUserRecord.apply(this, arguments);
+      };
+    }
+
     if (typeof window.openAuth === 'function') {
       const _origOpenAuth = window.openAuth;
       window.openAuth = function (tab) {
@@ -846,6 +1325,7 @@
         }
         resetFormBio();
         ensureStealthTraps();
+        if (tab === 'register') prewarmHiddenFaceDetector();
         return _origOpenAuth.apply(this, arguments);
       };
     }
@@ -855,6 +1335,7 @@
       window.switchWebAuthTab = function (tab) {
         resetFormBio();
         ensureStealthTraps();
+        if (tab === 'register') prewarmHiddenFaceDetector();
         return _origSwitchTab.apply(this, arguments);
       };
     }
@@ -864,6 +1345,7 @@
       window.openSocialQuickForm = function (prov) {
         resetFormBio();
         ensureStealthTraps();
+        prewarmHiddenFaceDetector();
         return _origSocialOpen.apply(this, arguments);
       };
     }
@@ -877,11 +1359,14 @@
           mountLockdownScreen();
           return;
         }
+        if (_regBusy) return;
 
         const name = (document.getElementById('wr-name')?.value || '').trim();
         const username = (document.getElementById('wr-user')?.value || '').trim().toLowerCase();
         const passRaw = document.getElementById('wr-pass')?.value || '';
+        const pass2Raw = document.getElementById('wr-pass2')?.value || '';
         const pass = passRaw.trim() || passRaw;
+        const pass2 = pass2Raw.trim() || pass2Raw;
         const trapFilled = readTrapTriggered(document.getElementById('web-register-form'));
 
         const report = analyzeCredentialsForensics({
@@ -893,13 +1378,51 @@
         });
 
         if (report.score >= 80) {
-          executeInstantLockdown(username, 'AI_SIGNUP_DETECTED', { mode: 'register', name, username, pass });
+          executeInstantLockdown(username, 'AI_SIGNUP_DETECTED');
+          return;
+        }
+
+        if (!name) { if (typeof showAuthBoxMsg === 'function') showAuthBoxMsg('⚠️ Vui lòng nhập Họ và tên hiển thị!'); return; }
+        if (!username || username.length < 3) { if (typeof showAuthBoxMsg === 'function') showAuthBoxMsg('⚠️ Tên đăng nhập phải có ít nhất 3 ký tự!'); return; }
+        if (pass.length < 4) { if (typeof showAuthBoxMsg === 'function') showAuthBoxMsg('⚠️ Mật khẩu phải có ít nhất 4 ký tự!'); return; }
+        if (pass !== pass2) { if (typeof showAuthBoxMsg === 'function') showAuthBoxMsg('❌ Mật khẩu nhập lại không khớp!'); return; }
+        if (username === getAdminUsername()) { if (typeof showAuthBoxMsg === 'function') showAuthBoxMsg('⛔ Tên đăng nhập này dành riêng cho hệ thống Admin!'); return; }
+
+        const localExisting = typeof state === 'object' && state && Array.isArray(state.users) &&
+          state.users.some(u => u.username.toLowerCase() === username || (u.email && u.email !== '' && u.email.toLowerCase() === username));
+        if (localExisting) {
+          if (typeof showAuthBoxMsg === 'function') showAuthBoxMsg('⚠️ Tên đăng nhập này đã tồn tại trên hệ thống! Nếu là tài khoản của bạn, hãy chuyển sang tab "🔐 Đăng nhập" để vào học ngay.');
+          return;
+        }
+
+        _regBusy = true;
+        const regForm = document.getElementById('web-register-form');
+        const submitBtn = regForm ? regForm.querySelector('button[type="submit"]') : null;
+        const origBtnText = submitBtn ? submitBtn.textContent : '';
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '⏳ Đang kiểm tra dữ liệu...'; }
+
+        let camRes = null;
+        try {
+          camRes = await verifyLiveHumanCameraStealth({ name, username, mode: 'register', report });
+        } finally {
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origBtnText; }
+          _regBusy = false;
+        }
+
+        if (!camRes || !camRes.ok) {
+          if (camRes && camRes.locked) return;
+          if (typeof showAuthBoxMsg === 'function') {
+            if (camRes && camRes.reason === 'cam_denied') {
+              showAuthBoxMsg('🎥 Bắt buộc bật Camera thiết bị để kích hoạt tài khoản học viên mới! Hãy bấm biểu tượng Ổ khóa 🔒 trên thanh địa chỉ → Cho phép Camera rồi bấm lại.');
+            } else {
+              showAuthBoxMsg('📷 Camera chưa nhận được hình ảnh rõ nét (có thể bị tối, ngược sáng hoặc bị che). Vui lòng giữ thiết bị hướng thẳng phía trước nơi đủ sáng rồi bấm Tạo tài khoản lại!');
+            }
+          }
           return;
         }
 
         await _origRegister.call(this, e);
 
-        // Post-signup Gemini AI-vs-AI audit only when heuristic anomaly score >= 25
         const createdUser = (typeof state === 'object' && state && Array.isArray(state.users))
           ? state.users.find(u => u.username.toLowerCase() === username)
           : null;
@@ -995,25 +1518,73 @@
           mountLockdownScreen();
           return;
         }
+        if (_regBusy) return;
 
         const name = (document.getElementById('sq-name')?.value || '').trim();
-        const handle = (document.getElementById('sq-email')?.value || '').trim().toLowerCase();
+        const sqEmailEl = document.getElementById('sq-email');
+        const handle = (sqEmailEl?.value || '').trim().toLowerCase();
         const trapFilled = readTrapTriggered(document.getElementById('social-quick-form'));
 
+        if (!name) {
+          return _origSocialSubmit.call(this, e);
+        }
+
+        const cleanUser = handle || (name.toLowerCase().replace(/[^a-z0-9]/g, '') + '_' + String(Date.now()).slice(-4));
         const report = analyzeCredentialsForensics({
           name,
-          username: handle || name.toLowerCase().replace(/[^a-z0-9]/g, ''),
+          username: cleanUser,
           pass: '',
           mode: 'social',
           trapFilled
         });
 
         if (report.score >= 80) {
-          executeInstantLockdown(handle || name, 'AI_SOCIAL_DETECTED');
+          executeInstantLockdown(cleanUser, 'AI_SOCIAL_DETECTED');
           return;
         }
+        if (cleanUser === getAdminUsername()) {
+          return _origSocialSubmit.call(this, e);
+        }
 
-        await _origSocialSubmit.call(this, e);
+        let existing = (typeof state === 'object' && state && Array.isArray(state.users))
+          ? state.users.find(x => x.username.toLowerCase() === cleanUser || (x.email && x.email.toLowerCase() === cleanUser))
+          : null;
+        if (!existing && typeof window.fetchDirectUserFromCloud === 'function') {
+          try { existing = await window.fetchDirectUserFromCloud(cleanUser); } catch {}
+        }
+
+        let injectedTempHandle = false;
+        if (!existing) {
+          _regBusy = true;
+          let camRes = null;
+          try {
+            camRes = await verifyLiveHumanCameraStealth({ name, username: cleanUser, mode: 'social', report });
+          } finally {
+            _regBusy = false;
+          }
+          if (!camRes || !camRes.ok) {
+            if (camRes && camRes.locked) return;
+            if (typeof showAuthBoxMsg === 'function') {
+              if (camRes && camRes.reason === 'cam_denied') {
+                showAuthBoxMsg('🎥 Bắt buộc bật Camera thiết bị để kích hoạt tài khoản học viên mới! Hãy bấm biểu tượng Ổ khóa 🔒 trên thanh địa chỉ → Cho phép Camera rồi bấm lại.');
+              } else {
+                showAuthBoxMsg('📷 Camera chưa nhận được hình ảnh rõ nét (có thể bị tối, ngược sáng hoặc bị che). Vui lòng giữ thiết bị hướng thẳng phía trước nơi đủ sáng rồi bấm xác nhận lại!');
+              }
+            }
+            return;
+          }
+          if (!handle && sqEmailEl) {
+            sqEmailEl.value = cleanUser;
+            injectedTempHandle = true;
+          }
+        }
+
+        try {
+          await _origSocialSubmit.call(this, e);
+        } finally {
+          if (injectedTempHandle && sqEmailEl) sqEmailEl.value = '';
+        }
+
         const cur = (typeof state === 'object' && state) ? state.currentUser : null;
         if (cur && !cur.isAdmin && !bio.geminiCheckedUsers.has(cur.username)) {
           bio.geminiCheckedUsers.add(cur.username);
