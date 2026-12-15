@@ -299,6 +299,7 @@
   function cloudBackdropLayersHtml() {
     var contrailId = uid('tamn-sky-trail');
     return (
+      '<div class="tamn-vua-mesh" aria-hidden="true"><i></i><i></i><i></i></div>' +
       '<div class="tamn-sky-layer tamn-sky-layer--cirrus">' +
         cloudSvg('cirrus', 'tamn-sky-cirrus-a') +
         cloudSvg('cirrus', 'tamn-sky-cirrus-b') +
@@ -449,15 +450,19 @@
       : '<div class="astryx-avatar" data-size="lg">' + escHtml(String(o.userName || 'T').slice(0, 1).toUpperCase()) + '</div>';
 
     return (
-      '<section class="tamn-boarding-pass" aria-label="Thẻ lên máy bay học tập">' +
+      '<section class="tamn-boarding-pass tamn-t3" aria-label="Thẻ lên máy bay học tập">' +
         '<div class="tamn-bp-stage" data-astryx-media="dark">' +
           '<div class="astryx-vstack" data-gap="2">' +
             '<div class="tamn-kicker" style="color:var(--color-text-accent);">CHUYẾN BAY HỌC TẬP • ' + callsign + ' • ' + origin + ' → ' + dest + '</div>' +
             '<h1 class="astryx-heading" data-level="1" style="color:var(--color-text-primary);font-size:clamp(1.375rem,2.6vw,1.875rem);">' + greeting + '</h1>' +
             '<p class="astryx-text" style="color:var(--color-text-secondary);max-inline-size:52ch;">' + subtitle + '</p>' +
           '</div>' +
-          '<div class="tamn-bp-arc-stage" aria-hidden="true">' +
-            '<svg class="tamn-bp-arc-svg" viewBox="0 0 360 96" fill="none">' +
+          '<div class="tamn-bp-arc-stage">' +
+            '<span class="tamn-spark" aria-hidden="true" style="left:6%;top:14%;--sp-size:10px;--sp-c:#fff;--sp-dur:2.6s;--sp-del:.2s;"></span>' +
+            '<span class="tamn-spark" aria-hidden="true" style="left:48%;top:10%;--sp-size:13px;--sp-c:var(--tamn-vua-a1);--sp-dur:3.1s;--sp-del:.9s;"></span>' +
+            '<span class="tamn-spark" aria-hidden="true" style="left:82%;top:16%;--sp-size:9px;--sp-c:#FFE27A;--sp-dur:2.4s;--sp-del:1.4s;"></span>' +
+            '<span class="tamn-spark" aria-hidden="true" style="left:26%;top:72%;--sp-size:11px;--sp-c:#7DD3FC;--sp-dur:3.4s;--sp-del:.5s;"></span>' +
+            '<svg class="tamn-bp-arc-svg" viewBox="0 0 360 96" fill="none" aria-hidden="true">' +
               '<defs><linearGradient id="' + arcGrad + '" x1="20" y1="76" x2="330" y2="48" gradientUnits="userSpaceOnUse">' +
                 '<stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.25"/>' +
                 '<stop offset="60%" stop-color="#FFFFFF" stop-opacity="0.9"/>' +
@@ -469,7 +474,19 @@
               '<circle cx="330" cy="48" r="4" fill="#38BDF8"/>' +
               '<path class="tamn-flight-arc" d="M 20 76 Q 170 10 330 48" stroke="url(#' + arcGrad + ')" stroke-width="2" stroke-dasharray="5 6" stroke-linecap="round"/>' +
             '</svg>' +
-            '<div class="tamn-arc-jet">' + planeSvg('jetliner') + '</div>' +
+            '<div class="tamn-arc-jet" aria-hidden="true">' + planeSvg('jetliner') + '</div>' +
+            '<span class="tamn-fl" role="button" tabindex="0" aria-label="Chặng bay London IELTS 8.5" data-fl-title="🇬🇧 LONDON • IELTS 8.5" data-fl-sub="Chặng bay học thuật: Luyện 4 kỹ năng Đọc, Nghe, Nói, Viết chuẩn Cambridge." data-fl-route="exams" style="left:16%;top:28%;--dp:18;--r:-5deg;">' +
+              '<span class="tamn-pop" style="--d:.12s;--bt:3.4s;"><span class="tamn-bub">🇬🇧 LONDON • IELTS</span></span>' +
+            '</span>' +
+            '<span class="tamn-fl" role="button" tabindex="0" data-m="0" aria-label="Chặng bay New York SAT 1550" data-fl-title="🇺🇸 NEW YORK • SAT 1550" data-fl-sub="Kho đề SAT & từ vựng học thuật tăng tốc theo lộ trình." data-fl-route="vocab" style="left:44%;top:20%;--dp:24;--r:3deg;">' +
+              '<span class="tamn-pop" style="--d:.18s;--bt:3.9s;"><span class="tamn-bub">🇺🇸 NYC • SAT 1550</span></span>' +
+            '</span>' +
+            '<span class="tamn-fl" role="button" tabindex="0" aria-label="Chặng bay Tokyo TOEIC 990" data-fl-title="🇯🇵 TOKYO • TOEIC 990" data-fl-sub="700+ đề TOEIC Reading & Listening cùng từ vựng doanh nghiệp." data-fl-route="reading" style="left:72%;top:24%;--dp:22;--r:-3deg;">' +
+              '<span class="tamn-pop" style="--d:.24s;--bt:3.6s;"><span class="tamn-bub">🇯🇵 TOKYO • TOEIC</span></span>' +
+            '</span>' +
+            '<span class="tamn-fl" role="button" tabindex="0" data-m="0" aria-label="Chặng bay Paris KhoPhim C1-C2" data-fl-title="🇫🇷 PARIS • CEFR C2" data-fl-sub="16 bộ phim KhoPhim chuẩn A1 → C2 với phụ đề song ngữ thông minh." data-fl-route="listening" style="left:86%;top:72%;--dp:26;--r:5deg;">' +
+              '<span class="tamn-pop" style="--d:.30s;--bt:4.1s;"><span class="tamn-bub">🎬 PARIS • PHIM C2</span></span>' +
+            '</span>' +
           '</div>' +
           (ctaHtml ? '<div class="astryx-hstack" data-gap="2" data-wrap="wrap">' + ctaHtml + '</div>' : '') +
         '</div>' +
@@ -502,6 +519,25 @@
           (o.footerHtml ? '<div>' + o.footerHtml + '</div>' : '') +
         '</div>' +
       '</section>'
+    );
+  }
+
+  function travelRibbonHtml(items) {
+    var list = Array.isArray(items) && items.length ? items : [
+      '✈️ CHUYẾN BAY HỌC TẬP A1 → C2',
+      '🛂 PASSPORT 56.816 TỪ VỰNG',
+      '🎬 KHOPHIM 16 PHIM CEFR GỐC',
+      '🎙️ SPEAKING AI SIÊU TỐC',
+      '📝 124 ĐỀ IELTS · SAT · TOEIC · THPT',
+      '👑 ĐUA TOP NHẬN GÓI ULTRA MIỄN PHÍ'
+    ];
+    var spans = list.map(function (t) { return '<span>' + escHtml(t) + '</span>'; }).join('');
+    return (
+      '<div class="tamn-travel-ribbon-wrap" aria-hidden="true">' +
+        '<div class="tamn-travel-ribbon">' +
+          '<div class="tamn-travel-ribbon__track">' + spans + spans + '</div>' +
+        '</div>' +
+      '</div>'
     );
   }
 
@@ -632,6 +668,369 @@
     }
   }
 
+  /* === 5. VuaLocket-Inspired Interactive Travel FX Engine === */
+  var TRAVEL_SKIN_KEY = 'tamn_travel_skin_v23';
+  var TRAVEL_SKINS = [
+    { id: 'sky', name: 'Bầu Trời Xanh', grad: 'radial-gradient(circle at 30% 30%, #BAE6FD, #0284C7 58%, #075985)' },
+    { id: 'sun', name: 'Bình Minh Vàng', grad: 'radial-gradient(circle at 30% 30%, #FFF3B0, #FFC132 55%, #FF8A00)' },
+    { id: 'ocean', name: 'Đại Dương Xanh', grad: 'radial-gradient(circle at 30% 30%, #B8F4FF, #00B8D9 55%, #0284C7)' },
+    { id: 'sunset', name: 'Hoàng Hôn Đỏ', grad: 'radial-gradient(circle at 30% 30%, #FFD1A8, #FF5A3C 55%, #E11D48)' },
+    { id: 'mint', name: 'Đảo Ngọc Mint', grad: 'radial-gradient(circle at 30% 30%, #D1FAE5, #22D38A 55%, #0D9488)' }
+  ];
+  var _fxInited = false;
+  var _fxLayer = null;
+  var _fxLive = 0;
+  var _flbxEl = null;
+  var _hubSetFn = function () {};
+
+  function getSavedTravelSkin() {
+    try {
+      var s = localStorage.getItem(TRAVEL_SKIN_KEY);
+      if (s && TRAVEL_SKINS.some(function (k) { return k.id === s; })) return s;
+    } catch (e) {}
+    return 'sky';
+  }
+
+  function setTravelSkin(skinId, save) {
+    var ok = TRAVEL_SKINS.some(function (k) { return k.id === skinId; }) ? skinId : 'sky';
+    document.documentElement.setAttribute('data-travel-skin', ok);
+    if (save) {
+      try { localStorage.setItem(TRAVEL_SKIN_KEY, ok); } catch (e) {}
+    }
+    var btns = document.querySelectorAll('#tamn-skin-dock .tamn-sk');
+    for (var i = 0; i < btns.length; i += 1) {
+      btns[i].classList.toggle('on', btns[i].getAttribute('data-skin') === ok);
+    }
+    return ok;
+  }
+
+  function isMotionReducedNow() {
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+    } catch (e) {}
+    return Boolean(document.body && (document.body.classList.contains('reduce-motion') || document.body.classList.contains('tamn-focus-mode')));
+  }
+
+  function burstTravelParticles(x, y) {
+    if (isMotionReducedNow() || typeof Element === 'undefined' || !Element.prototype.animate || _fxLive > 36) return;
+    if (!document.body) return;
+    if (!_fxLayer || !_fxLayer.isConnected) {
+      _fxLayer = document.getElementById('tamn-fx-layer');
+      if (!_fxLayer) {
+        _fxLayer = document.createElement('div');
+        _fxLayer.id = 'tamn-fx-layer';
+        _fxLayer.setAttribute('aria-hidden', 'true');
+        _fxLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:97;overflow:hidden;';
+        document.body.appendChild(_fxLayer);
+      }
+    }
+    var ring = document.createElement('i');
+    ring.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:2.5px solid var(--tamn-vua-a1,#38BDF8);box-sizing:border-box;';
+    _fxLayer.appendChild(ring);
+    ring.animate(
+      [{ transform: 'scale(.3)', opacity: 0.9 }, { transform: 'scale(4)', opacity: 0 }],
+      { duration: 500, easing: 'cubic-bezier(.16,1,.3,1)' }
+    ).onfinish = function () { ring.remove(); };
+
+    var glyphs = ['✈️', '☁️', '🛂', '🧳', '🌍', '🎫', '🧭', '⭐'];
+    var count = 6;
+    for (var i = 0; i < count; i += 1) {
+      (function () {
+        var isPlaneSvg = Math.random() < 0.35;
+        var el = document.createElement('span');
+        var size = isPlaneSvg ? 18 + Math.random() * 8 : 16 + Math.random() * 10;
+        if (isPlaneSvg) {
+          el.innerHTML = planeSvg('badge');
+          el.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;width:' + size + 'px;height:' + size + 'px;color:var(--tamn-vua-a1,#38BDF8);margin:' + (-size / 2) + 'px 0 0 ' + (-size / 2) + 'px;will-change:transform,opacity;';
+        } else {
+          el.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+          el.style.cssText = 'position:absolute;left:' + x + 'px;top:' + y + 'px;font-size:' + size + 'px;line-height:1;margin:' + (-size / 2) + 'px 0 0 ' + (-size / 2) + 'px;will-change:transform,opacity;';
+        }
+        _fxLayer.appendChild(el);
+        _fxLive += 1;
+        var ang = (-165 + Math.random() * 150) * Math.PI / 180;
+        var dist = 55 + Math.random() * 90;
+        var dx = Math.cos(ang) * dist;
+        var dy = Math.sin(ang) * dist;
+        var rot = -60 + Math.random() * 120;
+        var fall = 75 + Math.random() * 110;
+        var dur = 750 + Math.random() * 450;
+        var anim = el.animate([
+          { transform: 'translate(0,0) scale(.25) rotate(0deg)', opacity: 0 },
+          { transform: 'translate(' + (dx * 0.55) + 'px,' + (dy * 0.55) + 'px) scale(1.12) rotate(' + (rot * 0.5) + 'deg)', opacity: 1, offset: 0.25 },
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1) rotate(' + rot + 'deg)', opacity: 1, offset: 0.55 },
+          { transform: 'translate(' + (dx * 1.15) + 'px,' + (dy + fall) + 'px) scale(.6) rotate(' + (rot * 1.4) + 'deg)', opacity: 0 }
+        ], { duration: dur, easing: 'cubic-bezier(.2,.7,.3,1)' });
+        anim.onfinish = function () { el.remove(); _fxLive = Math.max(0, _fxLive - 1); };
+      })();
+    }
+  }
+
+  function closeTravelPostcardLightbox() {
+    if (_flbxEl) _flbxEl.hidden = true;
+  }
+
+  function openTravelPostcardLightbox(fl) {
+    if (!fl || !document.body) return;
+    if (!_flbxEl) {
+      _flbxEl = document.getElementById('tamn-flbx');
+      if (!_flbxEl) {
+        _flbxEl = document.createElement('div');
+        _flbxEl.id = 'tamn-flbx';
+        _flbxEl.className = 'tamn-flbx';
+        _flbxEl.setAttribute('role', 'dialog');
+        _flbxEl.setAttribute('aria-modal', 'true');
+        _flbxEl.setAttribute('aria-label', 'Chi tiết chặng bay');
+        _flbxEl.hidden = true;
+        _flbxEl.innerHTML =
+          '<div class="tamn-flbx-bg" data-flbx-close></div>' +
+          '<div class="tamn-flbx-card">' +
+            '<button type="button" class="tamn-flbx-x" data-flbx-close aria-label="Đóng">✕</button>' +
+            '<div class="tamn-kicker" style="margin-bottom:8px;">CHẶNG BAY QUỐC TẾ • BOARDING STAMP</div>' +
+            '<div id="tamn-flbx-title" style="font-size:20px;font-weight:900;margin-bottom:8px;"></div>' +
+            '<p id="tamn-flbx-sub" style="font-size:13.5px;line-height:1.5;color:var(--color-text-secondary);margin-bottom:16px;"></p>' +
+            '<div class="astryx-hstack" data-gap="2" style="justify-content:center;">' +
+              '<button type="button" id="tamn-flbx-go" class="astryx-button tamn-btn-3d" data-variant="primary" data-size="md">✈️ Cất cánh ngay</button>' +
+              '<button type="button" class="astryx-button" data-variant="secondary" data-size="md" data-flbx-close>Đóng</button>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(_flbxEl);
+        _flbxEl.addEventListener('click', function (e) {
+          if (e.target && e.target.closest && e.target.closest('[data-flbx-close]')) closeTravelPostcardLightbox();
+        });
+      }
+    }
+    var title = fl.getAttribute('data-fl-title') || 'CHẶNG BAY HỌC TẬP';
+    var sub = fl.getAttribute('data-fl-sub') || 'Khám phá lộ trình luyện thi chuẩn quốc tế.';
+    var route = fl.getAttribute('data-fl-route') || 'exams';
+    var tEl = document.getElementById('tamn-flbx-title');
+    var sEl = document.getElementById('tamn-flbx-sub');
+    var gEl = document.getElementById('tamn-flbx-go');
+    if (tEl) tEl.textContent = title;
+    if (sEl) sEl.textContent = sub;
+    if (gEl) {
+      gEl.onclick = function () {
+        closeTravelPostcardLightbox();
+        if (typeof window.go === 'function') window.go(route);
+      };
+    }
+    _flbxEl.hidden = false;
+    var card = _flbxEl.querySelector('.tamn-flbx-card');
+    if (card && !isMotionReducedNow() && card.animate) {
+      card.animate(
+        [{ transform: 'scale(.78) translateY(20px)', opacity: 0 }, { transform: 'scale(1.03) translateY(0)', opacity: 1, offset: 0.72 }, { transform: 'none', opacity: 1 }],
+        { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1.12)' }
+      );
+    }
+  }
+
+  function initTravelVuaEffects() {
+    if (!document.body) return;
+
+    /* 1. Top scroll progress bar (#tamn-scroll-prog) */
+    var prog = document.getElementById('tamn-scroll-prog');
+    if (!prog) {
+      prog = document.createElement('div');
+      prog.id = 'tamn-scroll-prog';
+      prog.className = 'tamn-scroll-prog';
+      prog.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(prog);
+    }
+
+    /* 2. Bottom-left Travel Atmosphere Skin Dock (#tamn-skin-dock) */
+    var dock = document.getElementById('tamn-skin-dock');
+    if (!dock) {
+      dock = document.createElement('div');
+      dock.id = 'tamn-skin-dock';
+      dock.className = 'tamn-dock';
+      dock.setAttribute('aria-label', 'Chọn màu sắc hành trình');
+      dock.innerHTML = TRAVEL_SKINS.map(function (sk) {
+        return '<button type="button" class="tamn-sk" data-skin="' + sk.id + '" data-n="' + escHtml(sk.name) + '" style="--bgc:' + sk.grad + ';" aria-label="' + escHtml(sk.name) + '"></button>';
+      }).join('');
+      document.body.appendChild(dock);
+      dock.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('.tamn-sk') : null;
+        if (!b) return;
+        if (!dock.classList.contains('open')) {
+          dock.classList.add('open');
+          return;
+        }
+        setTravelSkin(b.getAttribute('data-skin'), true);
+        dock.classList.remove('open');
+      });
+    }
+    setTravelSkin(getSavedTravelSkin(), false);
+
+    /* 3. Bottom-right Radial Fan Travel Control Tower Hub (#tamn-travel-hub) */
+    var hub = document.getElementById('tamn-travel-hub');
+    var hubBg = document.getElementById('tamn-travel-hub-bg');
+    if (!hub) {
+      hub = document.createElement('div');
+      hub.id = 'tamn-travel-hub';
+      hub.className = 'tamn-hub';
+      hub.setAttribute('aria-label', 'Tháp điều khiển bay nhanh');
+      hub.innerHTML = '<button type="button" class="tamn-hub-main" id="tamn-hub-main" aria-label="Mở tháp điều khiển du lịch" aria-expanded="false"><span class="tamn-hub-main__ico" aria-hidden="true">✈️</span></button>';
+      document.body.appendChild(hub);
+
+      if (!hubBg) {
+        hubBg = document.createElement('div');
+        hubBg.id = 'tamn-travel-hub-bg';
+        hubBg.className = 'tamn-hub-bg';
+        hubBg.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(hubBg);
+      }
+
+      var hubMain = document.getElementById('tamn-hub-main');
+      var shortcuts = [
+        { ring: 1, ang: 192, ico: '📝', lbl: 'Thi thử', c: '#0284c7', act: 'go:exams' },
+        { ring: 1, ang: 226, ico: '🎬', lbl: 'KhoPhim', c: '#0d9488', act: 'go:listening' },
+        { ring: 1, ang: 260, ico: '🗣️', lbl: 'Nói AI', c: '#0064e0', act: 'go:speaking' },
+        { ring: 2, ang: 184, ico: '🛫', lbl: 'Từ vựng', c: '#16a34a', act: 'go:vocab' },
+        { ring: 2, ang: 204, ico: '🕹️', lbl: '24 Game', c: '#f59e0b', act: 'go:games' },
+        { ring: 2, ang: 224, ico: '🏆', lbl: 'BXH Top', c: '#ea580c', act: 'go:leaderboard' },
+        { ring: 2, ang: 244, ico: '🎨', lbl: 'Sắc trời', c: '#0284c7', act: 'skin' },
+        { ring: 2, ang: 264, ico: '💬', lbl: 'Zalo AD', c: '#0068ff', act: 'zalo' }
+      ];
+
+      function layoutHub() {
+        var cs = getComputedStyle(hub);
+        var r1 = parseFloat(cs.getPropertyValue('--r1')) || 112;
+        var r2 = parseFloat(cs.getPropertyValue('--r2')) || 198;
+        var items = hub.querySelectorAll('.tamn-hi');
+        for (var i = 0; i < items.length; i += 1) {
+          var d = shortcuts[i];
+          if (!d) continue;
+          var r = d.ring === 1 ? r1 : r2;
+          var rad = d.ang * Math.PI / 180;
+          items[i].style.setProperty('--x', (r * Math.cos(rad)).toFixed(1) + 'px');
+          items[i].style.setProperty('--y', (r * Math.sin(rad)).toFixed(1) + 'px');
+        }
+      }
+
+      shortcuts.forEach(function (d, idx) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tamn-hi';
+        b.style.setProperty('--hc', d.c);
+        b.style.setProperty('--dl', (idx * 0.03) + 's');
+        b.setAttribute('aria-label', d.lbl);
+        b.innerHTML = '<span class="tamn-hi-b">' + d.ico + '</span><small>' + escHtml(d.lbl) + '</small>';
+        b.addEventListener('click', function () {
+          if (d.act.indexOf('go:') === 0) {
+            _hubSetFn(false);
+            if (typeof window.go === 'function') window.go(d.act.slice(3));
+          } else if (d.act === 'skin') {
+            var cur = document.documentElement.getAttribute('data-travel-skin') || 'sky';
+            var curIdx = 0;
+            TRAVEL_SKINS.forEach(function (sk, k) { if (sk.id === cur) curIdx = k; });
+            var next = TRAVEL_SKINS[(curIdx + 1) % TRAVEL_SKINS.length];
+            setTravelSkin(next.id, true);
+            var sm = b.querySelector('small');
+            if (sm) sm.textContent = next.name;
+          } else if (d.act === 'zalo') {
+            _hubSetFn(false);
+            if (typeof window.openZaloModal === 'function') window.openZaloModal();
+          }
+        });
+        hub.appendChild(b);
+      });
+
+      _hubSetFn = function (on) {
+        hub.classList.toggle('open', Boolean(on));
+        document.body.classList.toggle('tamn-hub-open', Boolean(on));
+        if (hubMain) hubMain.setAttribute('aria-expanded', on ? 'true' : 'false');
+      };
+
+      layoutHub();
+      window.addEventListener('resize', layoutHub, { passive: true });
+      if (hubMain) hubMain.addEventListener('click', function () { _hubSetFn(!hub.classList.contains('open')); });
+      if (hubBg) hubBg.addEventListener('click', function () { _hubSetFn(false); });
+    }
+
+    if (_fxInited) return;
+    _fxInited = true;
+
+    /* 4. Global Delegated Listeners (Bubble phase only: 3D tilt, scroll prog, particle burst, postcard FLIP) */
+    var sRaf = 0;
+    function updateScrollEffects() {
+      sRaf = 0;
+      var y = window.scrollY || document.documentElement.scrollTop || 0;
+      var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      var pEl = document.getElementById('tamn-scroll-prog');
+      if (pEl) pEl.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, y / max).toFixed(4) : '0') + ')';
+      var heroStage = document.querySelector('.tamn-bp-stage');
+      if (heroStage) {
+        var h = heroStage.offsetHeight || 360;
+        if (y < h * 1.4) {
+          heroStage.style.setProperty('--sy', y.toFixed(1));
+          heroStage.style.setProperty('--p', Math.min(1, y / Math.max(120, h)).toFixed(4));
+        }
+      }
+    }
+    window.addEventListener('scroll', function () {
+      if (!sRaf) sRaf = requestAnimationFrame(updateScrollEffects);
+    }, { passive: true });
+
+    document.addEventListener('pointermove', function (e) {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
+      if (isMotionReducedNow()) return;
+      var heroStage = document.querySelector('.tamn-bp-stage');
+      if (heroStage && window.innerHeight > 0 && window.innerWidth > 0) {
+        heroStage.style.setProperty('--mx', (((e.clientX / window.innerWidth) - 0.5) * 2).toFixed(3));
+        heroStage.style.setProperty('--my', (((e.clientY / window.innerHeight) - 0.5) * 2).toFixed(3));
+      }
+      var card = e.target && e.target.closest ? e.target.closest('.tamn-t3, .travel-card') : null;
+      if (!card) return;
+      var r = card.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var x = (e.clientX - r.left) / r.width;
+      var y = (e.clientY - r.top) / r.height;
+      card.style.setProperty('--ry', ((x - 0.5) * 10).toFixed(2) + 'deg');
+      card.style.setProperty('--rx', ((0.5 - y) * 8).toFixed(2) + 'deg');
+      card.style.setProperty('--gx', (x * 100).toFixed(1) + '%');
+      card.style.setProperty('--gy', (y * 100).toFixed(1) + '%');
+    }, { passive: true });
+
+    document.addEventListener('pointerout', function (e) {
+      var card = e.target && e.target.closest ? e.target.closest('.tamn-t3, .travel-card') : null;
+      if (card && (!e.relatedTarget || !card.contains(e.relatedTarget))) {
+        card.style.setProperty('--rx', '0deg');
+        card.style.setProperty('--ry', '0deg');
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      var tgt = e.target;
+      var dockEl = document.getElementById('tamn-skin-dock');
+      if (dockEl && (!tgt || !tgt.closest || !tgt.closest('#tamn-skin-dock'))) {
+        dockEl.classList.remove('open');
+      }
+      var fl = tgt && tgt.closest ? tgt.closest('.tamn-fl') : null;
+      if (fl) {
+        e.preventDefault();
+        openTravelPostcardLightbox(fl);
+      }
+      if (!e.isTrusted && !e.clientX && !e.clientY) return;
+      if (e.detail === 0 && !e.clientX && !e.clientY) return;
+      if (tgt && tgt.closest && tgt.closest('input,textarea,select,[contenteditable="true"],dialog,#auth-modal,#tamn-sys-gate-v20,#tamn-flbx')) return;
+      burstTravelParticles(e.clientX, e.clientY);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (window.isImeKeyEvent(e)) return;
+      if (e.key === 'Escape') {
+        _hubSetFn(false);
+        closeTravelPostcardLightbox();
+      } else if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.closest) {
+        var fl = e.target.closest('.tamn-fl');
+        if (fl) {
+          e.preventDefault();
+          openTravelPostcardLightbox(fl);
+        }
+      }
+    });
+  }
+
   window.TamnAviation = {
     version: '23.0',
     cloudSvg: cloudSvg,
@@ -639,6 +1038,7 @@
     cloudBackdropHtml: cloudBackdropHtml,
     skyHeaderHtml: skyHeaderHtml,
     flightHeroPassHtml: flightHeroPassHtml,
+    travelRibbonHtml: travelRibbonHtml,
     jetProgressHtml: jetProgressHtml,
     flightStepperHtml: flightStepperHtml,
     radarVisualizerMarkup: radarVisualizerMarkup,
@@ -650,9 +1050,17 @@
     syncThemeUi: function () { syncThemeControls(window.getTamnThemeMode()); }
   };
 
-  /* === 5. Safe Shell Hydration (Zero Capture Interference, Zero Synthetic Clicks) === */
+  window.TamnTravelFx = {
+    burst: burstTravelParticles,
+    setSkin: setTravelSkin,
+    openHub: function (on) { _hubSetFn(on); },
+    openPostcard: openTravelPostcardLightbox
+  };
+
+  /* === 6. Safe Shell Hydration (Zero Capture Interference, Zero Synthetic Clicks) === */
   function hydrateShell() {
     mountSkyBackdrop();
+    initTravelVuaEffects();
 
     var curMode = window.getTamnThemeMode();
     var root = document.documentElement;

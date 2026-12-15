@@ -694,7 +694,7 @@
           planBadge: planTag,
           avatarHtml: heroAvatarHtml,
           ctaHtml: `
-            <button type="button" onclick="go('exams')" class="astryx-button" data-variant="primary" data-size="lg">📝 Thi Thử IELTS • SAT • TOEIC</button>
+            <button type="button" onclick="go('exams')" class="astryx-button tamn-btn-3d tamn-shine" data-variant="primary" data-size="lg">📝 Thi Thử IELTS • SAT • TOEIC</button>
             <button type="button" onclick="go('listening')" class="astryx-button" data-variant="secondary" data-size="lg">🎬 Luyện Nghe KhoPhim</button>
             <button type="button" onclick="go('games')" class="astryx-button" data-variant="secondary" data-size="lg">🎮 Kho Game SRS</button>
             ${u ? `<button type="button" onclick="go('pricing')" class="astryx-button" data-variant="ghost" data-size="sm">👑 Nâng gói</button>` : `<button type="button" onclick="openAuth('login')" class="astryx-button" data-variant="ghost" data-size="sm">🔐 Đăng nhập</button>`}
@@ -703,10 +703,15 @@
         })
       : `<div class="rounded-3xl p-6 text-white bg-slate-950" data-astryx-media="dark"><h1 class="text-2xl font-black">Chinh Phục IELTS • SAT • TOEIC • THPT</h1></div>`;
 
+    const ribbonHtml = (window.TamnAviation && typeof window.TamnAviation.travelRibbonHtml === 'function')
+      ? window.TamnAviation.travelRibbonHtml()
+      : '';
+
     v.innerHTML = `
       <div class="space-y-6">
         ${typeof renderAddHomeScreenCardV19 === 'function' ? renderAddHomeScreenCardV19(false) : ''}
         ${heroHtml}
+        ${ribbonHtml}
 
         <!-- 5 READING MASCOT QUICK HUBS -->
         <section class="space-y-3">
@@ -716,9 +721,9 @@
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             ${readingMascots.map(m => `
-              <div onclick="if(typeof requireAuthForLearningV20==='function'&&!requireAuthForLearningV20('kho Luyện Đọc'))return;if(typeof selectReadingHubCategory==='function')selectReadingHubCategory('${m.mode}');go('reading');" class="bg-gradient-to-br ${m.bg} border rounded-3xl p-4 cursor-pointer hover:-translate-y-1 hover:shadow-lg transition flex flex-col justify-between gap-2">
+              <div onclick="if(typeof requireAuthForLearningV20==='function'&&!requireAuthForLearningV20('kho Luyện Đọc'))return;if(typeof selectReadingHubCategory==='function')selectReadingHubCategory('${m.mode}');go('reading');" class="tamn-t3 bg-gradient-to-br ${m.bg} border rounded-3xl p-4 cursor-pointer hover:-translate-y-1 hover:shadow-lg transition flex flex-col justify-between gap-2">
                 <div class="flex items-center justify-between">
-                  <span class="text-2xl">${m.icon}</span>
+                  <span class="text-2xl tamn-3d-ico">${m.icon}</span>
                   <span class="px-2 py-0.5 rounded-full ${m.badge} text-white text-[10px] font-extrabold">${m.count}</span>
                 </div>
                 <div class="font-black text-xs sm:text-sm text-slate-900 leading-snug">${m.title}</div>
@@ -731,15 +736,22 @@
           <h2 class="text-base sm:text-lg font-black text-slate-900">🚀 6 Trụ Cột Kỹ Năng Chấm Điểm Bằng AI</h2>
           <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             ${coreSkills.map(s => `
-              <div onclick="go('${s.nav}')" class="group bg-white rounded-3xl border border-slate-200 hover:border-teal-400 p-5 cursor-pointer shadow-sm hover:shadow-xl transition flex flex-col justify-between gap-3">
+              <div onclick="go('${s.nav}')" class="tamn-skill-card tamn-t3 group bg-white rounded-3xl border border-slate-200 hover:border-teal-400 p-5 cursor-pointer shadow-sm hover:shadow-xl transition flex flex-col justify-between gap-3">
                 <div class="flex items-start justify-between gap-3">
-                  <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${s.grad} text-white text-2xl flex items-center justify-center shadow-md group-hover:scale-110 transition">${s.icon}</div>
+                  <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${s.grad} text-white text-2xl flex items-center justify-center shadow-md group-hover:scale-110 transition tamn-3d-ico">${s.icon}</div>
                   <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-extrabold">${s.stat}</span>
                 </div>
                 <div>
                   <h3 class="font-black text-base text-slate-900 group-hover:text-teal-700 transition">${s.name}</h3>
                   <p class="text-xs text-slate-600 mt-1 leading-relaxed">${s.desc}</p>
                 </div>
+                <span class="tamn-peek" aria-hidden="true">
+                  <span class="tamn-peek-in">
+                    <span class="block pt-2 mt-1 border-t border-dashed border-slate-200 text-[11px] text-slate-600 font-semibold">
+                      ✈️ Lộ trình bay: Chặng A1-A2 → B1-B2 → C1-C2 • Tự động lưu tiến độ & cộng Xu đua Top ULTRA
+                    </span>
+                  </span>
+                </span>
                 <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] font-extrabold">
                   <span class="text-emerald-700">✓ Đã chinh phục: ${s.done}</span>
                   <span class="text-teal-700 group-hover:translate-x-1 transition">Vào học ngay →</span>
@@ -756,7 +768,7 @@
                 <span class="px-2.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-extrabold">🕹️ KHO 24 TRÒ CHƠI TỪ VỰNG ĐỒ HỌA HD MỚI</span>
                 <h3 class="text-xl font-black mt-1">Vừa Chơi Game Học Từ Vựng Vừa Tích Lũy XP</h3>
               </div>
-              <button onclick="go('games')" class="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-black cursor-pointer">Mở 24 Game →</button>
+              <button onclick="go('games')" class="tamn-btn-3d tamn-shine px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-black cursor-pointer">Mở 24 Game →</button>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               ${[
@@ -949,27 +961,27 @@
                 </div>
                 <div class="font-mono text-white">${metricBadge(me)}</div>
               </div>` : `
-              <button onclick="openAuth('register')" class="px-5 py-3 rounded-2xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow-lg">✨ Tạo tài khoản đua Top nhận ULTRA</button>
+              <button onclick="openAuth('register')" class="tamn-btn-3d tamn-shine px-5 py-3 rounded-2xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow-lg">✨ Tạo tài khoản đua Top nhận ULTRA</button>
             `}
           </div>
 
           <!-- Thẻ tổng kết cơ cấu 8 giải ULTRA do Web cấp -->
           <div class="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4">
-            <div class="rounded-2xl bg-slate-900/90 border border-amber-300/35 px-3 py-2.5 flex items-center justify-between gap-2" style="background-color:#13233a;">
+            <div class="tamn-t3 rounded-2xl bg-slate-900/90 border border-amber-300/35 px-3 py-2.5 flex items-center justify-between gap-2" style="background-color:#13233a;">
               <div>
                 <div class="text-[11px] font-black text-amber-300">👑 TOP 1 (Quán Quân)</div>
                 <div class="text-[10px] text-amber-100">Hạng #1 • Cấp 💎 ULTRA</div>
               </div>
               <span class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shrink-0">1 suất</span>
             </div>
-            <div class="rounded-2xl bg-slate-900/90 border border-sky-300/35 px-3 py-2.5 flex items-center justify-between gap-2" style="background-color:#13233a;">
+            <div class="tamn-t3 rounded-2xl bg-slate-900/90 border border-sky-300/35 px-3 py-2.5 flex items-center justify-between gap-2" style="background-color:#13233a;">
               <div>
                 <div class="text-[11px] font-black text-sky-200">🥈 TOP 2 (Á Quân)</div>
                 <div class="text-[10px] text-slate-200">Hạng #2, #3 • Cấp 💎 ULTRA</div>
               </div>
               <span class="px-2.5 py-1 rounded-xl bg-sky-200 text-slate-950 font-black text-xs shrink-0">2 suất</span>
             </div>
-            <div class="rounded-2xl bg-slate-900/90 border border-orange-300/35 px-3 py-2.5 flex items-center justify-between gap-2" style="background-color:#13233a;">
+            <div class="tamn-t3 rounded-2xl bg-slate-900/90 border border-orange-300/35 px-3 py-2.5 flex items-center justify-between gap-2" style="background-color:#13233a;">
               <div>
                 <div class="text-[11px] font-black text-orange-300">🥉 TOP 3 (Quý Quân)</div>
                 <div class="text-[10px] text-orange-100">Hạng #4 → #8 • Cấp 💎 ULTRA</div>
