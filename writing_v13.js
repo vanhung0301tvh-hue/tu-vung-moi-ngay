@@ -120,7 +120,7 @@
     }
     if (sub === 'Process') {
       return `<svg viewBox="0 0 360 180" class="${hCls} rounded-2xl bg-slate-50 border border-slate-200 p-2">
-        ${[['1. Thu gom', 20, 35, '#dbeafe'], ['2. Phân loại', 135, 35, '#dcfce7'], ['3. Nung chảy', 250, 35, '#fef3c7'], ['4. Định hình', 75, 110, '#fae8ff'], ['5. Kiểm định & Giao', 200, 110, '#ccfbf1']].map(st => `
+        ${[['1. Thu gom', 20, 35, '#dbeafe'], ['2. Phân loại', 135, 35, '#dcfce7'], ['3. Nung chảy', 250, 35, '#fef3c7'], ['4. Định hình', 75, 110, '#e0f2fe'], ['5. Kiểm định & Giao', 200, 110, '#ccfbf1']].map(st => `
           <rect x="${st[1]}" y="${st[2]}" width="92" height="44" rx="10" fill="${st[3]}" stroke="#64748b"/>
           <text x="${st[1] + 10}" y="${st[2] + 26}" font-size="9.5" font-weight="bold" fill="#0f172a">${st[0]}</text>
         `).join('')}
@@ -133,7 +133,7 @@
     return `<svg viewBox="0 0 360 180" class="${hCls} rounded-2xl bg-white border border-amber-200/80 p-2">
       <line x1="40" y1="18" x2="40" y2="148" stroke="#94a3b8" stroke-width="1.5"/>
       <line x1="40" y1="148" x2="338" y2="148" stroke="#94a3b8" stroke-width="1.5"/>
-      ${[[62, v1, '#f97316', '2012'], [132, v2, '#0d9488', '2016'], [202, v3, '#0284c7', '2020'], [272, v4, '#7c3aed', '2025']].map(b => `
+      ${[[62, v1, '#f97316', '2012'], [132, v2, '#0d9488', '2016'], [202, v3, '#0284c7', '2020'], [272, v4, '#0ea5e9', '2025']].map(b => `
         <rect x="${b[0]}" y="${148 - b[1]}" width="38" height="${b[1]}" rx="5" fill="${b[2]}"/>
         <text x="${b[0] + 6}" y="${142 - b[1]}" font-size="9.5" font-weight="bold" fill="#0f172a">${b[1]}%</text>
         <text x="${b[0] + 6}" y="164" font-size="10" fill="#475569">${b[3]}</text>
@@ -318,10 +318,24 @@
       });
     }
   }
+  window.ensureWritingMegaCatalog = ensureWritingMegaCatalog;
+  window.refreshWritingMegaCatalogV23 = function () {
+    _wrCatalogBuilt = false;
+    ensureWritingMegaCatalog();
+  };
 
   function ensureWritingV13State() {
     ensureWritingMegaCatalog();
+    if (state.writingTab && state.writingTab !== state._lastWritingTab) {
+      state.wrTab = state.writingTab;
+    } else if (state.wrTab && state.wrTab !== state._lastWrTab) {
+      state.writingTab = state.wrTab;
+    }
     if (!state.wrTab) state.wrTab = 'task2'; // 'task1' | 'task2' | 'paraphrase' | 'mine'
+    state.writingTab = state.wrTab;
+    state._lastWrTab = state.wrTab;
+    state._lastWritingTab = state.writingTab;
+    state.writingParaPage = Math.max(1, Number(state.writingParaPage || 1) || 1);
     if (!state.wrBandFilter) state.wrBandFilter = 'ALL';
     if (!state.wrSubFilter) state.wrSubFilter = 'ALL';
     if (!state.wrPracticeView) state.wrPracticeView = 'hub'; // 'hub' | 'translate' | 'sections'
@@ -335,6 +349,21 @@
     if (!state.wrZoomChart) state.wrZoomChart = false;
   }
 
+  window.setWritingParaPage = function (p) {
+    ensureWritingV13State();
+    const totalPages = Math.max(1, Math.ceil((_wrParaphrases.length || 120) / 30));
+    state.writingParaPage = Math.max(1, Math.min(totalPages, Number(p) || 1));
+    render();
+  };
+
+  window.selectWritingTabV23 = function (tabId) {
+    state.wrTab = tabId;
+    state.writingTab = tabId;
+    state.wrSubFilter = 'ALL';
+    state.writingPage = 1;
+    render();
+  };
+
   // Exact "CHỌN CHẾ ĐỘ" Modal matching Screenshot 15
   window.openWritingModeModal = function (topicId) {
     ensureWritingV13State();
@@ -347,15 +376,21 @@
     render();
   };
 
-  window.startWritingPracticeMode = function (topicId, mode) {
+  window.startWritingPracticeMode = function (topicIdOrMode, modeArg) {
     if (typeof window.requireAuthForLearningV20 === 'function' && !window.requireAuthForLearningV20('bài Luyện Viết')) return;
     state._userHasInteractedV20 = true;
     ensureWritingV13State();
+    let topicId = topicIdOrMode;
+    let mode = modeArg;
+    if (!mode && (topicIdOrMode === 'translate' || topicIdOrMode === 'sections')) {
+      mode = topicIdOrMode;
+      topicId = state.wrModalTopicId || state.wrActiveTopicId || (_wrTopics[0] && _wrTopics[0].id) || '';
+    }
     state.wrActiveTopicId = topicId;
     state.writingId = topicId;
     state.wrModalTopicId = '';
     state.writingResult = null;
-    state.wrPracticeView = mode; // 'translate' | 'sections'
+    state.wrPracticeView = mode || 'sections'; // 'translate' | 'sections'
     if (typeof scheduleProgressSave === 'function') scheduleProgressSave();
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -439,7 +474,8 @@
     if (typeof window.requireAuthForLearningV20 === 'function' && !window.requireAuthForLearningV20('chấm điểm Luyện Viết')) return;
     state._userHasInteractedV20 = true;
     ensureWritingV13State();
-    const topic = _wrTopics.find(x => x.id === topicId) || _wrTopics[0];
+    const resolvedId = topicId || state.wrActiveTopicId || state.writingId;
+    const topic = _wrTopics.find(x => x.id === resolvedId) || _wrTopics[0];
     if (!topic) return;
     const coach = buildWritingCoachingData(topic);
 
@@ -508,11 +544,12 @@
     }
   };
 
-  window.gradeParaphraseDrill = function (paraId) {
+  window.gradeParaphraseDrill = function (paraIdOrIdx) {
     ensureWritingV13State();
-    const item = _wrParaphrases.find(x => x.id === paraId);
+    const item = _wrParaphrases.find(x => x.id === String(paraIdOrIdx) || x.idx === Number(paraIdOrIdx));
     if (!item) return;
-    const domTa = document.querySelector(`textarea[data-wr-para-id="${paraId}"]`);
+    const paraId = item.id;
+    const domTa = document.getElementById(`para-inp-${item.idx}`) || document.querySelector(`textarea[data-wr-para-id="${paraId}"]`);
     if (domTa) state.wrParaDrafts[paraId] = domTa.value;
     const draft = String(state.wrParaDrafts[paraId] || '').trim();
     if (!draft) {
@@ -689,36 +726,44 @@
     const pageItems = filteredTopics.slice((state.writingPage - 1) * perPage, state.writingPage * perPage);
     const modalTopic = state.wrModalTopicId ? _wrTopics.find(x => x.id === state.wrModalTopicId) : null;
 
+    const paraPerPage = 30;
+    const paraTotalPages = Math.max(1, Math.ceil(_wrParaphrases.length / paraPerPage));
+    const paraPage = Math.max(1, Math.min(paraTotalPages, Number(state.writingParaPage || 1) || 1));
+    state.writingParaPage = paraPage;
+    const paraPageItems = _wrParaphrases.slice((paraPage - 1) * paraPerPage, paraPage * paraPerPage);
+
     v.innerHTML = `
       <div class="space-y-5">
         <!-- Header -->
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <span class="px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-800 text-[11px] font-extrabold">✍️ PHÒNG LUYỆN VIẾT HỌC THUẬT AI • ${_wrTopics.length} ĐỀ IELTS WRITING + ${_wrParaphrases.length} BÀI PARAPHRASE</span>
-            <h1 class="text-2xl font-black text-slate-900 mt-1">Luyện Viết IELTS Theo Band & Từng Đoạn</h1>
-          </div>
-          <button onclick="openHydrogenAiConfigModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-amber-300 text-xs font-extrabold cursor-pointer">⚡ ${typeof getActiveAiEngineBadgeText === 'function' ? escapeHtml(getActiveAiEngineBadgeText()) : 'Gemini 4 Hydrogen'}</button>
-        </div>
+        ${window.TamnAviation && typeof window.TamnAviation.skyHeaderHtml === 'function'
+          ? window.TamnAviation.skyHeaderHtml({
+              kicker: `PHÒNG LUYỆN VIẾT HỌC THUẬT AI • ${_wrTopics.length} ĐỀ IELTS WRITING + ${_wrParaphrases.length} BÀI PARAPHRASE`,
+              title: 'Luyện Viết IELTS Theo Band & Từng Đoạn',
+              subtitle: 'Biểu đồ Task 1 trực quan • Dịch theo Band • Viết từng đoạn • 120 bài Paraphrase Band 7.5+.',
+              planeVariant: 'cruiser',
+              actionHtml: `<button type="button" onclick="openHydrogenAiConfigModal()" class="astryx-button" data-variant="secondary" data-size="sm">⚡ ${typeof getActiveAiEngineBadgeText === 'function' ? escapeHtml(getActiveAiEngineBadgeText()) : 'Gemini 4 Hydrogen'}</button>`
+            })
+          : `<div class="flex flex-wrap items-center justify-between gap-3"><div><div class="tamn-kicker text-[11px] font-extrabold text-orange-700">PHÒNG LUYỆN VIẾT AI • ${_wrTopics.length} ĐỀ IELTS</div><h1 class="text-2xl font-black text-slate-900 mt-1">Luyện Viết IELTS Theo Band & Từng Đoạn</h1></div></div>`}
 
         <!-- 4 TOP MODE CARDS -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           ${[
             { id: 'task1', icon: '📊', title: 'Writing Task 1', sub: `${t1Count} đề Biểu đồ • Map • Process`, activeBg: 'border-orange-500 bg-orange-50/70' },
             { id: 'task2', icon: '📝', title: 'Writing Task 2', sub: `${t2Count} đề Essay học thuật`, activeBg: 'border-teal-600 bg-teal-50/70' },
-            { id: 'paraphrase', icon: '🔄', title: 'Luyện Paraphrase', sub: `${_wrParaphrases.length} câu viết lại Band 7.5+`, activeBg: 'border-indigo-600 bg-indigo-50/70' },
+            { id: 'paraphrase', icon: '🔄', title: 'Luyện Paraphrase', sub: `${_wrParaphrases.length} câu viết lại Band 7.5+`, activeBg: 'border-sky-600 bg-sky-50/70' },
             { id: 'mine', icon: '🗂️', title: 'Bài của tôi', sub: `${myDoneIds.length} bài đã lưu / đã chấm`, activeBg: 'border-emerald-600 bg-emerald-50/70' }
           ].map(card => `
-            <button onclick="state.wrTab='${card.id}';state.wrSubFilter='ALL';state.writingPage=1;render()" class="text-left p-4 rounded-3xl border-2 transition cursor-pointer shadow-sm hover:shadow-md ${state.wrTab === card.id ? card.activeBg : 'bg-white border-slate-200'}">
+            <button onclick="selectWritingTabV23('${card.id}')" class="text-left p-4 rounded-3xl border transition cursor-pointer shadow-sm hover:shadow-md ${state.wrTab === card.id ? card.activeBg : 'bg-white border-slate-200'}">
               <div class="text-2xl">${card.icon}</div>
               <div class="font-black text-sm sm:text-base text-slate-900 mt-1.5">${card.title}</div>
-              <div class="text-[11px] font-semibold text-slate-500 mt-0.5">${card.sub}</div>
+              <div class="text-[11px] font-semibold text-slate-600 mt-0.5">${card.sub}</div>
             </button>`).join('')}
         </div>
 
-        <!-- AI Custom Prompt Generator (Giữ nguyên tính năng sáng tạo đề theo ý muốn) -->
-        <form onsubmit="generateAiWritingPrompt(event);_wrCatalogBuilt=false;ensureWritingMegaCatalog();render();" class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap gap-2 items-center text-xs shadow-sm">
+        <!-- AI Custom Prompt Generator -->
+        <form onsubmit="generateAiWritingPrompt(event);if(window.refreshWritingMegaCatalogV23)window.refreshWritingMegaCatalogV23();render();" class="bg-white rounded-2xl border border-slate-200 p-3.5 flex flex-wrap gap-2 items-center text-xs shadow-sm">
           <span class="font-extrabold text-teal-800">✨ Tạo thêm đề AI bất kỳ:</span>
-          <input id="ai-wr-topic" required placeholder="Nhập chủ đề muốn viết (VD: Space Tourism, Cashless Society, Nuclear Energy)..." class="flex-1 min-w-52 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" />
+          <input id="ai-wr-topic" required onkeydown="if(window.isImeKeyEvent&&window.isImeKeyEvent(event)){event.stopPropagation();}" placeholder="Nhập chủ đề muốn viết (VD: Space Tourism, Cashless Society, Nuclear Energy)..." class="flex-1 min-w-52 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200" />
           <select id="ai-wr-cefr" class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 font-bold">
             <option value="B1">Band 0-6.5</option><option value="B2" selected>Band 6.5-7.5</option><option value="C1">Band 8.0+</option>
           </select>
@@ -730,23 +775,31 @@
 
         ${state.wrTab === 'paraphrase' ? `
           <div class="space-y-3.5">
-            <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 text-xs text-indigo-950 font-semibold">
-              🔄 <strong>Luyện Paraphrase (${_wrParaphrases.length} bài):</strong> Viết lại câu gốc bằng từ đồng nghĩa học thuật & biến đổi cấu trúc ngữ pháp để ăn trọn điểm mở bài IELTS Writing!
+            <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 text-xs text-slate-900 font-semibold flex flex-wrap items-center justify-between gap-2">
+              <span>🔄 <strong>Luyện Paraphrase (${_wrParaphrases.length} bài):</strong> Viết lại câu gốc bằng từ đồng nghĩa học thuật & biến đổi cấu trúc ngữ pháp!</span>
+              <span class="font-mono font-extrabold text-sky-800">Trang ${paraPage}/${paraTotalPages} • Hiển thị ${(paraPage - 1) * paraPerPage + 1}–${Math.min(_wrParaphrases.length, paraPage * paraPerPage)} / ${_wrParaphrases.length}</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-1.5 text-xs">
+              <button type="button" data-para-page="${Math.max(1, paraPage - 1)}" onclick="setWritingParaPage(${Math.max(1, paraPage - 1)})" ${paraPage <= 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-bold cursor-pointer disabled:opacity-40">← Trước</button>
+              ${Array.from({ length: paraTotalPages }, (_, i) => i + 1).map(n => `
+                <button type="button" data-para-page="${n}" onclick="setWritingParaPage(${n})" class="px-3 py-1.5 rounded-xl border font-extrabold cursor-pointer ${paraPage === n ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-sky-500'}">Trang ${n}</button>
+              `).join('')}
+              <button type="button" data-para-page="${Math.min(paraTotalPages, paraPage + 1)}" onclick="setWritingParaPage(${Math.min(paraTotalPages, paraPage + 1)})" ${paraPage >= paraTotalPages ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-bold cursor-pointer disabled:opacity-40">Tiếp →</button>
             </div>
             <div class="grid md:grid-cols-2 gap-4">
-              ${_wrParaphrases.slice(0, 30).map(p => {
+              ${paraPageItems.map(p => {
                 const res = state.wrParaResults[p.id];
                 return `
                   <div class="bg-white rounded-3xl border border-slate-200 p-5 space-y-2.5 text-xs shadow-sm">
                     <div class="flex items-center justify-between">
-                      <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-extrabold">#${p.idx} • ${escapeHtml(p.method)}</span>
+                      <span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-extrabold">#${p.idx} • ${escapeHtml(p.method)}</span>
                       <span class="font-mono font-bold text-amber-700">Mục tiêu ${p.band}</span>
                     </div>
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-900">Câu gốc: "${escapeHtml(p.source)}"</div>
                     <div class="text-[11px] text-teal-800">💡 Gợi ý cụm từ: <strong>${escapeHtml(p.hint)}</strong></div>
-                    <textarea data-wr-para-id="${p.id}" rows="2" oninput="state.wrParaDrafts['${p.id}']=this.value" placeholder="Viết câu Paraphrase của bạn..." class="w-full p-3 rounded-xl bg-slate-50 border border-slate-200">${escapeHtml(state.wrParaDrafts[p.id] || '')}</textarea>
+                    <textarea id="para-inp-${p.idx}" data-wr-para-id="${p.id}" rows="2" oninput="state.wrParaDrafts['${p.id}']=this.value" placeholder="Viết câu Paraphrase của bạn..." class="w-full p-3 rounded-xl bg-slate-50 border border-slate-200">${escapeHtml(state.wrParaDrafts[p.id] || '')}</textarea>
                     <div class="flex justify-end">
-                      <button onclick="gradeParaphraseDrill('${p.id}')" class="px-4 py-1.5 rounded-xl bg-indigo-600 text-white font-extrabold cursor-pointer">Kiểm tra & Xem câu mẫu</button>
+                      <button onclick="gradeParaphraseDrill('${p.id}')" class="px-4 py-1.5 rounded-xl bg-sky-600 text-white font-extrabold cursor-pointer">Kiểm tra & Xem câu mẫu</button>
                     </div>
                     ${res ? `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1"><div>${escapeHtml(res.note)}</div><div><strong>Câu mẫu Band 8.0:</strong> ${escapeHtml(p.model)}</div></div>` : ''}
                   </div>`;
@@ -824,7 +877,7 @@
               </div>
 
               <div class="space-y-3">
-                <button onclick="startWritingPracticeMode('${modalTopic.id}','translate')" class="w-full text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-teal-500 hover:bg-teal-50/40 transition cursor-pointer flex items-start gap-3.5">
+                <button onclick="startWritingPracticeMode('${modalTopic.id}','translate')" class="w-full text-left p-4 rounded-2xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50/40 transition cursor-pointer flex items-start gap-3.5">
                   <div class="w-11 h-11 rounded-2xl bg-teal-100 text-teal-800 text-xl flex items-center justify-center shrink-0">✏️</div>
                   <div>
                     <div class="font-black text-sm text-slate-900">Dịch bài theo band (${escapeHtml(modalTopic.bandGroup)})</div>
@@ -832,7 +885,7 @@
                   </div>
                 </button>
 
-                <button onclick="startWritingPracticeMode('${modalTopic.id}','sections')" class="w-full text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-orange-500 hover:bg-orange-50/40 transition cursor-pointer flex items-start gap-3.5">
+                <button onclick="startWritingPracticeMode('${modalTopic.id}','sections')" class="w-full text-left p-4 rounded-2xl border border-slate-200 hover:border-orange-500 hover:bg-orange-50/40 transition cursor-pointer flex items-start gap-3.5">
                   <div class="w-11 h-11 rounded-2xl bg-orange-100 text-orange-800 text-xl flex items-center justify-center shrink-0">📄</div>
                   <div>
                     <div class="font-black text-sm text-slate-900">Viết đoạn (${modalTopic.taskType === 'task1' ? 'Intro • Overview • Body 1–2' : 'Intro • Body 1–2 • Conclusion'})</div>
@@ -844,12 +897,4 @@
           </div>` : ''}
       </div>`;
   };
-
-  // Trigger initial re-render once all v13 modules have loaded
-  if (typeof render === 'function') {
-    setTimeout(() => {
-      state._lastRenderedNav = null;
-      render();
-    }, 0);
-  }
 })();

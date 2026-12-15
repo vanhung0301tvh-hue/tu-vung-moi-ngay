@@ -1,13 +1,13 @@
 {
-  "name": "Tiếng Anh Mỗi Ngày — Học 5 Kỹ Năng AI • IELTS • TOEIC • THPT",
+  "name": "Tiếng Anh Mỗi Ngày — Học 6 Kỹ Năng AI • IELTS • TOEIC • THPT",
   "short_name": "Tiếng Anh Mỗi Ngày",
-  "description": "Học Từ vựng Ôn ngắt quãng (SRS), Ngữ pháp, Nghe, Nói Live Mic, Đọc, Viết chấm điểm AI, 30 Game Từ Vựng & Giao lưu 1-1 60FPS cùng Bé Hà Mã Bò Sữa.",
-  "start_url": "./index.html?v=22.0",
+  "description": "Học Từ vựng Ôn ngắt quãng (SRS), Ngữ pháp, Nghe phim, Nói Live Mic, Đọc, Viết chấm điểm AI, 24 Game Từ Vựng & Giao lưu 1-1 60FPS cùng Bé Hà Mã Bò Sữa.",
+  "start_url": "./index.html?v=23.0",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#60e0bd",
-  "theme_color": "#0f766e",
+  "background_color": "#EDF4FB",
+  "theme_color": "#0064E0",
   "icons": [
     {
       "src": "/favicon-48x48.png",

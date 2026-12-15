@@ -15,21 +15,21 @@ const ALL_ARCADE_GAMES_V13 = [
   { id: 'match', cat: 'puzzle', badge: 'HD REMASTER', icon: '🔗', name: 'Ma Trận Nối Từ Điện Quang', desc: 'Ghép cặp thẻ từ Anh – Việt phát tia năng lượng hoàn thành trọn lô từ', col: '#059669', diff: '★★☆☆☆' },
   { id: 'listen_choose_vi', cat: 'reflex', badge: 'HD REMASTER', icon: '🎧', name: 'Sóng Âm Phản Xạ (Audio Radar)', desc: 'Nghe giọng chuẩn 1.0x / chậm 0.7x và chọn nhanh nghĩa tiếng Việt', col: '#2563eb', diff: '★★☆☆☆' },
   { id: 'vi_to_en', cat: 'reflex', badge: 'HD REMASTER', icon: '🇻🇳', name: 'Đấu Trường Việt → Anh Tốc Độ', desc: 'Nhìn nghĩa tiếng Việt chọn nhanh từ tiếng Anh chuẩn IPA', col: '#16a34a', diff: '★★☆☆☆' },
-  { id: 'typing', cat: 'reflex', badge: 'HD REMASTER', icon: '⌨️', name: 'Bàn Phím Cầu Vồng (Neon WPM)', desc: 'Phím cơ phát sáng từng ký tự & pháo hoa cầu vồng khi gõ đúng từ', col: '#db2777', diff: '★★☆☆☆' },
+  { id: 'typing', cat: 'reflex', badge: 'HD REMASTER', icon: '⌨️', name: 'Bàn Phím Cầu Vồng (Neon WPM)', desc: 'Phím cơ phát sáng từng ký tự & pháo hoa cầu vồng khi gõ đúng từ', col: '#0891b2', diff: '★★☆☆☆' },
 
   // 16 BRAND NEW GAMES (#9 -> #24)
-  { id: 'galaxy_shooter', cat: 'action', badge: 'HD 60FPS', icon: '🚀', name: 'Phi Thuyền Ngân Hà Bắn Từ', desc: 'Điều khiển chiến hạm không gian bắn tia Plasma nổ tung thiên thạch đúng nghĩa', col: '#7c3aed', diff: '★★★★☆' },
+  { id: 'galaxy_shooter', cat: 'action', badge: 'HD 60FPS', icon: '🚀', name: 'Phi Thuyền Ngân Hà Bắn Từ', desc: 'Điều khiển chiến hạm không gian bắn tia Plasma nổ tung thiên thạch đúng nghĩa', col: '#0284c7', diff: '★★★★☆' },
   { id: 'f1_racer', cat: 'action', badge: 'HD 60FPS', icon: '🏎️', name: 'Đua Xe F1 Nitro Từ Vựng', desc: 'Đường đua tốc độ cao giả lập 3D, trả lời đúng kích hoạt bình Nitro vượt đối thủ', col: '#dc2626', diff: '★★★☆☆' },
   { id: 'deep_fishing', cat: 'action', badge: 'HD 60FPS', icon: '🎣', name: 'Câu Cá Đại Dương Săn Từ', desc: 'Bấm thả lưỡi câu bắt đúng chú cá nhiệt đới mang từ vựng mục tiêu dưới rạn san hô', col: '#0891b2', diff: '★★☆☆☆' },
-  { id: 'wizard_td', cat: 'action', badge: 'HD 60FPS', icon: '🏰', name: 'Thủ Thành Pháp Sư Chữ', desc: 'Niệm chú cầu lửa phép thuật tiêu diệt quái vật trước khi chạm pha lê thành trì', col: '#9333ea', diff: '★★★★☆' },
+  { id: 'wizard_td', cat: 'action', badge: 'HD 60FPS', icon: '🏰', name: 'Thủ Thành Pháp Sư Chữ', desc: 'Niệm chú cầu lửa phép thuật tiêu diệt quái vật trước khi chạm pha lê thành trì', col: '#0d9488', diff: '★★★★☆' },
   { id: 'bubble_pop', cat: 'action', badge: 'HD 60FPS', icon: '🫧', name: 'Bắn Bong Bóng Xà Phòng', desc: 'Chạm nổ ngay trên màn hình Canvas các bong bóng ánh kim mang từ đúng', col: '#06b6d4', diff: '★★☆☆☆' },
   { id: 'brick_breaker', cat: 'action', badge: 'HD 60FPS', icon: '🧱', name: 'Phá Gạch Năng Lượng Từ Vựng', desc: 'Di chuyển thanh đỡ hứng bóng phá vỡ tường gạch Neon và giải rương câu hỏi', col: '#f59e0b', diff: '★★★☆☆' },
   { id: 'dino_runner', cat: 'action', badge: 'HD 60FPS', icon: '🦖', name: 'Khủng Long Cyber Vượt Rào', desc: 'Nhảy qua xương rồng Neon tốc độ tăng dần & nạp khiên bất tử bằng từ vựng', col: '#10b981', diff: '★★★☆☆' },
   { id: 'word_snake', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🐍', name: 'Rắn Săn Chữ Cái Neon', desc: 'Điều khiển rắn ánh sáng ăn lần lượt từng chữ cái theo đúng thứ tự từ tiếng Anh', col: '#22c55e', diff: '★★★★☆' },
   { id: 'vocab_wordle', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🟩', name: 'Wordle Giải Mã Ô Chữ', desc: 'Đoán từ tiếng Anh trong 6 lượt với ô màu Xanh (đúng vị trí) & Vàng (sai vị trí)', col: '#15803d', diff: '★★★★☆' },
   { id: 'memory_flip', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🃏', name: 'Lật Thẻ Ký Ức Hoàng Gia', desc: 'Ghi nhớ vị trí các lá bài mạ vàng để lật khớp cặp Từ tiếng Anh & Nghĩa tiếng Việt', col: '#b45309', diff: '★★★☆☆' },
-  { id: 'word_scramble', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🧩', name: 'Bậc Thầy Xếp Chữ (Anagram)', desc: 'Sắp xếp các viên gạch chữ cái bị xáo trộn về đúng từ vựng hoàn chỉnh', col: '#4f46e5', diff: '★★☆☆☆' },
-  { id: 'hippo_rescue', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🦛', name: 'Giải Cứu Khinh Khí Cầu Hà Mã', desc: 'Đoán chữ cái A–Z trước khi 6 quả bóng bay nổ để cứu Bé Hà Mã Bò Sữa', col: '#ec4899', diff: '★★★☆☆' },
+  { id: 'word_scramble', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🧩', name: 'Bậc Thầy Xếp Chữ (Anagram)', desc: 'Sắp xếp các viên gạch chữ cái bị xáo trộn về đúng từ vựng hoàn chỉnh', col: '#0ea5e9', diff: '★★☆☆☆' },
+  { id: 'hippo_rescue', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🦛', name: 'Giải Cứu Khinh Khí Cầu Hà Mã', desc: 'Đoán chữ cái A–Z trước khi 6 quả bóng bay nổ để cứu Bé Hà Mã Bò Sữa', col: '#0369a1', diff: '★★★☆☆' },
   { id: 'sentence_tornado', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🌪️', name: 'Lốc Xoáy Sắp Xếp Câu', desc: 'Bấm chọn các mảnh từ bị cuốn bay để ghép lại thành câu tiếng Anh hoàn chỉnh', col: '#0369a1', diff: '★★★☆☆' },
   { id: 'bomb_defuse', cat: 'reflex', badge: 'SPEED REFLEX', icon: '💣', name: 'Gỡ Bom Từ Vựng Đếm Ngược', desc: 'Dây cháy chậm đang xẹt lửa — cắt đúng dây đáp án trước khi đồng hồ về 0!', col: '#ef4444', diff: '★★★★☆' },
   { id: 'millionaire', cat: 'puzzle', badge: 'QUIZ SHOW', icon: '👑', name: 'Ai Là Triệu Phú Tiếng Anh', desc: 'Chinh phục tháp giải thưởng với 3 quyền trợ giúp: 50:50, Khán giả & Tổ tư vấn AI', col: '#1d4ed8', diff: '★★★★☆' },
@@ -73,9 +73,9 @@ function arcadeTopBarHtml(icon, title, rightStatsHtml) {
     : '';
   const srcTitle = sess ? sess.sourceTitle : (typeof getActiveGameTitle === 'function' ? getActiveGameTitle() : '');
   return `
-    <div class="travel-card p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2 border-2 border-slate-900/10 bg-white/95">
+    <div class="travel-card p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2 border border-slate-900/10 bg-white/95">
       <div class="flex items-center gap-2 min-w-0">
-        <button onclick="if(window._activeBatchSessV18)window._activeBatchSessV18.cleanup();go('games')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer shrink-0">← Luyện Từ & Game</button>
+        <button onclick="if(window._activeBatchSessV18)window._activeBatchSessV18.cleanup();go('games')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer shrink-0">← Luyện Từ &amp; Game</button>
         <span class="text-lg shrink-0">${icon}</span>
         <div class="min-w-0">
           <div class="font-black text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(title)}</div>
@@ -101,7 +101,7 @@ function renderSilksongHD(v) {
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🕷️', 'Hollow Knight: Silksong HD Remaster', `<span id="ss-m">🤍🤍🤍🤍🤍</span><span id="ss-c" class="text-orange-600">🔥 x0</span><span id="ss-p" class="text-rose-600">0 PTS</span>`)}
-      <div class="rounded-3xl overflow-hidden border-2 border-rose-500/50 shadow-2xl relative" style="background:#09050f;">
+      <div class="rounded-3xl overflow-hidden border border-rose-500/50 shadow-2xl relative" style="background:#09050f;">
         <div class="absolute top-3 left-4 right-4 flex justify-between items-center text-xs text-white font-extrabold z-10">
           <div class="flex items-center gap-2">
             <span class="px-2.5 py-0.5 rounded-full bg-rose-600/80 border border-rose-300/40">PHARLOOM CITADEL</span>
@@ -150,7 +150,7 @@ function renderSilksongHD(v) {
     ctx.strokeStyle = 'rgba(251,113,133,0.7)'; ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.arc(0, 0, 42 + Math.sin(t * 4) * 3, 0, 6.28); ctx.stroke();
     ctx.beginPath(); ctx.arc(0, 0, 30, t, t + 4.5); ctx.stroke();
-    ctx.fillStyle = '#1e1b4b'; ctx.beginPath(); ctx.ellipse(0, 6, 24, 34, 0, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.ellipse(0, 6, 24, 34, 0, 0, 6.28); ctx.fill();
     ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(0, -16, 15, 0, 6.28); ctx.fill();
     ctx.fillStyle = '#f43f5e';
     ctx.beginPath(); ctx.arc(-5, -17, 3, 0, 6.28); ctx.arc(5, -17, 3, 0, 6.28); ctx.fill();
@@ -193,7 +193,7 @@ function renderSilksongHD(v) {
       <div class="text-xs text-slate-600">Nghĩa tiếng Việt: <strong class="text-teal-700 text-sm">${escapeHtml(w.meaning)}</strong> • Chữ cái đầu: <code class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold">${escapeHtml(w.word[0])}</code></div>
       <div id="ss-fx" class="min-h-11 rounded-2xl bg-[var(--content)] border border-[var(--border)] flex items-center justify-center font-mono text-lg font-black"></div>
       <form id="ss-f" class="flex flex-wrap justify-center gap-2 max-w-lg mx-auto">
-        <input id="ss-in" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh để Hornet phóng kim phá ấn..." class="flex-1 min-w-48 px-4 py-2.5 rounded-xl bg-white border-2 border-rose-300 focus:border-rose-600 outline-none font-mono text-sm text-center font-bold" />
+        <input id="ss-in" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh để Hornet phóng kim phá ấn..." class="flex-1 min-w-48 px-4 py-2.5 rounded-xl bg-white border border-rose-300 focus:border-rose-600 outline-none font-mono text-sm text-center font-bold" />
         <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)})" class="px-3 py-2.5 rounded-xl bg-slate-100 font-bold text-xs cursor-pointer">🔊 Gợi ý âm</button>
         <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-black text-white cursor-pointer shadow-lg" style="background:linear-gradient(135deg,#be123c,#e11d48);">⚔️ Phóng Kim</button>
       </form>`;
@@ -238,7 +238,7 @@ function renderArcheryHD(v) {
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🎯', 'Cung Thủ Hồng Tâm 3D (Archery Pro)', `<span>🎯 Hồng tâm: <strong id="ar-b" class="text-amber-600">0</strong></span><span id="ar-c" class="text-orange-600">🔥 x0</span><span id="ar-p" class="text-sky-700">0 PTS</span>`)}
-      <div class="rounded-3xl overflow-hidden border-2 border-sky-400/50 shadow-2xl"><canvas id="ar-cv" width="800" height="225" class="w-full h-auto block"></canvas></div>
+      <div class="rounded-3xl overflow-hidden border border-sky-400/50 shadow-2xl"><canvas id="ar-cv" width="800" height="225" class="w-full h-auto block"></canvas></div>
       <div id="ar-box" class="travel-card p-5 text-center space-y-3"></div>
     </div>`;
   const cv = document.getElementById('ar-cv'), ctx = cv.getContext('2d');
@@ -303,7 +303,7 @@ function renderArcheryHD(v) {
       <div class="text-xs font-mono text-slate-500">${escapeHtml(w.ipa || '')} • ${w.word.length} chữ cái • Chữ đầu: <strong class="text-sky-700">${escapeHtml(w.word[0])}</strong></div>
       <div id="ar-fx" class="min-h-11 rounded-2xl bg-[var(--content)] border border-[var(--border)] flex items-center justify-center font-mono text-lg font-black"></div>
       <form id="ar-f" class="flex flex-wrap justify-center gap-2 max-w-lg mx-auto">
-        <input id="ar-in" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh để giương cung bắn Hồng Tâm..." class="flex-1 min-w-48 px-4 py-2.5 rounded-xl bg-white border-2 border-sky-300 focus:border-sky-600 outline-none font-mono text-sm text-center font-bold" />
+        <input id="ar-in" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh để giương cung bắn Hồng Tâm..." class="flex-1 min-w-48 px-4 py-2.5 rounded-xl bg-white border border-sky-300 focus:border-sky-600 outline-none font-mono text-sm text-center font-bold" />
         <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-black bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer shadow">🏹 Bắn Tên</button>
       </form>`;
     const inp = document.getElementById('ar-in');
@@ -342,7 +342,7 @@ function renderShadowFightHD(v) {
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🥷', 'Võ Đài Shadow Fight Dojo HD', `<span id="sf-combo" class="text-orange-600">🔥 Combo x0</span>`)}
-      <div class="rounded-3xl overflow-hidden border-2 border-amber-500/50 shadow-2xl" style="background:#1c0a05;">
+      <div class="rounded-3xl overflow-hidden border border-amber-500/50 shadow-2xl" style="background:#1c0a05;">
         <div class="grid grid-cols-2 gap-4 p-3.5 text-xs text-white font-extrabold bg-black/45">
           <div>
             <div class="flex justify-between mb-1"><span>🥷 LÃNG KHÁCH</span><span id="sf-php-txt" class="font-mono">100/100</span></div>
@@ -413,7 +413,7 @@ function renderShadowFightHD(v) {
     document.getElementById('sf-word').textContent = `${w.word} ${w.ipa || ''}`;
     document.getElementById('sf-speak').onclick = () => playLtWordAudioV18(w.word);
     const box = document.getElementById('sf-choices');
-    box.innerHTML = opts.map((o, i) => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="sf-o text-left p-3.5 rounded-2xl bg-[var(--content)] border-2 border-[var(--border)] hover:border-amber-500 text-xs font-extrabold cursor-pointer transition">${String.fromCharCode(65 + i)}. ${escapeHtml(o.meaning)}</button>`).join('');
+    box.innerHTML = opts.map((o, i) => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="sf-o text-left p-3.5 rounded-2xl bg-[var(--content)] border border-[var(--border)] hover:border-amber-500 text-xs font-extrabold cursor-pointer transition">${String.fromCharCode(65 + i)}. ${escapeHtml(o.meaning)}</button>`).join('');
     box.querySelectorAll('.sf-o').forEach(b => b.onclick = () => {
       const ok = b.dataset.ok === '1';
       if (ok) {
@@ -480,13 +480,13 @@ function renderOfflineRemasterV18(v) {
       const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
       host.innerHTML = `<span class="text-xs font-black px-3 py-1 rounded-full bg-teal-50 text-teal-700">🎧 ẢI NGHE</span>
         <div class="flex justify-center gap-2"><button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)},false)" class="px-4 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">🔊 Nghe chuẩn</button><button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)},true)" class="px-4 py-2.5 rounded-xl bg-slate-100 text-xs font-bold cursor-pointer">🐢 Nghe chậm</button></div>
-        <div class="grid sm:grid-cols-2 gap-2.5 text-left">${opts.map(o => `<button class="ol p-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 hover:border-teal-500 text-xs font-extrabold cursor-pointer" data-ok="${o.word === w.word ? '1' : '0'}">${escapeHtml(o.word)} — ${escapeHtml(o.meaning)}</button>`).join('')}</div>`;
+        <div class="grid sm:grid-cols-2 gap-2.5 text-left">${opts.map(o => `<button class="ol p-3.5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-teal-500 text-xs font-extrabold cursor-pointer" data-ok="${o.word === w.word ? '1' : '0'}">${escapeHtml(o.word)} — ${escapeHtml(o.meaning)}</button>`).join('')}</div>`;
       playLtWordAudioV18(w.word, false);
       host.querySelectorAll('.ol').forEach(b => b.onclick = () => award(b.dataset.ok === '1', 15, 'NGHE'));
     } else if (sk === 'fill') {
-      host.innerHTML = `<span class="text-xs font-black px-3 py-1 rounded-full bg-indigo-50 text-indigo-700">✍️ ẢI ĐIỀN TỪ</span>
+      host.innerHTML = `<span class="text-xs font-black px-3 py-1 rounded-full bg-sky-50 text-sky-700">✍️ ẢI ĐIỀN TỪ</span>
         <div class="font-black text-lg text-slate-900">${escapeHtml(w.meaning)} <span class="text-xs font-mono text-slate-400">(${w.word.length} chữ cái • Bắt đầu "${escapeHtml(w.word[0])}")</span></div>
-        <form id="of-f" class="flex justify-center gap-2 max-w-md mx-auto"><input id="of-i" autofocus autocomplete="off" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 border-2 border-indigo-300 font-mono text-sm text-center font-bold outline-none" placeholder="Điền từ tiếng Anh..." /><button class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black cursor-pointer">Gửi</button></form>`;
+        <form id="of-f" class="flex justify-center gap-2 max-w-md mx-auto"><input id="of-i" autofocus autocomplete="off" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-sky-300 font-mono text-sm text-center font-bold outline-none" placeholder="Điền từ tiếng Anh..." /><button class="px-5 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-black cursor-pointer">Gửi</button></form>`;
       document.getElementById('of-f').onsubmit = (e) => { e.preventDefault(); playLtWordAudioV18(w.word); award(document.getElementById('of-i').value.trim().toLowerCase() === w.word.toLowerCase(), 20, 'ĐIỀN'); };
     } else {
       host.innerHTML = `<span class="text-xs font-black px-3 py-1 rounded-full bg-orange-50 text-orange-700">🎙️ ẢI ĐỌC PHÁT ÂM</span>
@@ -517,10 +517,10 @@ function renderMatchRemasterV18(v) {
     if (sess.finished) return;
     v.innerHTML = `
       <div class="space-y-4 max-w-3xl mx-auto">
-        ${arcadeTopBarHtml('🔗', 'Nối Từ Với Nghĩa (Match Pairs)', `<span class="text-purple-700">Bảng hiện tại: ${matched.size}/${pairs.length}</span>`)}
-        <div class="bg-white rounded-3xl p-5 border-2 border-purple-200 shadow-lg grid sm:grid-cols-2 gap-3">
-          <div class="space-y-2">${left.map(w => `<button class="ml w-full text-left p-3.5 rounded-2xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer transition ${matched.has(w.word) ? 'opacity-35 bg-emerald-50 border-emerald-300' : selL === w.word ? 'bg-purple-600 text-white border-purple-600 shadow-md' : 'bg-slate-50 border-slate-200 hover:border-purple-400'}" data-w="${escapeHtml(w.word)}" ${matched.has(w.word) ? 'disabled' : ''}>${escapeHtml(w.word)} <span class="font-mono font-normal opacity-75 text-xs">${escapeHtml(w.ipa || '')}</span></button>`).join('')}</div>
-          <div class="space-y-2">${right.map(w => `<button class="mr w-full text-left p-3.5 rounded-2xl border-2 text-xs sm:text-sm font-bold cursor-pointer transition ${matched.has(w.word) ? 'opacity-35 bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200 hover:border-purple-400'}" data-w="${escapeHtml(w.word)}" ${matched.has(w.word) ? 'disabled' : ''}>${escapeHtml(w.meaning)}</button>`).join('')}</div>
+        ${arcadeTopBarHtml('🔗', 'Nối Từ Với Nghĩa (Match Pairs)', `<span class="text-sky-700">Bảng hiện tại: ${matched.size}/${pairs.length}</span>`)}
+        <div class="bg-white rounded-3xl p-5 border border-sky-200 shadow-lg grid sm:grid-cols-2 gap-3">
+          <div class="space-y-2">${left.map(w => `<button class="ml w-full text-left p-3.5 rounded-2xl border text-xs sm:text-sm font-extrabold cursor-pointer transition ${matched.has(w.word) ? 'opacity-35 bg-emerald-50 border-emerald-300' : selL === w.word ? 'bg-sky-600 text-white border-sky-600 shadow-md' : 'bg-slate-50 border-slate-200 hover:border-sky-400'}" data-w="${escapeHtml(w.word)}" ${matched.has(w.word) ? 'disabled' : ''}>${escapeHtml(w.word)} <span class="font-mono font-normal opacity-75 text-xs">${escapeHtml(w.ipa || '')}</span></button>`).join('')}</div>
+          <div class="space-y-2">${right.map(w => `<button class="mr w-full text-left p-3.5 rounded-2xl border text-xs sm:text-sm font-bold cursor-pointer transition ${matched.has(w.word) ? 'opacity-35 bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200 hover:border-sky-400'}" data-w="${escapeHtml(w.word)}" ${matched.has(w.word) ? 'disabled' : ''}>${escapeHtml(w.meaning)}</button>`).join('')}</div>
         </div>
       </div>`;
     v.querySelectorAll('.ml').forEach(b => b.onclick = () => { selL = b.dataset.w; playLtWordAudioV18(selL); draw(); });
@@ -555,9 +555,9 @@ function renderListenChooseViRemasterV18(v) {
     v.innerHTML = `
       <div class="max-w-xl mx-auto space-y-4">
         ${arcadeTopBarHtml('🎧', 'Nghe Tiếng Anh → Chọn Nghĩa Việt', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-blue-700">${score} PTS</span>`)}
-        <div class="bg-white border-2 border-blue-200 rounded-3xl p-6 text-center space-y-4 shadow-lg">
+        <div class="bg-white border border-blue-200 rounded-3xl p-6 text-center space-y-4 shadow-lg">
           <div class="flex justify-center gap-2"><button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)},false)" class="px-5 py-2.5 rounded-2xl bg-blue-600 text-white text-xs font-black cursor-pointer">🔊 Nghe phát âm (1.0×)</button><button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)},true)" class="px-4 py-2.5 rounded-2xl bg-slate-100 text-xs font-bold cursor-pointer">🐢 Nghe chậm (0.7×)</button></div>
-          <div class="grid sm:grid-cols-2 gap-2.5 text-left">${opts.map((o, i) => `<button class="lcv p-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 hover:border-blue-500 text-xs sm:text-sm font-extrabold cursor-pointer" data-ok="${o.word === w.word ? '1' : '0'}">${i + 1}. ${escapeHtml(o.meaning)}</button>`).join('')}</div>
+          <div class="grid sm:grid-cols-2 gap-2.5 text-left">${opts.map((o, i) => `<button class="lcv p-3.5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-blue-500 text-xs sm:text-sm font-extrabold cursor-pointer" data-ok="${o.word === w.word ? '1' : '0'}">${i + 1}. ${escapeHtml(o.meaning)}</button>`).join('')}</div>
         </div>
       </div>`;
     playLtWordAudioV18(w.word, false);
@@ -582,9 +582,9 @@ function renderViToEnRemasterV18(v) {
     v.innerHTML = `
       <div class="max-w-xl mx-auto space-y-4">
         ${arcadeTopBarHtml('🇻🇳', 'Từ Việt → Chọn Từ Vựng Anh', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-emerald-700">${score} PTS</span>`)}
-        <div class="bg-white border-2 border-emerald-200 rounded-3xl p-6 text-center space-y-4 shadow-lg">
+        <div class="bg-white border border-emerald-200 rounded-3xl p-6 text-center space-y-4 shadow-lg">
           <div class="text-2xl font-black text-emerald-800">${escapeHtml(w.meaning)}</div>
-          <div class="grid sm:grid-cols-2 gap-2.5 text-left">${opts.map((o, i) => `<button class="vte p-3.5 rounded-2xl bg-slate-50 border-2 border-slate-200 hover:border-emerald-500 text-xs sm:text-sm font-extrabold cursor-pointer" data-ok="${o.word === w.word ? '1' : '0'}">${i + 1}. ${escapeHtml(o.word)} <span class="font-mono font-normal text-slate-400 text-xs">${escapeHtml(o.ipa || '')}</span></button>`).join('')}</div>
+          <div class="grid sm:grid-cols-2 gap-2.5 text-left">${opts.map((o, i) => `<button class="vte p-3.5 rounded-2xl bg-slate-50 border border-slate-200 hover:border-emerald-500 text-xs sm:text-sm font-extrabold cursor-pointer" data-ok="${o.word === w.word ? '1' : '0'}">${i + 1}. ${escapeHtml(o.word)} <span class="font-mono font-normal text-slate-400 text-xs">${escapeHtml(o.ipa || '')}</span></button>`).join('')}</div>
         </div>
       </div>`;
     v.querySelectorAll('.vte').forEach(b => b.onclick = () => {
@@ -607,12 +607,12 @@ function renderTypingRemasterV18(v) {
     const cur = sess.currentWord();
     v.innerHTML = `
       <div class="max-w-xl mx-auto space-y-4">
-        ${arcadeTopBarHtml('⌨️', 'Gõ Từ Vựng Cầu Vồng (Typing)', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-pink-600">${score} PTS</span>`)}
-        <div class="bg-white border-2 border-orange-200 rounded-3xl p-6 space-y-4 text-center shadow-lg">
+        ${arcadeTopBarHtml('⌨️', 'Gõ Từ Vựng Cầu Vồng (Typing)', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-sky-700">${score} PTS</span>`)}
+        <div class="bg-white border border-orange-200 rounded-3xl p-6 space-y-4 text-center shadow-lg">
           <div class="text-2xl font-black text-slate-900">${escapeHtml(cur.meaning)}</div>
           <div class="text-xs font-mono text-slate-500">${escapeHtml(cur.ipa || '')} • ${cur.word.length} ký tự • Chữ đầu: <strong class="text-orange-600">${escapeHtml(cur.word[0])}</strong> <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(cur.word)})" class="ml-1 px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 font-bold cursor-pointer">🔊 Gợi ý âm</button></div>
           <div id="fx-st" class="min-h-12 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center font-mono text-2xl font-black"></div>
-          <form id="ty-f" class="flex gap-2"><input id="ty-i" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh (${cur.word.length} chữ cái)..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border-2 border-orange-300 focus:border-orange-500 text-center font-mono text-sm font-bold outline-none" /><button class="px-5 py-3 rounded-2xl bg-orange-600 text-white text-xs font-black cursor-pointer">Kiểm tra</button></form>
+          <form id="ty-f" class="flex gap-2"><input id="ty-i" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh (${cur.word.length} chữ cái)..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border border-orange-300 focus:border-orange-500 text-center font-mono text-sm font-bold outline-none" /><button class="px-5 py-3 rounded-2xl bg-orange-600 text-white text-xs font-black cursor-pointer">Kiểm tra</button></form>
         </div>
       </div>`;
     const inp = document.getElementById('ty-i'), st = document.getElementById('fx-st');
@@ -659,9 +659,9 @@ function renderGalaxyShooter(v) {
 
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
-      ${arcadeTopBarHtml('🚀', 'Phi Thuyền Ngân Hà Bắn Từ (Galaxy Shooter)', `<span id="gx-hp">❤️❤️❤️</span><span id="gx-cb" class="text-amber-500">🔥 x0</span><span id="gx-sc" class="text-purple-700">0 PTS</span>`)}
-      <div class="travel-card p-3 bg-indigo-950 text-white text-center font-extrabold text-sm border-2 border-purple-400" id="gx-target-vi"></div>
-      <div class="rounded-3xl overflow-hidden border-2 border-purple-500 shadow-2xl bg-slate-950">
+      ${arcadeTopBarHtml('🚀', 'Phi Thuyền Ngân Hà Bắn Từ (Galaxy Shooter)', `<span id="gx-hp">❤️❤️❤️</span><span id="gx-cb" class="text-amber-500">🔥 x0</span><span id="gx-sc" class="text-sky-700">0 PTS</span>`)}
+      <div class="travel-card p-3 bg-slate-950 text-white text-center font-extrabold text-sm border border-sky-400" id="gx-target-vi"></div>
+      <div class="rounded-3xl overflow-hidden border border-sky-500 shadow-2xl bg-slate-950">
         <canvas id="gx-cv" width="800" height="290" class="w-full h-auto block cursor-crosshair"></canvas>
       </div>
       <div id="gx-btns" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
@@ -693,7 +693,7 @@ function renderGalaxyShooter(v) {
     const box = document.getElementById('gx-btns');
     if (!box) return;
     box.innerHTML = gs.meteors.map((m, idx) => `
-      <button type="button" data-mi="${idx}" class="gx-b py-3 px-3 rounded-2xl bg-slate-900 hover:bg-purple-700 text-white font-mono font-extrabold text-xs cursor-pointer border border-purple-400/40 shadow">🔫 ${escapeHtml(m.w.word)}</button>`).join('');
+      <button type="button" data-mi="${idx}" class="gx-b py-3 px-3 rounded-2xl bg-slate-900 hover:bg-sky-700 text-white font-mono font-extrabold text-xs cursor-pointer border border-sky-400/40 shadow">🔫 ${escapeHtml(m.w.word)}</button>`).join('');
     box.querySelectorAll('.gx-b').forEach(b => b.onclick = () => fireAtMeteor(gs.meteors[Number(b.dataset.mi)]));
   }
 
@@ -751,7 +751,7 @@ function renderF1Racer(v) {
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🏎️', 'Đua Xe F1 Nitro Từ Vựng (Turbo F1)', `<span id="f1-cb" class="text-orange-600">🔥 Nitro x0</span><span id="f1-sc" class="text-rose-600">0 PTS</span>`)}
-      <div class="rounded-3xl overflow-hidden border-2 border-red-500 shadow-2xl"><canvas id="f1-cv" width="800" height="200" class="w-full h-auto block"></canvas></div>
+      <div class="rounded-3xl overflow-hidden border border-red-500 shadow-2xl"><canvas id="f1-cv" width="800" height="200" class="w-full h-auto block"></canvas></div>
       <div id="f1-box" class="travel-card p-5 space-y-3 text-center"></div>
     </div>`;
   const cv = document.getElementById('f1-cv'), ctx = cv.getContext('2d');
@@ -797,7 +797,7 @@ function renderF1Racer(v) {
       <div class="text-xs font-extrabold text-rose-600">🏁 BẤM ĐÚNG NGHĨA ĐỂ PHUN NITRO VỀ ĐÍCH (${sess.masteredSet.size + 1}/${sess.total})!</div>
       <div class="text-2xl font-black text-slate-900">${escapeHtml(w.word)} <span class="text-sm font-mono text-slate-500">${escapeHtml(w.ipa || '')}</span></div>
       <div class="grid sm:grid-cols-2 gap-2.5 text-left">
-        ${opts.map((o, i) => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="f1-o p-3.5 rounded-2xl bg-[var(--content)] border-2 border-[var(--border)] hover:border-red-500 text-xs font-extrabold cursor-pointer">${i + 1}. ${escapeHtml(o.meaning)}</button>`).join('')}
+        ${opts.map((o, i) => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="f1-o p-3.5 rounded-2xl bg-[var(--content)] border border-[var(--border)] hover:border-red-500 text-xs font-extrabold cursor-pointer">${i + 1}. ${escapeHtml(o.meaning)}</button>`).join('')}
       </div>`;
     document.querySelectorAll('.f1-o').forEach(b => b.onclick = () => {
       playLtWordAudioV18(w.word);
@@ -852,7 +852,7 @@ function renderDeepFishing(v) {
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🎣', 'Câu Cá Đại Dương Săn Từ (Deep Sea Angler)', `<span id="df-cb" class="text-orange-600">🔥 x0</span><span id="df-sc" class="text-cyan-700">0 PTS</span>`)}
       <div id="df-target" class="travel-card p-3 bg-cyan-950 text-cyan-100 text-center font-extrabold text-sm"></div>
-      <div class="rounded-3xl overflow-hidden border-2 border-cyan-500 shadow-2xl"><canvas id="df-cv" width="800" height="250" class="w-full h-auto block cursor-pointer"></canvas></div>
+      <div class="rounded-3xl overflow-hidden border border-cyan-500 shadow-2xl"><canvas id="df-cv" width="800" height="250" class="w-full h-auto block cursor-pointer"></canvas></div>
       <div id="df-btns" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
     </div>`;
 
@@ -920,8 +920,8 @@ function renderWizardTd(v) {
   const td = { score: 0, combo: 0, castleHp: 100, mobX: 720, fireball: null };
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
-      ${arcadeTopBarHtml('🏰', 'Thủ Thành Pháp Sư Chữ (Wizard Defense)', `<span>🏰 Pha lê: <strong id="td-hp" class="text-emerald-600">100%</strong></span><span id="td-sc" class="text-purple-700">0 PTS</span>`)}
-      <div class="rounded-3xl overflow-hidden border-2 border-purple-500 shadow-2xl"><canvas id="td-cv" width="800" height="210" class="w-full h-auto block"></canvas></div>
+      ${arcadeTopBarHtml('🏰', 'Thủ Thành Pháp Sư Chữ (Wizard Defense)', `<span>🏰 Pha lê: <strong id="td-hp" class="text-emerald-600">100%</strong></span><span id="td-sc" class="text-sky-700">0 PTS</span>`)}
+      <div class="rounded-3xl overflow-hidden border border-sky-500 shadow-2xl"><canvas id="td-cv" width="800" height="210" class="w-full h-auto block"></canvas></div>
       <div id="td-box" class="travel-card p-5 space-y-3 text-center"></div>
     </div>`;
   const cv = document.getElementById('td-cv'), ctx = cv.getContext('2d');
@@ -935,7 +935,7 @@ function renderWizardTd(v) {
       const hpEl = document.getElementById('td-hp'); if (hpEl) hpEl.textContent = td.castleHp + '%';
     }
     const bg = ctx.createLinearGradient(0, 0, 0, 210);
-    bg.addColorStop(0, '#1e1b4b'); bg.addColorStop(1, '#312e81');
+    bg.addColorStop(0, '#0f172a'); bg.addColorStop(1, '#0c4a6e');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, 800, 210);
     ctx.fillStyle = '#14532d'; ctx.fillRect(0, 174, 800, 36);
     ctx.fillStyle = '#475569'; ctx.fillRect(65, 84, 62, 90);
@@ -957,10 +957,10 @@ function renderWizardTd(v) {
     const w = sess.currentWord();
     const opts = [w, ...getGameDistractors(w, 3)].sort(() => Math.random() - 0.5);
     document.getElementById('td-box').innerHTML = `
-      <div class="text-xs font-extrabold text-purple-700">🔮 NIỆM CHÚ TIẾNG ANH CHO NGHĨA:</div>
+      <div class="text-xs font-extrabold text-sky-700">🔮 NIỆM CHÚ TIẾNG ANH CHO NGHĨA:</div>
       <div class="text-xl font-black text-slate-900">${escapeHtml(w.meaning)}</div>
       <div class="grid sm:grid-cols-2 gap-2.5">
-        ${opts.map(o => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="td-o p-3.5 rounded-2xl bg-[var(--content)] border-2 border-[var(--border)] hover:border-purple-500 font-mono font-extrabold text-xs cursor-pointer">🔥 ${escapeHtml(o.word)} <span class="font-normal opacity-70">${escapeHtml(o.ipa || '')}</span></button>`).join('')}
+        ${opts.map(o => `<button data-ok="${o.word === w.word ? '1' : '0'}" class="td-o p-3.5 rounded-2xl bg-[var(--content)] border border-[var(--border)] hover:border-sky-500 font-mono font-extrabold text-xs cursor-pointer">🔥 ${escapeHtml(o.word)} <span class="font-normal opacity-70">${escapeHtml(o.ipa || '')}</span></button>`).join('')}
       </div>`;
     document.querySelectorAll('.td-o').forEach(b => b.onclick = () => {
       playLtWordAudioV18(w.word);
@@ -1003,7 +1003,7 @@ function renderBubblePop(v) {
     if (tEl) tEl.textContent = `🫧 Chạm nổ bong bóng có nghĩa: "${bp.target.meaning}"`;
     const btnBox = document.getElementById('bp-btns');
     if (btnBox) {
-      btnBox.innerHTML = bp.bubbles.map((b, idx) => `<button type="button" data-bi="${idx}" class="bp-b py-2.5 px-3 rounded-2xl bg-white hover:bg-cyan-50 border-2 border-cyan-300 font-mono font-extrabold text-xs text-cyan-950 cursor-pointer">🫧 ${escapeHtml(b.w.word)}</button>`).join('');
+      btnBox.innerHTML = bp.bubbles.map((b, idx) => `<button type="button" data-bi="${idx}" class="bp-b py-2.5 px-3 rounded-2xl bg-white hover:bg-cyan-50 border border-cyan-300 font-mono font-extrabold text-xs text-cyan-950 cursor-pointer">🫧 ${escapeHtml(b.w.word)}</button>`).join('');
       btnBox.querySelectorAll('.bp-b').forEach(btn => btn.onclick = () => popBubble(bp.bubbles[Number(btn.dataset.bi)]));
     }
   }
@@ -1011,8 +1011,8 @@ function renderBubblePop(v) {
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🫧', 'Bắn Bong Bóng Xà Phòng (Bubble Pop)', `<span id="bp-cb" class="text-orange-600">🔥 x0</span><span id="bp-sc" class="text-cyan-700">0 PTS</span>`)}
-      <div id="bp-target" class="travel-card p-3 bg-sky-50 border-2 border-cyan-400 text-cyan-950 font-extrabold text-sm text-center"></div>
-      <div class="rounded-3xl overflow-hidden border-2 border-cyan-400 shadow-xl"><canvas id="bp-cv" width="800" height="250" class="w-full h-auto block cursor-pointer"></canvas></div>
+      <div id="bp-target" class="travel-card p-3 bg-sky-50 border border-cyan-400 text-cyan-950 font-extrabold text-sm text-center"></div>
+      <div class="rounded-3xl overflow-hidden border border-cyan-400 shadow-xl"><canvas id="bp-cv" width="800" height="250" class="w-full h-auto block cursor-pointer"></canvas></div>
       <div id="bp-btns" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
     </div>`;
 
@@ -1057,7 +1057,7 @@ function renderBubblePop(v) {
       const rg = ctx.createRadialGradient(bx - 12, b.y - 12, 4, bx, b.y, b.r);
       rg.addColorStop(0, 'rgba(255,255,255,0.95)');
       rg.addColorStop(0.7, 'rgba(56,189,248,0.35)');
-      rg.addColorStop(1, 'rgba(236,72,153,0.45)');
+      rg.addColorStop(1, 'rgba(14,165,233,0.45)');
       ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(bx, b.y, b.r, 0, 6.28); ctx.fill();
       ctx.strokeStyle = 'rgba(14,116,144,0.45)'; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = '#0f172a'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
@@ -1082,7 +1082,7 @@ function renderBrickBreaker(v) {
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🧱', 'Phá Gạch Năng Lượng Từ Vựng (Brick Breaker)', `<span id="bb-sc" class="text-amber-600">0 PTS</span>`)}
-      <div class="rounded-3xl overflow-hidden border-2 border-amber-500 shadow-2xl bg-slate-950">
+      <div class="rounded-3xl overflow-hidden border border-amber-500 shadow-2xl bg-slate-950">
         <canvas id="bb-cv" width="800" height="220" class="w-full h-auto block"></canvas>
       </div>
       <div id="bb-quiz" class="travel-card p-5 text-center space-y-3"></div>
@@ -1157,7 +1157,7 @@ function renderDinoRunner(v) {
   v.innerHTML = `
     <div class="space-y-3 max-w-4xl mx-auto">
       ${arcadeTopBarHtml('🦖', 'Khủng Long Cyber Vượt Rào (Dino Vocab)', `<span>🛡️ Khiên: <strong id="dn-sh" class="text-emerald-600">1</strong></span><span id="dn-sc" class="text-teal-700">0 PTS</span>`)}
-      <div class="rounded-3xl overflow-hidden border-2 border-emerald-500 shadow-xl bg-slate-900">
+      <div class="rounded-3xl overflow-hidden border border-emerald-500 shadow-xl bg-slate-900">
         <canvas id="dn-cv" width="800" height="205" class="w-full h-auto block cursor-pointer"></canvas>
       </div>
       <div class="flex justify-center"><button id="dn-jmp" class="px-6 py-2.5 rounded-2xl bg-emerald-600 text-white font-black text-xs cursor-pointer shadow">⬆️ NHẢY QUA XƯƠNG RỒNG (Hoặc bấm vào màn hình)</button></div>
@@ -1229,14 +1229,14 @@ function renderWordSnake(v) {
     v.innerHTML = `
       <div class="space-y-4 max-w-2xl mx-auto">
         ${arcadeTopBarHtml('🐍', 'Rắn Săn Chữ Cái Neon (Word Snake)', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-emerald-700">${score} PTS</span>`)}
-        <div class="travel-card p-6 bg-slate-950 text-white space-y-4 text-center border-2 border-emerald-500">
+        <div class="travel-card p-6 bg-slate-950 text-white space-y-4 text-center border border-emerald-500">
           <div class="text-xs text-emerald-300 font-bold">🐍 ĂN LẦN LƯỢT TỪNG CHỮ CÁI ĐỂ GHÉP TỪ (${sess.masteredSet.size + 1}/${sess.total}):</div>
           <div class="text-xl font-black text-amber-300">${escapeHtml(w.meaning)}</div>
           <div class="flex flex-wrap justify-center gap-1.5 font-mono text-lg font-black">
-            ${clean.split('').map((ch, ci) => `<span class="w-9 h-10 rounded-xl flex items-center justify-center border-2 ${ci < pos ? 'bg-emerald-500 border-emerald-300 text-slate-950' : ci === pos ? 'bg-slate-800 border-amber-400 text-amber-300 animate-pulse' : 'bg-slate-900 border-slate-700 text-slate-600'}">${ci < pos ? ch : '_'}</span>`).join('')}
+            ${clean.split('').map((ch, ci) => `<span class="w-9 h-10 rounded-xl flex items-center justify-center border ${ci < pos ? 'bg-emerald-500 border-emerald-300 text-slate-950' : ci === pos ? 'bg-slate-800 border-amber-400 text-amber-300 animate-pulse' : 'bg-slate-900 border-slate-700 text-slate-600'}">${ci < pos ? ch : '_'}</span>`).join('')}
           </div>
           <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 pt-2">
-            ${orbs.map(ch => `<button data-ch="${ch}" class="sn-orb py-3.5 rounded-2xl bg-emerald-900/60 hover:bg-emerald-500 hover:text-slate-950 border-2 border-emerald-400/50 font-mono text-lg font-black cursor-pointer transition">🍏 ${ch}</button>`).join('')}
+            ${orbs.map(ch => `<button data-ch="${ch}" class="sn-orb py-3.5 rounded-2xl bg-emerald-900/60 hover:bg-emerald-500 hover:text-slate-950 border border-emerald-400/50 font-mono text-lg font-black cursor-pointer transition">🍏 ${ch}</button>`).join('')}
           </div>
         </div>
       </div>`;
@@ -1283,7 +1283,7 @@ function renderVocabWordle(v) {
               return `<div class="flex justify-center gap-1">
                 ${Array.from({ length: len }, (__, c) => {
                   const ch = g[c] || '';
-                  let cls = 'bg-white border-2 border-slate-300 text-slate-900';
+                  let cls = 'bg-white border border-slate-300 text-slate-900';
                   if (g) {
                     if (ch === target[c]) cls = 'bg-emerald-600 border-emerald-600 text-white';
                     else if (target.includes(ch)) cls = 'bg-amber-400 border-amber-400 text-slate-950';
@@ -1295,7 +1295,7 @@ function renderVocabWordle(v) {
             }).join('')}
           </div>
           <form id="wd-form" class="flex flex-wrap gap-2 justify-center">
-            <input id="wd-inp" maxlength="${len}" required autofocus placeholder="Nhập ${len} chữ cái..." class="px-4 py-2.5 rounded-xl bg-[var(--content)] border-2 border-emerald-400 font-mono uppercase font-black text-center text-sm w-52" />
+            <input id="wd-inp" maxlength="${len}" required autofocus placeholder="Nhập ${len} chữ cái..." class="px-4 py-2.5 rounded-xl bg-[var(--content)] border border-emerald-400 font-mono uppercase font-black text-center text-sm w-52" />
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs cursor-pointer">Đoán</button>
             <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(wObj.word)})" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold text-xs cursor-pointer">🔊 Nghe</button>
           </form>
@@ -1349,7 +1349,7 @@ function renderMemoryFlip(v) {
         <div class="grid grid-cols-3 sm:grid-cols-4 gap-3">
           ${deck.map((c, idx) => {
             const isUp = openIdx.includes(idx) || doneIds.has(c.pairId);
-            return `<button data-i="${idx}" class="mf-c h-24 rounded-2xl p-2 font-extrabold text-xs cursor-pointer transition transform hover:scale-102 border-2 flex flex-col items-center justify-center text-center ${doneIds.has(c.pairId) ? 'bg-emerald-50 border-emerald-500 text-emerald-900' : isUp ? 'bg-amber-50 border-amber-500 text-slate-900 shadow-lg' : 'bg-gradient-to-br from-slate-900 to-teal-900 border-amber-400/60 text-amber-300'}">
+            return `<button data-i="${idx}" class="mf-c h-24 rounded-2xl p-2 font-extrabold text-xs cursor-pointer transition transform hover:scale-102 border flex flex-col items-center justify-center text-center ${doneIds.has(c.pairId) ? 'bg-emerald-50 border-emerald-500 text-emerald-900' : isUp ? 'bg-amber-50 border-amber-500 text-slate-900 shadow-lg' : 'bg-gradient-to-br from-slate-900 to-teal-900 border-amber-400/60 text-amber-300'}">
               ${isUp ? `<span class="text-xs sm:text-sm font-black line-clamp-2">${escapeHtml(c.txt)}</span><span class="text-[10px] opacity-70 mt-1">${escapeHtml(c.sub)}</span>` : '<span class="text-2xl">⚜️</span><span class="text-[10px] mt-1">LẬT THẺ</span>'}
             </button>`;
           }).join('')}
@@ -1404,15 +1404,15 @@ function renderWordScramble(v) {
     const built = pickedIdx.map(pi => tiles[pi].ch).join('');
     v.innerHTML = `
       <div class="space-y-4 max-w-2xl mx-auto">
-        ${arcadeTopBarHtml('🧩', 'Bậc Thầy Xếp Chữ (Anagram Master)', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-indigo-700">${score} PTS</span>`)}
+        ${arcadeTopBarHtml('🧩', 'Bậc Thầy Xếp Chữ (Anagram Master)', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-sky-700">${score} PTS</span>`)}
         <div class="travel-card p-6 text-center space-y-4">
-          <div class="text-xs font-bold text-indigo-600">BẤM CHỌN CÁC VIÊN GẠCH CHỮ CÁI ĐỂ XẾP THÀNH TỪ ĐÚNG (${sess.masteredSet.size + 1}/${sess.total}):</div>
+          <div class="text-xs font-bold text-sky-700">BẤM CHỌN CÁC VIÊN GẠCH CHỮ CÁI ĐỂ XẾP THÀNH TỪ ĐÚNG (${sess.masteredSet.size + 1}/${sess.total}):</div>
           <div class="text-xl font-black text-slate-900">${escapeHtml(curW.meaning)} <span class="text-xs font-mono text-slate-400">${escapeHtml(curW.ipa || '')}</span></div>
-          <div class="min-h-14 p-3 rounded-2xl bg-indigo-50 border-2 border-indigo-300 flex flex-wrap justify-center gap-1.5 font-mono text-lg font-black text-indigo-950">${escapeHtml(built) || '<span class="text-xs text-slate-400 font-sans">Chạm chữ cái bên dưới...</span>'}</div>
+          <div class="min-h-14 p-3 rounded-2xl bg-sky-50 border border-sky-300 flex flex-wrap justify-center gap-1.5 font-mono text-lg font-black text-slate-900">${escapeHtml(built) || '<span class="text-xs text-slate-400 font-sans">Chạm chữ cái bên dưới...</span>'}</div>
           <div class="flex flex-wrap justify-center gap-2">
             ${tiles.map((t, ti) => {
               const used = pickedIdx.includes(ti);
-              return `<button data-ti="${ti}" ${used ? 'disabled' : ''} class="ws-t w-11 h-11 rounded-xl font-mono text-base font-black cursor-pointer border-2 ${used ? 'bg-slate-100 border-slate-200 text-slate-300' : 'bg-white border-indigo-400 text-indigo-900 hover:bg-indigo-600 hover:text-white shadow'}">${escapeHtml(t.ch)}</button>`;
+              return `<button data-ti="${ti}" ${used ? 'disabled' : ''} class="ws-t w-11 h-11 rounded-xl font-mono text-base font-black cursor-pointer border ${used ? 'bg-slate-100 border-slate-200 text-slate-300' : 'bg-white border-sky-400 text-sky-900 hover:bg-sky-600 hover:text-white shadow'}">${escapeHtml(t.ch)}</button>`;
             }).join('')}
           </div>
           <div class="flex justify-center gap-2 pt-2">
@@ -1512,7 +1512,7 @@ function renderSentenceTornado(v) {
         ${arcadeTopBarHtml('🌪️', 'Lốc Xoáy Sắp Xếp Câu (Sentence Tornado)', `<span class="text-sky-700">${score} PTS</span>`)}
         <div class="travel-card p-6 space-y-4 text-center">
           <div class="text-xs font-extrabold text-sky-700">GHÉP CÂU CHỨA TỪ KHÓA (${sess.masteredSet.size + 1}/${sess.total}): <span class="underline">${escapeHtml(curW.word)}</span> (${escapeHtml(curW.meaning)})</div>
-          <div class="min-h-14 p-3.5 rounded-2xl bg-sky-50 border-2 border-sky-300 font-bold text-sm text-slate-900">${escapeHtml(built) || '<span class="text-slate-400 text-xs">Bấm từng từ bên dưới theo đúng trật tự ngữ pháp...</span>'}</div>
+          <div class="min-h-14 p-3.5 rounded-2xl bg-sky-50 border border-sky-300 font-bold text-sm text-slate-900">${escapeHtml(built) || '<span class="text-slate-400 text-xs">Bấm từng từ bên dưới theo đúng trật tự ngữ pháp...</span>'}</div>
           <div class="flex flex-wrap justify-center gap-2">
             ${tokens.map((tk, ti) => `<button data-i="${ti}" ${picked.includes(ti) ? 'disabled' : ''} class="st-t px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer border ${picked.includes(ti) ? 'opacity-30 bg-slate-100' : 'bg-white border-sky-400 hover:bg-sky-600 hover:text-white shadow-sm'}">${escapeHtml(tk.t)}</button>`).join('')}
           </div>
@@ -1553,7 +1553,7 @@ function renderBombDefuse(v) {
   v.innerHTML = `
     <div class="space-y-3 max-w-3xl mx-auto">
       ${arcadeTopBarHtml('💣', 'Gỡ Bom Từ Vựng Đếm Ngược', `<span id="bd-cb" class="text-orange-600">🔥 x0</span><span id="bd-sc" class="text-rose-600">0 PTS</span>`)}
-      <div class="travel-card p-5 bg-slate-950 text-white space-y-4 border-2 border-rose-500">
+      <div class="travel-card p-5 bg-slate-950 text-white space-y-4 border border-rose-500">
         <div class="flex justify-between items-center text-xs font-mono">
           <span class="text-rose-400 font-extrabold">🧨 DÂY CHÁY CHẬM ĐANG ĐẾM NGƯỢC!</span>
           <span id="bd-tm" class="text-amber-300 font-black">10.0s</span>
@@ -1577,7 +1577,7 @@ function renderBombDefuse(v) {
         <div class="text-2xl font-black text-amber-300 font-mono">${escapeHtml(w.word)} <span class="text-xs text-slate-400">${escapeHtml(w.ipa || '')}</span></div>
       </div>
       <div class="grid sm:grid-cols-2 gap-2.5">
-        ${opts.map((o, i) => `<button data-ok="${o.word === w.word ? '1' : '0'}" style="border-color:${wireCols[i]};" class="bd-w p-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border-2 text-left text-xs font-extrabold cursor-pointer">✂️ Dây ${i + 1}: ${escapeHtml(o.meaning)}</button>`).join('')}
+        ${opts.map((o, i) => `<button data-ok="${o.word === w.word ? '1' : '0'}" style="border-color:${wireCols[i]};" class="bd-w p-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border text-left text-xs font-extrabold cursor-pointer">✂️ Dây ${i + 1}: ${escapeHtml(o.meaning)}</button>`).join('')}
       </div>`;
     box.querySelectorAll('.bd-w').forEach(b => b.onclick = () => {
       playLtWordAudioV18(w.word);
@@ -1642,23 +1642,23 @@ function renderMillionaire(v) {
     v.innerHTML = `
       <div class="space-y-4 max-w-4xl mx-auto">
         ${arcadeTopBarHtml('👑', 'Ai Là Triệu Phú Tiếng Anh', `<span class="text-amber-600">Mốc ${stepIdx + 1}/${totalSteps} • 🪙 ${curPrize.toLocaleString('vi-VN')}</span>`)}
-        <div class="rounded-3xl p-6 text-white space-y-5 shadow-2xl border-2 border-amber-400/60" style="background:radial-gradient(circle at top,#1e3a8a,#020617);">
+        <div class="rounded-3xl p-6 text-white space-y-5 shadow-2xl border border-amber-400/60" style="background-color:#0f172a;background:radial-gradient(circle at top,#0369a1,#020617);">
           <div class="flex flex-wrap justify-between items-center gap-2">
             <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">CÂU HỎI ${stepIdx + 1} / ${totalSteps}</span>
             <div class="flex flex-wrap gap-2 text-xs">
-              <button id="ml-50" ${used50 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">50:50</button>
-              <button id="ml-aud" ${usedAud ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">📊 Khán giả</button>
-              <button id="ml-ai" ${usedAi ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">🤖 Tư vấn AI</button>
+              <button id="ml-50" ${used50 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-sky-800 hover:bg-sky-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">50:50</button>
+              <button id="ml-aud" ${usedAud ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-sky-800 hover:bg-sky-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">📊 Khán giả</button>
+              <button id="ml-ai" ${usedAi ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-sky-800 hover:bg-sky-700 border border-amber-300/50 font-extrabold cursor-pointer disabled:opacity-35">🤖 Tư vấn AI</button>
             </div>
           </div>
-          <div class="p-5 rounded-2xl bg-indigo-950/90 border-2 border-amber-400/70 text-center space-y-1">
+          <div class="p-5 rounded-2xl bg-slate-950/90 border border-amber-400/70 text-center space-y-1">
             <div class="text-xs sm:text-sm text-sky-200">Từ tiếng Anh <strong class="font-mono text-lg text-amber-300">"${escapeHtml(curW.word)}"</strong> ${escapeHtml(curW.ipa || '')} mang ý nghĩa chính xác là gì?</div>
           </div>
           ${hintMsg ? `<div class="p-3 rounded-xl bg-amber-400/15 border border-amber-300 text-xs text-amber-200 font-semibold">${escapeHtml(hintMsg)}</div>` : ''}
           <div class="grid sm:grid-cols-2 gap-3">
             ${opts.map((o, i) => hiddenSet.has(i)
               ? `<div class="p-3.5 rounded-2xl border border-slate-800 bg-slate-900/40 text-slate-600 text-xs">-- Đã loại bỏ 50:50 --</div>`
-              : `<button data-i="${i}" class="ml-o p-3.5 rounded-2xl bg-indigo-900/80 hover:bg-amber-400 hover:text-slate-950 border-2 border-sky-400/50 text-left text-xs font-extrabold cursor-pointer transition">💎 ${String.fromCharCode(65 + i)}: ${escapeHtml(o.meaning)}</button>`
+              : `<button data-i="${i}" class="ml-o p-3.5 rounded-2xl bg-slate-900/90 hover:bg-amber-400 hover:text-slate-950 border border-sky-400/50 text-left text-xs font-extrabold cursor-pointer transition">💎 ${String.fromCharCode(65 + i)}: ${escapeHtml(o.meaning)}</button>`
             ).join('')}
           </div>
         </div>
@@ -1723,7 +1723,7 @@ function renderBlitzTf(v) {
     v.innerHTML = `
       <div class="space-y-4 max-w-xl mx-auto">
         ${arcadeTopBarHtml('⚡', 'Đúng Hay Sai Tốc Độ (Blitz)', `<span id="tf-tm" class="text-rose-600">⏱ ${sec}s</span><span class="text-orange-600">🔥 x${combo}</span><span class="text-teal-700">${score} PTS</span>`)}
-        <div class="travel-card p-6 text-center space-y-5 border-2 border-orange-400">
+        <div class="travel-card p-6 text-center space-y-5 border border-orange-400">
           ${sec <= 0 ? `
             <div class="text-4xl">⏱️⚡</div>
             <h2 class="text-xl font-black">Hết giờ! Đã đúng ${sess.masteredSet.size}/${sess.total} từ (${score} PTS)</h2>

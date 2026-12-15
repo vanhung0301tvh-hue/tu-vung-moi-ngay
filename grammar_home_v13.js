@@ -224,20 +224,29 @@
 
   window.rollNewExtraGrammarSet = function (key, count) {
     ensureGrammarV13State();
-    const salt = `${key}_${Date.now()}`;
-    state.grExtraBankSet[key] = buildExtraBankQuestions(salt, count || 25);
-    Object.keys(state.grExtraAnswers).forEach(k => { if (k.startsWith(key + '_')) delete state.grExtraAnswers[k]; });
-    Object.keys(state.grExtraChecked).forEach(k => { if (k.startsWith(key + '_')) delete state.grExtraChecked[k]; });
-    notify(`🎲 Đã rút bộ ${count || 25} câu hỏi mới từ Ngân hàng 180.000+ câu ngữ pháp!`);
+    const fallbackId = (typeof GRAMMAR_LESSONS !== 'undefined' && GRAMMAR_LESSONS.length)
+      ? ((GRAMMAR_LESSONS.find(x => x.id === state.grammarId) || GRAMMAR_LESSONS[0]).id)
+      : 'hub';
+    const kKey = key || (state.grView === 'bank' ? fallbackId : (state.grLessonId ? `ls_${state.grLessonId}` : 'hub'));
+    const nCount = count || 25;
+    const salt = `${kKey}_${Date.now()}`;
+    state.grExtraBankSet[kKey] = buildExtraBankQuestions(salt, nCount);
+    Object.keys(state.grExtraAnswers).forEach(k => { if (k.startsWith(kKey + '_')) delete state.grExtraAnswers[k]; });
+    Object.keys(state.grExtraChecked).forEach(k => { if (k.startsWith(kKey + '_')) delete state.grExtraChecked[k]; });
+    notify(`🎲 Đã rút bộ ${nCount} câu hỏi mới từ Ngân hàng 180.000+ câu ngữ pháp!`);
     render();
   };
 
   window.gradeExtraGrammarSet = function (key) {
     ensureGrammarV13State();
-    const list = state.grExtraBankSet[key] || [];
+    const fallbackId = (typeof GRAMMAR_LESSONS !== 'undefined' && GRAMMAR_LESSONS.length)
+      ? ((GRAMMAR_LESSONS.find(x => x.id === state.grammarId) || GRAMMAR_LESSONS[0]).id)
+      : 'hub';
+    const kKey = key || (state.grView === 'bank' ? fallbackId : (state.grLessonId ? `ls_${state.grLessonId}` : 'hub'));
+    const list = state.grExtraBankSet[kKey] || [];
     let right = 0;
     list.forEach(item => {
-      const k = `${key}_${item.idx}`;
+      const k = `${kKey}_${item.idx}`;
       state.grExtraChecked[k] = true;
       if (isGrAnswerCorrect(state.grExtraAnswers[k], item.ans)) right++;
     });
@@ -261,13 +270,14 @@
 
       v.innerHTML = `
         <div class="space-y-6">
-          <div class="text-center space-y-2 pt-2">
-            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-extrabold text-emerald-800">
-              📐 LỘ TRÌNH NGỮ PHÁP TOÀN DIỆN • ${paths.length} LỘ TRÌNH • ${totalLessons} BÀI HỌC • ${totalRealEx.toLocaleString('vi-VN')} BÀI TẬP SÁCH + NGÂN HÀNG 180.000+ CÂU
-            </div>
-            <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 uppercase">LỘ TRÌNH HỌC NGỮ PHÁP</h1>
-            <p class="text-xs sm:text-sm text-slate-500 max-w-2xl mx-auto">Chọn lộ trình phù hợp với trình độ của bạn — đầy đủ lý thuyết, công thức, bài tập trắc nghiệm, điền từ, sửa lỗi, sắp xếp câu và giải thích chi tiết từng câu.</p>
-          </div>
+          ${window.TamnAviation && typeof window.TamnAviation.skyHeaderHtml === 'function'
+            ? window.TamnAviation.skyHeaderHtml({
+                kicker: `LỘ TRÌNH NGỮ PHÁP TOÀN DIỆN • ${paths.length} LỘ TRÌNH • ${totalLessons} BÀI HỌC • ${totalRealEx.toLocaleString('vi-VN')} BÀI TẬP SÁCH + 180.000+ CÂU`,
+                title: 'Lộ Trình Học Ngữ Pháp',
+                subtitle: 'Chọn lộ trình phù hợp với trình độ của bạn — đầy đủ lý thuyết, công thức, bài tập trắc nghiệm, điền từ, sửa lỗi, sắp xếp câu và giải thích chi tiết từng câu.',
+                planeVariant: 'paper'
+              })
+            : `<div class="space-y-1.5 pt-2"><div class="tamn-kicker text-[11px] font-extrabold text-teal-800">LỘ TRÌNH NGỮ PHÁP • ${paths.length} LỘ TRÌNH • ${totalLessons} BÀI HỌC</div><h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 uppercase">LỘ TRÌNH HỌC NGỮ PHÁP</h1></div>`}
 
           <!-- Filter Pills -->
           <div class="flex flex-wrap items-center justify-center gap-2">
@@ -326,7 +336,7 @@
           }).join('') : ''}
 
           <!-- Extra 180,000+ Question Bank & 24 Core Grammar Structures Section -->
-          <section class="bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white rounded-3xl p-6 shadow-xl space-y-4">
+          <section class="bg-slate-900 bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white rounded-3xl p-6 shadow-xl space-y-4" data-astryx-media="dark" style="background-color:#0f172a;">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span class="px-3 py-1 rounded-full bg-teal-400/20 border border-teal-400/40 text-teal-200 text-[11px] font-extrabold">🚀 MỞ RỘNG ĐỘC QUYỀN • 180.000+ CÂU HỎI & ĐÁP ÁN</span>
@@ -446,7 +456,7 @@
           <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 flex flex-col md:flex-row gap-5 items-center shadow-sm">
             ${curPath.img ? `<img src="${curPath.img}" alt="${escapeHtml(curPath.n)}" class="w-full md:w-64 h-40 object-cover rounded-2xl shrink-0 bg-slate-50" />` : ''}
             <div class="space-y-2 flex-1">
-              <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-extrabold">${escapeHtml(curPath.grp || 'Lộ trình ngữ pháp')}</span>
+              <div class="tamn-kicker text-[11px] font-extrabold uppercase tracking-wider text-slate-600">${escapeHtml(curPath.grp || 'Lộ trình ngữ pháp')}</div>
               <h1 class="text-2xl font-black text-slate-900">${escapeHtml(curPath.n)}</h1>
               <p class="text-xs sm:text-sm text-slate-600">${escapeHtml(curPath.d || `Lộ trình gồm ${(curPath.ls || []).length} bài học từ cơ bản đến nâng cao kèm bài tập thực hành có đáp án và giải thích tiếng Việt chi tiết.`)}</p>
               <input type="text" value="${escapeHtml(state.grUnitQuery)}" oninput="state.grUnitQuery=this.value;render()" placeholder="🔍 Tìm bài học / Unit trong lộ trình này..." class="w-full max-w-md px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs" />
@@ -503,8 +513,8 @@
 
         <div class="bg-white rounded-3xl border border-slate-200 p-5 space-y-3 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="px-3 py-1 rounded-full bg-teal-50 text-teal-800 text-[11px] font-extrabold">${escapeHtml(curPath.n)} • Bài ${lsIdx + 1}/${lsList.length}</span>
-            ${subInfo ? `<span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">🏆 Đã chấm: ${subInfo.right}/${subInfo.total} câu (${subInfo.pct}% • Band ${subInfo.band})</span>` : ''}
+            <div class="tamn-kicker text-[11px] font-extrabold uppercase tracking-wider text-teal-800">${escapeHtml(curPath.n)} • Bài ${lsIdx + 1}/${lsList.length}</div>
+            ${subInfo ? `<span class="px-3 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-black">🏆 Đã chấm: ${subInfo.right}/${subInfo.total} câu (${subInfo.pct}% • Band ${subInfo.band})</span>` : ''}
           </div>
           <h1 class="text-xl sm:text-2xl font-black text-slate-900">${escapeHtml(ls.n)}</h1>
           ${ls.d ? `<p class="text-xs sm:text-sm text-slate-600">${escapeHtml(ls.d)}</p>` : ''}
@@ -589,7 +599,7 @@
                       </div>` : ''}
                     ${!isMcq && !isArrange && ex.a ? `<div class="text-[11px] text-amber-800 font-semibold">💡 Gợi ý / Từ cần chú ý: <strong>${escapeHtml(ex.a)}</strong></div>` : ''}
                     <div class="flex flex-wrap sm:flex-nowrap gap-2">
-                      <input id="${inpId}" type="text" value="${escapeHtml(userVal)}" oninput='onGrTextInput(${JSON.stringify(exKey)}, this.value)' onkeydown="if(event.key==='Enter'){event.preventDefault();checkSingleGrEx('${exKey}');}" placeholder="Nhập câu trả lời của bạn rồi nhấn Enter hoặc Kiểm tra..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold focus:outline-none focus:border-teal-500" />
+                      <input id="${inpId}" type="text" value="${escapeHtml(userVal)}" oninput='onGrTextInput(${JSON.stringify(exKey)}, this.value)' onkeydown="if(window.isImeKeyEvent&&window.isImeKeyEvent(event))return;if(event.key==='Enter'){event.preventDefault();checkSingleGrEx('${exKey}');}" placeholder="Nhập câu trả lời của bạn rồi nhấn Enter hoặc Kiểm tra..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-semibold focus:outline-none focus:border-teal-500" />
                       <button type="button" onclick="checkSingleGrEx('${exKey}')" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-teal-700 text-white font-extrabold cursor-pointer shrink-0">Kiểm tra</button>
                     </div>
                   `}
@@ -608,8 +618,8 @@
           </div>
         ` : `
           <div class="space-y-3">
-            <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span class="font-bold text-indigo-950">🎲 Bộ câu hỏi mở rộng bổ trợ thêm cho bài <strong>${escapeHtml(ls.n)}</strong>:</span>
+            <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-bold text-slate-900">🎲 Bộ câu hỏi mở rộng bổ trợ thêm cho bài <strong>${escapeHtml(ls.n)}</strong>:</span>
               <div class="flex gap-2">
                 <button onclick="rollNewExtraGrammarSet('${extraKey}',20)" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold cursor-pointer">🎲 Đổi 20 câu khác</button>
                 <button onclick="gradeExtraGrammarSet('${extraKey}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-extrabold cursor-pointer">✅ Chấm bộ mở rộng</button>
@@ -661,75 +671,42 @@
       { nav: 'listening', icon: '🎧', name: 'Luyện Nghe Phim & Video', stat: '1.630+ Cảnh Phim & Video', desc: '77 Phim cắt cảnh 5–20p (A1→C2) • Chép chính tả • Shadowing', grad: 'from-teal-500 to-emerald-600', done: Object.keys(state.completedItems.listening || {}).length },
       { nav: 'speaking', icon: '🗣️', name: 'Luyện Nói Gia Sư AI', stat: '408+ Phòng hội thoại', desc: 'Mic trực tiếp • Sửa phát âm & ngữ pháp từng lượt', grad: 'from-sky-500 to-indigo-600', done: Object.keys(state.completedItems.speaking || {}).length },
       { nav: 'reading', icon: '📚', name: 'Luyện Đọc Toàn Diện', stat: '5.520+ Báo & Đề thi', desc: 'Song ngữ • THPT • A1-A2 • TOEIC • IELTS Split-Pane', grad: 'from-amber-500 to-orange-600', done: Object.keys(state.completedItems.reading || {}).length },
-      { nav: 'writing', icon: '✍️', name: 'Luyện Viết IELTS & Dịch', stat: '540+ Đề + 120 Paraphrase', desc: 'Biểu đồ trực quan • Dịch theo Band • Viết từng đoạn', grad: 'from-purple-500 to-pink-600', done: Object.keys(state.completedItems.writing || {}).length },
+      { nav: 'writing', icon: '✍️', name: 'Luyện Viết IELTS & Dịch', stat: '540+ Đề + 120 Paraphrase', desc: 'Biểu đồ trực quan • Dịch theo Band • Viết từng đoạn', grad: 'from-sky-500 to-cyan-600', done: Object.keys(state.completedItems.writing || {}).length },
       { nav: 'grammar', icon: '📐', name: 'Lộ Trình Ngữ Pháp', stat: '18 Lộ trình • 180.000+ câu', desc: 'Destination B1/B2/C1 • TOEIC • THPT • Giải thích chi tiết', grad: 'from-rose-500 to-red-600', done: Object.keys(state.completedItems.grammar || {}).length },
       { nav: 'vocab', icon: '🌱', name: 'Từ Vựng & Lộ Trình Học Thuật', stat: `${typeof ATLAS_TOPICS !== 'undefined' ? ATLAS_TOPICS.length.toLocaleString('vi-VN') : 1599} Chủ đề (${totalWords.toLocaleString('vi-VN')} từ)`, desc: 'Kho từ vựng chuẩn quốc tế • Phát âm bản xứ • SRS & Sổ từ', grad: 'from-emerald-500 to-cyan-600', done: (state.learnedWords || []).length },
-      { nav: 'exams', icon: '📝', name: 'Thi Thử IELTS • SAT • TOEIC • THPT', stat: `${Array.isArray(window.EXAMS_CATALOG_V19) ? window.EXAMS_CATALOG_V19.length : 124} Đề Tiếng Anh Chuẩn`, desc: 'Giao diện thi Split-Pane • Chế độ Exam & Practice • Chấm Band', grad: 'from-indigo-600 to-teal-600', done: Object.keys(state.exAttemptsMap || {}).length }
+      { nav: 'exams', icon: '📝', name: 'Thi Thử IELTS • SAT • TOEIC • THPT', stat: `${Array.isArray(window.EXAMS_CATALOG_V19) ? window.EXAMS_CATALOG_V19.length : 124} Đề Tiếng Anh Chuẩn`, desc: 'Giao diện thi Split-Pane • Chế độ Exam & Practice • Chấm Band', grad: 'from-sky-600 to-teal-600', done: Object.keys(state.exAttemptsMap || {}).length }
     ];
+
+    const uAv = u ? (typeof resolveUserAvatarUrlV19 === 'function' ? resolveUserAvatarUrlV19(u) : u.avatar) : '';
+    const heroAvatarHtml = `<div class="astryx-avatar" data-size="lg" style="overflow:hidden;">${uAv ? `<img src="${uAv}" alt="${escapeHtml(u.name)}" class="w-full h-full object-cover" />` : (u ? escapeHtml(u.name.slice(0, 1).toUpperCase()) : '✈️')}</div>`;
+    const planTag = u ? (isAdmin() ? 'Admin' : getEffectivePlan() === 'ultra' ? 'Ultra' : getEffectivePlan() === 'pro' ? 'Pro' : 'Free') : 'Khách';
+    const heroHtml = (window.TamnAviation && typeof window.TamnAviation.flightHeroPassHtml === 'function')
+      ? window.TamnAviation.flightHeroPassHtml({
+          origin: 'HAN',
+          dest: state.selectedExam || 'IELTS',
+          callsign: u ? (u.accountCode || 'TAMN-VIP') : 'TAMN-SKY',
+          userName: u ? u.name : 'Khách Du Lịch Học Tập',
+          greeting: u ? `Chào mừng ${u.name} cất cánh cùng IELTS • SAT • TOEIC • THPT` : 'Chinh Phục IELTS • SAT • TOEIC • THPT Mỗi Ngày',
+          subtitle: 'Kho từ vựng 56.000+ từ chuẩn quốc tế • Phòng Thi Thử IELTS/SAT/TOEIC/THPT • Luyện Nghe KhoPhim & Nói AI siêu tốc • Đua Top nhận ULTRA.',
+          streak: u ? (u.streak || 0) : 0,
+          coins: u ? (u.coins || 0) : 0,
+          grindPts: u ? (u.grindPts || 0) : 0,
+          planBadge: planTag,
+          avatarHtml: heroAvatarHtml,
+          ctaHtml: `
+            <button type="button" onclick="go('exams')" class="astryx-button" data-variant="primary" data-size="lg">📝 Thi Thử IELTS • SAT • TOEIC</button>
+            <button type="button" onclick="go('listening')" class="astryx-button" data-variant="secondary" data-size="lg">🎬 Luyện Nghe KhoPhim</button>
+            <button type="button" onclick="go('games')" class="astryx-button" data-variant="secondary" data-size="lg">🎮 Kho Game SRS</button>
+            ${u ? `<button type="button" onclick="go('pricing')" class="astryx-button" data-variant="ghost" data-size="sm">👑 Nâng gói</button>` : `<button type="button" onclick="openAuth('login')" class="astryx-button" data-variant="ghost" data-size="sm">🔐 Đăng nhập</button>`}
+          `,
+          footerHtml: `<div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold"><span>🎯 Mục tiêu: <strong>${escapeHtml(state.selectedExam || 'IELTS')}</strong></span><button type="button" onclick="openHydrogenAiConfigModal()" class="underline font-bold cursor-pointer">${escapeHtml(aiLabel)} ⚙️</button></div>`
+        })
+      : `<div class="rounded-3xl p-6 text-white bg-slate-950" data-astryx-media="dark"><h1 class="text-2xl font-black">Chinh Phục IELTS • SAT • TOEIC • THPT</h1></div>`;
 
     v.innerHTML = `
       <div class="space-y-6">
         ${typeof renderAddHomeScreenCardV19 === 'function' ? renderAddHomeScreenCardV19(false) : ''}
-        <!-- BENTO ROYAL HERO -->
-        <div class="relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white shadow-2xl" style="background:linear-gradient(135deg,#042f2e 0%,#0f766e 48%,#0369a1 100%);">
-          <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full opacity-20 pointer-events-none" style="background:radial-gradient(circle,#fde047,transparent 70%);"></div>
-          <div class="relative z-10 grid lg:grid-cols-12 gap-6 items-center">
-            <div class="lg:col-span-7 space-y-4">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-extrabold border border-white/25">✨ SIÊU NỀN TẢNG HỌC TIẾNG ANH TOÀN DIỆN v19</span>
-                <button onclick="openHydrogenAiConfigModal()" class="px-3 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/50 text-amber-200 text-[11px] font-extrabold cursor-pointer transition">${escapeHtml(aiLabel)} ⚙️</button>
-              </div>
-              <h1 class="text-2xl sm:text-4xl font-black leading-tight tracking-tight">
-                Chinh Phục <span class="text-amber-300">IELTS • SAT • TOEIC • THPT</span> Với Kho Từ Vựng & Đề Thi Thử
-              </h1>
-              <p class="text-xs sm:text-sm text-teal-50/90 leading-relaxed max-w-2xl">
-                Kho từ vựng <strong>56.000+ từ chuẩn quốc tế</strong> • Phòng <strong>Thi Thử IELTS/SAT/TOEIC/THPT</strong> • Mic Luyện Nói AI siêu tốc • Đua Top Biểu Đồ Cột nhận 💎 ULTRA!
-              </p>
-              <div class="flex flex-wrap gap-2.5 pt-1">
-                <button onclick="go('exams')" class="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-xl transition">📝 Thi Thử IELTS • SAT • TOEIC</button>
-                <button onclick="go('listening')" class="px-4 py-3 rounded-2xl bg-white hover:bg-teal-50 text-teal-950 font-black text-xs sm:text-sm cursor-pointer shadow-xl transition">🎬 Luyện Nghe 77 Phim</button>
-                <button onclick="go('games')" class="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white font-extrabold text-xs sm:text-sm cursor-pointer transition">🎮 Kho Game SRS</button>
-              </div>
-            </div>
-
-            <!-- User Passport Card -->
-            <div class="lg:col-span-5 bg-slate-950/45 backdrop-blur-md border border-white/20 rounded-3xl p-5 space-y-3.5">
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                  <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 to-teal-400 text-slate-950 font-black text-lg flex items-center justify-center shrink-0 overflow-hidden shadow-lg">
-                    ${u ? ((typeof resolveUserAvatarUrlV19 === 'function' ? resolveUserAvatarUrlV19(u) : u.avatar) ? `<img src="${typeof resolveUserAvatarUrlV19 === 'function' ? resolveUserAvatarUrlV19(u) : u.avatar}" class="w-full h-full object-cover"/>` : escapeHtml(u.name.slice(0, 1).toUpperCase())) : '✈️'}
-                  </div>
-                  <div class="min-w-0">
-                    <div class="font-black text-sm sm:text-base truncate">${u ? nameWithBadge(u) : 'Khách Du Lịch Học Tập'}</div>
-                    <div class="text-[11px] text-teal-200 font-mono truncate">${u ? `ID: ${u.accountCode} • Gói ${getEffectivePlan().toUpperCase()}` : 'Đăng nhập để đồng bộ tiến độ đa thiết bị'}</div>
-                    ${u && !u.isAdmin && (u.planTier === 'pro' || u.planTier === 'ultra') && Number(u.planExpiresAtMs || 0) > Date.now() && typeof fmtPlanDateTimeVi === 'function' ? `<div class="text-[10px] text-amber-300 font-bold truncate">⏰ Hết hạn: ${fmtPlanDateTimeVi(u.planExpiresAtMs)} (${fmtPlanRemainingVi(u.planExpiresAtMs)})</div>` : ''}
-                  </div>
-                </div>
-                ${u ? `<button onclick="go('pricing')" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-black cursor-pointer shrink-0">👑 Nâng gói</button>` : `<button onclick="openAuth('login')" class="px-3.5 py-2 rounded-xl bg-teal-400 text-slate-950 text-xs font-black cursor-pointer shrink-0">🔐 Đăng nhập</button>`}
-              </div>
-
-              <div class="grid grid-cols-3 gap-2 text-center">
-                <div class="p-2.5 rounded-2xl bg-white/10 border border-white/10">
-                  <div class="text-base sm:text-lg font-black text-amber-300">🔥 ${u ? (u.streak || 1) : 0}</div>
-                  <div class="text-[10px] text-teal-100 font-semibold">Ngày Streak</div>
-                </div>
-                <div class="p-2.5 rounded-2xl bg-white/10 border border-white/10">
-                  <div class="text-base sm:text-lg font-black text-emerald-300">🪙 ${u ? (u.coins || 0).toLocaleString('vi-VN') : 0}</div>
-                  <div class="text-[10px] text-teal-100 font-semibold">Xu Tích Lũy</div>
-                </div>
-                <div class="p-2.5 rounded-2xl bg-white/10 border border-white/10">
-                  <div class="text-base sm:text-lg font-black text-sky-300">⚔️ ${u ? (u.grindPts || 0) : 0}</div>
-                  <div class="text-[10px] text-teal-100 font-semibold">Điểm Đua Top</div>
-                </div>
-              </div>
-
-              <div class="flex items-center justify-between text-[11px] pt-1 text-teal-100">
-                <span>🎯 Kỳ thi mục tiêu: <strong>${escapeHtml(state.selectedExam || 'IELTS')}</strong></span>
-                <button onclick="go('music')" class="underline font-bold text-amber-300 cursor-pointer">🎵 Bật nhạc nền khi học →</button>
-              </div>
-            </div>
-          </div>
-        </div>
+        ${heroHtml}
 
         <!-- 5 READING MASCOT QUICK HUBS -->
         <section class="space-y-3">
@@ -761,7 +738,7 @@
                 </div>
                 <div>
                   <h3 class="font-black text-base text-slate-900 group-hover:text-teal-700 transition">${s.name}</h3>
-                  <p class="text-xs text-slate-500 mt-1 leading-relaxed">${s.desc}</p>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed">${s.desc}</p>
                 </div>
                 <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] font-extrabold">
                   <span class="text-emerald-700">✓ Đã chinh phục: ${s.done}</span>
@@ -773,13 +750,13 @@
 
         <!-- FEATURED 24 HD ARCADE GAMES + TOP 3 PODIUM PREVIEW -->
         <div class="grid lg:grid-cols-12 gap-5 items-stretch">
-          <div class="lg:col-span-7 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 flex flex-col justify-between gap-4 shadow-xl">
+          <div class="lg:col-span-7 bg-slate-950 text-white rounded-3xl p-6 flex flex-col justify-between gap-4 shadow-xl" style="background-color:#0b1322;background-image:linear-gradient(135deg,#0b1322 0%,#0f2942 55%,#0c4a6e 100%);">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span class="px-2.5 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-[10px] font-extrabold">🕹️ KHO 24 TRÒ CHƠI TỪ VỰNG ĐỒ HỌA HD MỚI</span>
-                <h3 class="text-xl font-black mt-1">Vừa Chơi Game Đồ Họa Neon Vừa Thuộc Lòng Từ Vựng</h3>
+                <span class="px-2.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-extrabold">🕹️ KHO 24 TRÒ CHƠI TỪ VỰNG ĐỒ HỌA HD MỚI</span>
+                <h3 class="text-xl font-black mt-1">Vừa Chơi Game Học Từ Vựng Vừa Tích Lũy XP</h3>
               </div>
-              <button onclick="go('games')" class="px-4 py-2 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 text-white text-xs font-black cursor-pointer">Mở 24 Game →</button>
+              <button onclick="go('games')" class="px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-black cursor-pointer">Mở 24 Game →</button>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               ${[
@@ -835,9 +812,18 @@
       window._lbAvPulledOnce = true;
       window.syncAvatarsWithCloudV19().finally(() => { setTimeout(() => { window._lbAvPulledOnce = false; }, 8000); });
     }
+    if (state.lbCat && state.lbCat !== state._lastLbCat) {
+      state.lbTab = state.lbCat;
+    } else if (state.lbTab && state.lbTab !== state._lastLbTab) {
+      state.lbCat = state.lbTab;
+    }
     if (!state.lbTab) state.lbTab = 'overall';
+    state.lbCat = state.lbTab;
+    state._lastLbTab = state.lbTab;
+    state._lastLbCat = state.lbCat;
     const realUsers = (state.users || []).filter(u => u && u.status === 'active' && !u.isAdmin);
 
+    const overallRankKey = (u) => (Number(u.streak || 0) * 1e9) + (Number(u.coins || 0) * 1e3) + Number(u.grindPts || 0);
     const scoreOf = (u, tab) => {
       if (tab === 'streak') return u.streak || 0;
       if (tab === 'coins') return u.coins || 0;
@@ -846,6 +832,9 @@
       // overall composite score matching getRankedRealUsers priority
       return (u.streak || 0) * 1000 + (u.coins || 0) + (u.grindPts || 0) * 25;
     };
+    const chartBarVal = (u, tab) => tab === 'overall'
+      ? Math.log10(1 + Math.max(0, overallRankKey(u)))
+      : scoreOf(u, tab);
 
     const shortScoreLabel = (u) => {
       const sc = scoreOf(u, state.lbTab);
@@ -863,6 +852,7 @@
     const top30 = sorted.slice(0, 30);
     const chartBars = sorted.slice(0, 10);
     const maxScore = Math.max(1, ...chartBars.map(u => scoreOf(u, state.lbTab)));
+    const maxBarVal = Math.max(1e-6, ...chartBars.map(u => chartBarVal(u, state.lbTab)));
 
     const me = state.currentUser && !state.currentUser.isAdmin ? state.currentUser : null;
     const myIdx = me ? sorted.findIndex(x => x.id === me.id) : -1;
@@ -889,7 +879,7 @@
         return {
           tierLabel: '👑 TOP 1',
           subTag: '💎 ULTRA • Web cấp',
-          barGrad: 'linear-gradient(180deg, #fde047 0%, #f59e0b 48%, #b45309 100%)',
+          barGrad: 'linear-gradient(180deg, var(--color-data-3, #fbbf24) 0%, #f59e0b 52%, #b45309 100%)',
           barShadow: '0 10px 28px -4px rgba(245, 158, 11, 0.55)',
           ringCls: 'ring-amber-400',
           pillCls: 'bg-amber-400 text-slate-950',
@@ -900,10 +890,10 @@
         return {
           tierLabel: '🥈 TOP 2',
           subTag: '💎 ULTRA • Web cấp',
-          barGrad: 'linear-gradient(180deg, #f8fafc 0%, #94a3b8 52%, #475569 100%)',
-          barShadow: '0 10px 24px -4px rgba(148, 163, 184, 0.45)',
-          ringCls: 'ring-slate-300',
-          pillCls: 'bg-slate-200 text-slate-900',
+          barGrad: 'linear-gradient(180deg, var(--color-data-1, #38bdf8) 0%, #0284c7 56%, #075985 100%)',
+          barShadow: '0 10px 24px -4px rgba(56, 189, 248, 0.45)',
+          ringCls: 'ring-sky-300',
+          pillCls: 'bg-sky-200 text-slate-950',
           ultraTagCls: 'bg-sky-400/20 text-sky-200 border-sky-300/40'
         };
       }
@@ -911,7 +901,7 @@
         return {
           tierLabel: '🥉 TOP 3',
           subTag: '💎 ULTRA • Web cấp',
-          barGrad: 'linear-gradient(180deg, #fdba74 0%, #ea580c 52%, #9a3412 100%)',
+          barGrad: 'linear-gradient(180deg, var(--color-data-4, #fb923c) 0%, #ea580c 52%, #9a3412 100%)',
           barShadow: '0 10px 22px -4px rgba(234, 88, 12, 0.45)',
           ringCls: 'ring-orange-400',
           pillCls: 'bg-orange-400 text-slate-950',
@@ -921,7 +911,7 @@
       return {
         tierLabel: `#${rank1Based}`,
         subTag: 'Đang bám đuổi',
-        barGrad: 'linear-gradient(180deg, #2dd4bf 0%, #0d9488 55%, #115e59 100%)',
+        barGrad: 'linear-gradient(180deg, var(--color-data-2, #2dd4bf) 0%, #0d9488 55%, #115e59 100%)',
         barShadow: '0 8px 18px -4px rgba(20, 184, 166, 0.35)',
         ringCls: 'ring-teal-400/70',
         pillCls: 'bg-teal-500/30 text-teal-100',
@@ -929,28 +919,30 @@
       };
     };
 
+    const skyDecor = (window.TamnAviation && typeof window.TamnAviation.cloudSvg === 'function')
+      ? `<div class="pointer-events-none absolute right-4 top-3 opacity-25 hidden sm:flex items-center gap-2" aria-hidden="true">${window.TamnAviation.cloudSvg('cumulus')}${window.TamnAviation.planeSvg('jetliner')}</div>`
+      : '';
+
     v.innerHTML = `
       <div class="space-y-6">
         <!-- Header Bảng Xếp Hạng Biểu Đồ Cột + Cơ chế Web cấp Gói ULTRA -->
-        <div class="rounded-3xl p-5 sm:p-7 text-white relative overflow-hidden shadow-2xl" style="background:linear-gradient(135deg,#090d16 0%,#111827 48%,#1e1b4b 100%);">
+        <div class="rounded-3xl p-5 sm:p-7 text-white relative overflow-hidden shadow-2xl bg-slate-950" data-astryx-media="dark" style="background-color:#0b1322;background-image:linear-gradient(135deg,#0b1322 0%,#0f2942 52%,#0369a1 100%);">
+          ${skyDecor}
           <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
             <div class="space-y-2 max-w-2xl">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-extrabold">📊 BIỂU ĐỒ CỘT XẾP HẠNG • CẬP NHẬT THỜI GIAN THỰC</span>
-                <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-extrabold">💎 WEB TỰ CẤP GÓI ULTRA</span>
-              </div>
-              <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Bảng Xếp Hạng Đua Top Nhận Gói ULTRA</h1>
-              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              <div class="tamn-kicker text-[11px] font-extrabold uppercase tracking-wider text-sky-300">📊 BIỂU ĐỒ CỘT XẾP HẠNG • 💎 WEB TỰ CẤP GÓI ULTRA</div>
+              <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">Bảng Xếp Hạng Đua Top Nhận Gói ULTRA</h1>
+              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
                 Hệ thống tự động trao <strong>8 suất Gói 💎 ULTRA miễn phí do Web cấp</strong> trên bảng Tổng hợp gồm:
                 <strong class="text-amber-300">1 giải TOP 1</strong> (Hạng #1),
-                <strong class="text-slate-200">2 giải TOP 2</strong> (Hạng #2–#3) và
+                <strong class="text-sky-200">2 giải TOP 2</strong> (Hạng #2–#3) và
                 <strong class="text-orange-300">5 giải TOP 3</strong> (Hạng #4–#8).
-                <span class="text-rose-300 font-bold">Mất Top = Mất gói ngay lập tức!</span>
+                <span class="text-rose-200 font-bold">Mất Top = Mất gói ngay lập tức!</span>
               </p>
             </div>
             ${me ? `
-              <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 text-xs space-y-1 min-w-56">
-                <div class="text-indigo-200 font-bold uppercase text-[10px]">Vị trí của bạn</div>
+              <div class="bg-slate-900 border border-white/20 rounded-2xl p-4 text-xs space-y-1 min-w-56" style="background-color:#13233a;">
+                <div class="text-sky-200 font-bold uppercase text-[10px]">Vị trí của bạn</div>
                 <div class="flex items-center gap-2">
                   <span class="text-2xl font-black text-amber-300">${myIdx >= 0 ? `Hạng #${myIdx + 1}` : 'Chưa xếp hạng'}</span>
                   ${(me.topRank || 0) > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">💎 ULTRA Web cấp</span>` : ''}
@@ -963,31 +955,31 @@
 
           <!-- Thẻ tổng kết cơ cấu 8 giải ULTRA do Web cấp -->
           <div class="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4">
-            <div class="rounded-2xl bg-amber-400/15 border border-amber-300/35 px-3 py-2.5 flex items-center justify-between gap-2">
+            <div class="rounded-2xl bg-slate-900/90 border border-amber-300/35 px-3 py-2.5 flex items-center justify-between gap-2" style="background-color:#13233a;">
               <div>
                 <div class="text-[11px] font-black text-amber-300">👑 TOP 1 (Quán Quân)</div>
-                <div class="text-[10px] text-amber-100/85">Hạng #1 • Cấp 💎 ULTRA</div>
+                <div class="text-[10px] text-amber-100">Hạng #1 • Cấp 💎 ULTRA</div>
               </div>
               <span class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shrink-0">1 suất</span>
             </div>
-            <div class="rounded-2xl bg-slate-300/15 border border-slate-300/35 px-3 py-2.5 flex items-center justify-between gap-2">
+            <div class="rounded-2xl bg-slate-900/90 border border-sky-300/35 px-3 py-2.5 flex items-center justify-between gap-2" style="background-color:#13233a;">
               <div>
-                <div class="text-[11px] font-black text-slate-100">🥈 TOP 2 (Á Quân)</div>
-                <div class="text-[10px] text-slate-300">Hạng #2, #3 • Cấp 💎 ULTRA</div>
+                <div class="text-[11px] font-black text-sky-200">🥈 TOP 2 (Á Quân)</div>
+                <div class="text-[10px] text-slate-200">Hạng #2, #3 • Cấp 💎 ULTRA</div>
               </div>
-              <span class="px-2.5 py-1 rounded-xl bg-slate-200 text-slate-950 font-black text-xs shrink-0">2 suất</span>
+              <span class="px-2.5 py-1 rounded-xl bg-sky-200 text-slate-950 font-black text-xs shrink-0">2 suất</span>
             </div>
-            <div class="rounded-2xl bg-orange-400/15 border border-orange-300/35 px-3 py-2.5 flex items-center justify-between gap-2">
+            <div class="rounded-2xl bg-slate-900/90 border border-orange-300/35 px-3 py-2.5 flex items-center justify-between gap-2" style="background-color:#13233a;">
               <div>
                 <div class="text-[11px] font-black text-orange-300">🥉 TOP 3 (Quý Quân)</div>
-                <div class="text-[10px] text-orange-100/85">Hạng #4 → #8 • Cấp 💎 ULTRA</div>
+                <div class="text-[10px] text-orange-100">Hạng #4 → #8 • Cấp 💎 ULTRA</div>
               </div>
               <span class="px-2.5 py-1 rounded-xl bg-orange-400 text-slate-950 font-black text-xs shrink-0">5 suất</span>
             </div>
           </div>
 
           <div class="relative z-10 flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/15">
-            ${tabs.map(t => `<button onclick="state.lbTab='${t.id}';render()" class="px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer transition ${state.lbTab === t.id ? 'bg-amber-400 text-slate-950 shadow-lg' : 'bg-white/10 text-white hover:bg-white/20'}">${t.label}</button>`).join('')}
+            ${tabs.map(t => `<button onclick="state.lbTab='${t.id}';state.lbCat='${t.id}';render()" class="px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer transition ${state.lbTab === t.id ? 'bg-amber-400 text-slate-950 shadow-lg' : 'bg-slate-800 text-white hover:bg-slate-700'}">${t.label}</button>`).join('')}
           </div>
         </div>
 
@@ -998,18 +990,18 @@
             <button onclick="openAuth('register')" class="px-5 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer">Đăng ký mở tài khoản đầu tiên</button>
           </div>` : `
           <!-- BIỂU ĐỒ CỘT ĐỨNG TƯƠNG TÁC (VERTICAL COLUMN BAR CHART) -->
-          <div class="rounded-3xl p-4 sm:p-6 text-white shadow-xl border border-slate-800 relative overflow-hidden" style="background:linear-gradient(180deg,#0f172a 0%,#0b1120 100%);">
+          <div class="rounded-3xl p-4 sm:p-6 text-white shadow-xl border border-slate-800 bg-slate-950 relative overflow-hidden" data-astryx-media="dark" style="background-color:#0b1322;background-image:linear-gradient(180deg,#0f172a 0%,#0b1120 100%);">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
-                <h2 class="text-sm sm:text-base font-black flex items-center gap-2">
+                <h2 class="text-sm sm:text-base font-black flex items-center gap-2 text-white">
                   <span>📊 Biểu Đồ Cột Top Học Viên Dẫn Đầu</span>
                   <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-extrabold">8 Cột Đầu = Nhận Gói ULTRA</span>
                 </h2>
-                <p class="text-[11px] text-slate-400">Chiều cao mỗi cột tỷ lệ trực tiếp với điểm tích lũy thực tế — chạm hoặc cuộn ngang trên điện thoại để xem chi tiết từng cột.</p>
+                <p class="text-[11px] text-slate-300">Chiều cao mỗi cột phản ánh thứ hạng thực tế — chạm hoặc cuộn ngang trên điện thoại để xem chi tiết từng cột.</p>
               </div>
               <div class="flex items-center gap-3 text-[11px] font-bold">
                 <span class="inline-flex items-center gap-1 text-amber-300"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span>Top 1 (1)</span>
-                <span class="inline-flex items-center gap-1 text-slate-200"><span class="w-2.5 h-2.5 rounded-xs bg-slate-300 inline-block"></span>Top 2 (2)</span>
+                <span class="inline-flex items-center gap-1 text-sky-200"><span class="w-2.5 h-2.5 rounded-xs bg-sky-300 inline-block"></span>Top 2 (2)</span>
                 <span class="inline-flex items-center gap-1 text-orange-300"><span class="w-2.5 h-2.5 rounded-xs bg-orange-400 inline-block"></span>Top 3 (5)</span>
               </div>
             </div>
@@ -1020,7 +1012,7 @@
                 <div class="pointer-events-none absolute inset-x-2 top-8 bottom-16 flex flex-col justify-between z-0">
                   ${[100, 75, 50, 25, 0].map(pct => `
                     <div class="w-full border-b border-dashed border-white/10 flex items-center">
-                      <span class="text-[9px] font-mono text-slate-500 -mt-3 pr-2">${Math.round((maxScore * pct) / 100).toLocaleString('vi-VN')}</span>
+                      <span class="text-[9px] font-mono text-slate-400 -mt-3 pr-2">${Math.round((maxScore * pct) / 100).toLocaleString('vi-VN')}</span>
                     </div>
                   `).join('')}
                 </div>
@@ -1033,17 +1025,18 @@
                     if (!u) {
                       const slotTier = rankNo === 1 ? '👑 TOP 1' : (rankNo <= 3 ? '🥈 TOP 2' : '🥉 TOP 3');
                       return `
-                        <div class="flex flex-col items-center justify-end h-[300px] opacity-55">
-                          <div class="text-[10px] font-extrabold text-slate-400 mb-1.5">${slotTier}</div>
-                          <div class="w-full max-w-[64px] h-14 rounded-t-2xl border-2 border-dashed border-slate-600 bg-slate-800/40 flex items-center justify-center text-[10px] text-slate-400 font-bold text-center px-1">Còn trống</div>
+                        <div class="flex flex-col items-center justify-end h-[300px] opacity-60">
+                          <div class="text-[10px] font-extrabold text-slate-300 mb-1.5">${slotTier}</div>
+                          <div class="w-full max-w-[64px] h-14 rounded-t-2xl border border-dashed border-slate-500 bg-slate-800 flex items-center justify-center text-[10px] text-slate-300 font-bold text-center px-1">Còn trống</div>
                           <div class="mt-2 text-center">
-                            <div class="text-[11px] font-bold text-slate-400">Hạng #${rankNo}</div>
-                            <div class="text-[9px] text-amber-300/80 font-bold">💎 Chờ cấp ULTRA</div>
+                            <div class="text-[11px] font-bold text-slate-300">Hạng #${rankNo}</div>
+                            <div class="text-[9px] text-amber-300 font-bold">💎 Chờ cấp ULTRA</div>
                           </div>
                         </div>`;
                     }
                     const sc = scoreOf(u, state.lbTab);
-                    const rawPct = maxScore > 0 ? (sc / maxScore) * 100 : 18;
+                    const bVal = chartBarVal(u, state.lbTab);
+                    const rawPct = maxBarVal > 0 ? (bVal / maxBarVal) * 100 : 18;
                     const barHeightPx = Math.round(Math.max(46, Math.min(205, (rawPct / 100) * 205)));
                     const meta = barMetaForPos(rankNo, u);
                     const isMe = me && u.id === me.id;
@@ -1055,7 +1048,7 @@
                           <div class="ring-2 ${meta.ringCls} rounded-full shadow-lg bg-slate-900 relative">
                             ${avatarHtml(u, rankNo === 1 ? 48 : 40)}
                           </div>
-                          <span class="mt-1 px-1.5 py-0.5 rounded-md bg-slate-900/90 border border-white/15 font-mono text-[10px] font-extrabold text-white whitespace-nowrap">${shortScoreLabel(u)}</span>
+                          <span class="mt-1 px-1.5 py-0.5 rounded-md bg-slate-900 border border-white/15 font-mono text-[10px] font-extrabold text-white whitespace-nowrap">${shortScoreLabel(u)}</span>
                         </div>
 
                         <!-- Thân Cột Biểu Đồ (3D Vertical Column) -->

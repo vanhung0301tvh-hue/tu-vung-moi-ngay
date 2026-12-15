@@ -1,0 +1,586 @@
+/* ============================================================================
+ * TIẾNG ANH MỖI NGÀY v23.0 — AIRPLANES & CLOUDS VISUAL MOTIFS (@layer components)
+ * GPU-composited 3-layer cloudscape backdrop, cruising jetliner, flight crest,
+ * cloud-backed hub headers, 2-zone boarding pass hero, JetProgress,
+ * FlightRouteStepper, Radar visualizer, and paper-plane empty states.
+ * ========================================================================== */
+
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@layer components {
+  .tamn-svg-inline {
+    display: inline-block;
+    vertical-align: -0.125em;
+  }
+
+  /* === 1. Layered Atmospheric Cloudscape Backdrop (#tamn-sky-backdrop) === */
+  .tamn-sky-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    max-inline-size: 100vw;
+    background: var(--tamn-sky-wash);
+    transition: opacity var(--duration-exit) var(--ease-exit),
+      visibility var(--duration-exit) var(--ease-exit);
+  }
+
+  .tamn-sky-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .tamn-sky-layer--cirrus {
+    opacity: 0.45;
+  }
+  .tamn-sky-cirrus-a {
+    position: absolute;
+    inset-block-start: 4%;
+    inset-inline-start: 6%;
+    inline-size: clamp(200px, 28vw, 380px);
+    height: auto;
+  }
+  .tamn-sky-cirrus-b {
+    position: absolute;
+    inset-block-start: 14%;
+    inset-inline-end: 8%;
+    inline-size: clamp(180px, 24vw, 340px);
+    height: auto;
+  }
+
+  .tamn-sky-layer--clouds-far {
+    opacity: 0.72;
+    will-change: transform;
+    animation: tamnCloudDriftFar 68s linear infinite alternate;
+  }
+  .tamn-sky-cloud-far-1 {
+    position: absolute;
+    inset-block-start: 10%;
+    inset-inline-start: -2%;
+    inline-size: clamp(210px, 26vw, 360px);
+    height: auto;
+  }
+  .tamn-sky-cloud-far-2 {
+    position: absolute;
+    inset-block-start: 22%;
+    inset-inline-end: 4%;
+    inline-size: clamp(230px, 28vw, 390px);
+    height: auto;
+  }
+
+  .tamn-sky-layer--clouds-near {
+    opacity: 0.88;
+    will-change: transform;
+    animation: tamnCloudDriftNear 48s linear infinite alternate;
+  }
+  .tamn-sky-cloud-near-1 {
+    position: absolute;
+    inset-block-end: 8%;
+    inset-inline-start: 4%;
+    inline-size: clamp(240px, 30vw, 420px);
+    height: auto;
+  }
+  .tamn-sky-cloud-near-2 {
+    position: absolute;
+    inset-block-end: 14%;
+    inset-inline-end: -3%;
+    inline-size: clamp(260px, 32vw, 450px);
+    height: auto;
+  }
+
+  .tamn-sky-layer--plane {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    block-size: min(44vh, 340px);
+    overflow: hidden;
+  }
+  .tamn-sky-contrail-svg {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    opacity: 0.8;
+  }
+  .tamn-sky-cruise-jet {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 46px;
+    block-size: 30px;
+    color: var(--color-accent);
+    will-change: transform, offset-distance;
+    offset-path: path('M -40 165 Q 340 42 740 112 T 1500 54');
+    offset-rotate: auto;
+    offset-distance: 0%;
+    animation: tamnJetCruise 28s linear infinite;
+  }
+
+  @keyframes tamnCloudDriftFar {
+    0% { transform: translate3d(-24px, 0, 0); }
+    100% { transform: translate3d(28px, -6px, 0); }
+  }
+  @keyframes tamnCloudDriftNear {
+    0% { transform: translate3d(22px, 0, 0); }
+    100% { transform: translate3d(-30px, 6px, 0); }
+  }
+  @keyframes tamnJetCruise {
+    0% { offset-distance: 0%; opacity: 0; }
+    6% { opacity: 0.85; }
+    92% { opacity: 0.85; }
+    100% { offset-distance: 100%; opacity: 0; }
+  }
+
+  /* Focus Mode (Exam Room & Video Lounge): zero distraction & zero GPU cost */
+  body.tamn-focus-mode #tamn-sky-backdrop {
+    display: none;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: none;
+  }
+  body.tamn-focus-mode #tamn-sky-backdrop * {
+    animation-play-state: paused !important;
+  }
+
+  /* === 2. TopNav Flight Crest (replaces raw emoji TRAVEL pill) === */
+  .tamn-flight-crest {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-block: 2px;
+    padding-inline: 8px;
+    border-radius: var(--radius-full);
+    background: var(--color-accent-muted);
+    color: var(--color-text-accent);
+    border: var(--border-width) solid var(--color-border);
+    font-family: var(--font-family-code);
+    font-size: 10px;
+    font-weight: var(--font-weight-bold);
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .tamn-flight-crest svg {
+    inline-size: 15px;
+    block-size: 15px;
+    flex-shrink: 0;
+  }
+
+  /* === 3. Unified Cloud-Backed Hub Header (TamnAviation.skyHeaderHtml) === */
+  .tamn-sky-header {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    padding: var(--spacing-5);
+    border-radius: var(--radius-container);
+    background: var(--color-background-card);
+    border: var(--border-width) solid var(--color-border);
+    box-shadow: var(--shadow-low);
+    overflow: clip;
+  }
+  .tamn-sky-header__body {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-1-5);
+    min-inline-size: 0;
+    flex: 1 1 280px;
+  }
+  .tamn-kicker {
+    font-family: var(--font-family-code);
+    font-size: var(--text-supporting-size);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-accent);
+  }
+  .tamn-sky-header__title {
+    font-family: var(--font-family-heading);
+    font-size: clamp(1.25rem, 2.2vw, 1.625rem);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.28;
+    letter-spacing: -0.02em;
+    color: var(--color-text-primary);
+  }
+  .tamn-sky-header__subtitle {
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    color: var(--color-text-secondary);
+    max-inline-size: 62ch;
+  }
+  .tamn-sky-header__meta {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+  .tamn-sky-header__art {
+    position: absolute;
+    inset-block-start: -8px;
+    inset-inline-end: 8px;
+    inline-size: 196px;
+    block-size: 112px;
+    pointer-events: none;
+    opacity: 0.72;
+    z-index: 0;
+  }
+  .tamn-sky-header__art .tamn-header-cloud {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    inline-size: 170px;
+    height: auto;
+  }
+  .tamn-sky-header__art .tamn-header-plane {
+    position: absolute;
+    inset-block-start: 14px;
+    inset-inline-end: 26px;
+    inline-size: 56px;
+    height: auto;
+    color: var(--color-accent);
+  }
+
+  /* === 4. Home 2-Zone Boarding-Pass Hero (<= 2 nesting levels) === */
+  .tamn-boarding-pass {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr);
+    border-radius: var(--radius-page);
+    border: var(--border-width) solid var(--color-border);
+    box-shadow: var(--shadow-med);
+    overflow: clip;
+    background: var(--color-background-card);
+  }
+  .tamn-bp-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    padding: clamp(1.25rem, 3vw, 2rem);
+    background-color: #0B2542;
+    background-image: var(--tamn-hero-sky-bg);
+    overflow: hidden;
+    min-inline-size: 0;
+  }
+  .tamn-bp-arc-stage {
+    position: relative;
+    inline-size: 100%;
+    block-size: 96px;
+    margin-block-start: var(--spacing-1);
+    overflow: hidden;
+  }
+  .tamn-bp-arc-svg {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+  .tamn-arc-jet {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 32px;
+    block-size: 22px;
+    color: #FFFFFF;
+    offset-path: path('M 20 76 Q 170 10 330 48');
+    offset-rotate: auto;
+    offset-distance: 68%;
+    animation: tamnArcGlide 11s var(--ease-standard) infinite;
+    will-change: offset-distance, transform;
+  }
+  @keyframes tamnArcGlide {
+    0% { offset-distance: 6%; opacity: 0.25; }
+    12% { opacity: 1; }
+    88% { opacity: 1; }
+    100% { offset-distance: 94%; opacity: 0.25; }
+  }
+
+  .tamn-bp-stub {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    padding: clamp(1.25rem, 2.5vw, 1.75rem);
+    background: var(--color-background-card);
+    border-inline-start: 1px dashed var(--color-border-emphasized);
+    min-inline-size: 0;
+  }
+  .tamn-bp-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-block: var(--border-width) solid var(--color-border);
+    padding-block: var(--spacing-3);
+    gap: var(--spacing-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .tamn-bp-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+  .tamn-bp-stat + .tamn-bp-stat {
+    border-inline-start: var(--border-width) solid var(--color-border);
+    padding-inline-start: var(--spacing-2);
+  }
+
+  @media (max-width: 899px) {
+    .tamn-boarding-pass {
+      grid-template-columns: minmax(0, 1fr);
+      border-radius: var(--radius-container);
+    }
+    .tamn-bp-stub {
+      border-inline-start: 0;
+      border-block-start: 1px dashed var(--color-border-emphasized);
+    }
+  }
+
+  /* === 5. JetProgress (20x20 Swept-Wing Plane Tip + Cloud Waypoints) === */
+  .tamn-jet-progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-1-5);
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .tamn-jet-progress__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    font-size: var(--text-supporting-size);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .tamn-jet-track-wrap {
+    position: relative;
+    padding-block: 8px;
+  }
+  .tamn-jet-track-wrap .astryx-progress-bar-track {
+    block-size: 8px;
+  }
+  .tamn-jet-tip {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: clamp(10px, var(--tamn-progress, 0%), calc(100% - 10px));
+    transform: translate(-50%, -50%);
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--color-accent);
+    background: var(--color-background-surface);
+    border-radius: var(--radius-full);
+    padding: 2px;
+    box-shadow: var(--shadow-low);
+    transition: inset-inline-start var(--duration-medium) var(--ease-standard);
+    pointer-events: none;
+  }
+  .tamn-jet-marks {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    font-size: 11px;
+    color: var(--color-text-secondary);
+  }
+  .tamn-jet-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  /* === 6. FlightRouteStepper (Runway + Cloud Milestones + Active Plane) === */
+  .tamn-flight-stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    overflow-x: auto;
+    max-inline-size: 100%;
+    padding-block: var(--spacing-1-5);
+    scrollbar-width: thin;
+  }
+  .tamn-step-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    flex-shrink: 0;
+  }
+  .tamn-step-node {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1-5);
+    padding-block: 6px;
+    padding-inline: 10px;
+    border-radius: var(--radius-full);
+    border: var(--border-width) solid var(--color-border);
+    background: var(--color-background-surface);
+    color: var(--color-text-secondary);
+    font-size: var(--text-supporting-size);
+    font-weight: var(--font-weight-semibold);
+    transition: border-color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .tamn-step-item[data-step-state="done"] .tamn-step-node {
+    border-color: var(--color-border-success);
+    background: var(--color-success-muted);
+    color: var(--color-on-success-muted);
+  }
+  .tamn-step-item[aria-current="step"] .tamn-step-node {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    box-shadow: var(--shadow-low);
+  }
+  .tamn-step-runway {
+    inline-size: 24px;
+    block-size: 2px;
+    border-block-start: 2px dashed var(--color-border-emphasized);
+    flex-shrink: 0;
+  }
+
+  /* === 7. Speaking Radar Visualizer (Aviation Sapphire/Cyan, Zero Purple) === */
+  .tamn-radar-box {
+    position: relative;
+    border-radius: var(--radius-container);
+    border: var(--border-width) solid var(--color-border);
+    background: var(--color-background-surface);
+    padding: var(--spacing-2);
+    overflow: hidden;
+  }
+  .tamn-radar-rings {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.25;
+  }
+  .tamn-radar-canvas {
+    position: relative;
+    z-index: 1;
+    inline-size: 100%;
+    block-size: 44px;
+    border-radius: var(--radius-element);
+    display: block;
+    background: transparent;
+  }
+  .tamn-radar-status {
+    margin-block-start: var(--spacing-1);
+    font-size: var(--text-supporting-size);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-secondary);
+  }
+
+  /* === 8. Empty State Flight Illustration === */
+  .tamn-empty-flight {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: var(--spacing-2);
+    padding-block: var(--spacing-8);
+    padding-inline: var(--spacing-4);
+    border-radius: var(--radius-container);
+    border: var(--border-width) dashed var(--color-border-emphasized);
+    background: var(--color-background-surface);
+  }
+  .tamn-empty-flight__art {
+    position: relative;
+    inline-size: 140px;
+    block-size: 104px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tamn-empty-flight__art .tamn-empty-cloud {
+    position: absolute;
+    inset-block-end: 0;
+    inline-size: 136px;
+    height: auto;
+  }
+  .tamn-empty-flight__art .tamn-empty-plane {
+    position: relative;
+    z-index: 1;
+    inline-size: 62px;
+    height: auto;
+    color: var(--color-accent);
+    transform: translateY(-10px);
+  }
+
+  /* === 9. Certificate Flyby Ribbon === */
+  .tamn-cert-flyby {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-2);
+    inline-size: 100%;
+    color: #0064E0;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+  .tamn-cert-flyby__line {
+    flex: 1;
+    max-inline-size: 110px;
+    block-size: 0;
+    border-block-start: 1.5px dashed rgba(0, 100, 224, 0.38);
+  }
+
+  /* === 10. Drawer Sky Crest === */
+  .tamn-drawer-sky-hdr {
+    position: relative;
+    overflow: hidden;
+    background-color: #0B2542;
+    background-image: var(--tamn-hero-sky-bg);
+  }
+  .tamn-drawer-sky-art {
+    position: absolute;
+    inset-block-end: -10px;
+    inset-inline-end: -10px;
+    inline-size: 148px;
+    block-size: 68px;
+    pointer-events: none;
+    opacity: 0.6;
+  }
+
+  /* === 11. Reduced Motion Guarantees === */
+  @media (prefers-reduced-motion: reduce) {
+    .tamn-sky-layer--clouds-far,
+    .tamn-sky-layer--clouds-near,
+    .tamn-sky-cruise-jet,
+    .tamn-arc-jet {
+      animation: none !important;
+      transition: none !important;
+    }
+    .tamn-sky-cruise-jet {
+      offset-distance: 62%;
+      opacity: 0.72;
+    }
+    .tamn-arc-jet {
+      offset-distance: 68%;
+      opacity: 1;
+    }
+  }
+  body.reduce-motion .tamn-sky-layer--clouds-far,
+  body.reduce-motion .tamn-sky-layer--clouds-near,
+  body.reduce-motion .tamn-sky-cruise-jet,
+  body.reduce-motion .tamn-arc-jet {
+    animation: none !important;
+    transition: none !important;
+  }
+  body.reduce-motion .tamn-sky-cruise-jet {
+    offset-distance: 62%;
+    opacity: 0.72;
+  }
+  body.reduce-motion .tamn-arc-jet {
+    offset-distance: 68%;
+    opacity: 1;
+  }
+}

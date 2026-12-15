@@ -22,6 +22,7 @@
       return false;
     }
   }
+  try { window.isLocalSandboxHost = isLocalSandboxHost; } catch {}
 
   function isRevokedBotAccount(obj) {
     if (!obj || typeof obj !== 'object') return false;
@@ -328,11 +329,19 @@
     }
 
     const rankPlan = p => (p === 'ultra' ? 2 : p === 'pro' ? 1 : 0);
-    const bestPlan = bTs > aTs
-      ? (b.planTier || 'free')
+    const getGenuineTier = u => {
+      if (!u) return 'free';
+      if (u.adminGrantedPlan === 'pro' || u.adminGrantedPlan === 'ultra') return u.adminGrantedPlan;
+      if (u.ultraFromTop) return u.basePlanTier || 'free';
+      return u.basePlanTier || u.planTier || 'free';
+    };
+    const aBase = getGenuineTier(a);
+    const bBase = getGenuineTier(b);
+    const bestBasePlan = bTs > aTs
+      ? bBase
       : (aTs > bTs
-        ? (a.planTier || 'free')
-        : (rankPlan(b.planTier) >= rankPlan(a.planTier) ? (b.planTier || 'free') : (a.planTier || 'free')));
+        ? aBase
+        : (rankPlan(bBase) >= rankPlan(aBase) ? bBase : aBase));
 
     const newer = bTs >= aTs ? b : a;
     const older = bTs >= aTs ? a : b;
@@ -340,7 +349,10 @@
     const mergedGrant = Number(newer.planGrantedAtMs ?? older.planGrantedAtMs ?? 0);
     const mergedDurLbl = String(newer.planDurationLabel ?? older.planDurationLabel ?? '');
     const isExpiredNow = mergedExp > 0 && Date.now() >= mergedExp;
-    const finalPlan = isExpiredNow ? 'free' : bestPlan;
+    const finalBasePlan = isExpiredNow ? 'free' : bestBasePlan;
+    const finalAdminGrant = (finalBasePlan === 'pro' || finalBasePlan === 'ultra') ? finalBasePlan : null;
+    const keepTempTopUltra = Boolean(newer.ultraFromTop && finalAdminGrant !== 'ultra' && !isExpiredNow);
+    const finalPlanTier = keepTempTopUltra ? 'ultra' : finalBasePlan;
 
     return {
       ...older,
@@ -349,12 +361,13 @@
       accountCode: String(older.accountCode || newer.accountCode).toUpperCase(),
       password: chosenPw,
       passwordNeedsHydrate: chosenHydrate,
-      planTier: finalPlan,
-      basePlanTier: finalPlan,
-      adminGrantedPlan: (finalPlan === 'pro' || finalPlan === 'ultra') ? finalPlan : null,
-      planGrantedAtMs: finalPlan === 'free' ? 0 : mergedGrant,
-      planExpiresAtMs: finalPlan === 'free' ? 0 : mergedExp,
-      planDurationLabel: finalPlan === 'free' ? '' : mergedDurLbl,
+      planTier: finalPlanTier,
+      basePlanTier: finalBasePlan,
+      adminGrantedPlan: finalAdminGrant,
+      ultraFromTop: keepTempTopUltra,
+      planGrantedAtMs: finalBasePlan === 'free' ? 0 : mergedGrant,
+      planExpiresAtMs: finalBasePlan === 'free' ? 0 : mergedExp,
+      planDurationLabel: finalBasePlan === 'free' ? '' : mergedDurLbl,
       streak: Math.max(Number(a.streak || 0), Number(b.streak || 0)),
       coins: Math.max(Number(a.coins || 0), Number(b.coins || 0)),
       avatar: (b.avatar && (!a.avatar || Number(b.avatarUpdatedAt || 0) >= Number(a.avatarUpdatedAt || 0))) ? b.avatar : (a.avatar || b.avatar || ''),

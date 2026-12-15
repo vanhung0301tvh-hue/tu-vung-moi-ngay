@@ -679,6 +679,17 @@ function materializeReadingItem(item, toeicPartFilter = 'all') {
 // =========================================================================
 // ĐIỀU HƯỚNG & MODAL CHỌN CHẾ ĐỘ (TOEIC PART 5-7 MODAL & IELTS IN-CARD FLIP)
 // =========================================================================
+function ensureToeicModeModalShell() {
+  let modal = document.getElementById('toeic-mode-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'toeic-mode-modal';
+    modal.className = 'hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[2px]';
+    document.body.appendChild(modal);
+  }
+  return modal;
+}
+
 function selectReadingHubCategory(catMode) {
   if (typeof window.requireAuthForLearningV20 === 'function' && !window.requireAuthForLearningV20('kho Luyện Đọc')) return;
   state._userHasInteractedV20 = true;
@@ -690,6 +701,7 @@ function selectReadingHubCategory(catMode) {
   state.rdCollectionFilter = 'ALL';
   state.rdTopicTagFilter = 'ALL';
   state.rdFlippedIeltsId = '';
+  if (catMode === 'toeic') ensureToeicModeModalShell();
   render();
   if (typeof scheduleProgressSave === 'function') scheduleProgressSave();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -701,13 +713,7 @@ function openToeicModeModal(itemId) {
   if (!item) return;
   state.rdToeicModalItem = itemId;
   state.rdToeicPartChoice = state.rdToeicPartChoice || '5';
-  let modal = document.getElementById('toeic-mode-modal');
-  if (!modal) {
-    modal = document.createElement('div');
-    modal.id = 'toeic-mode-modal';
-    modal.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[2px]';
-    document.body.appendChild(modal);
-  }
+  const modal = ensureToeicModeModalShell();
   drawToeicModeModalInner();
   modal.classList.remove('hidden');
 }
@@ -742,7 +748,7 @@ function drawToeicModeModalInner() {
 
       <div class="space-y-2.5">
         <button type="button" onclick="closeModal('toeic-mode-modal');launchReadingItem('${item.id}','step','${p}',0)"
-          class="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 text-left flex items-center gap-3.5 cursor-pointer transition">
+          class="w-full p-4 rounded-2xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 text-left flex items-center gap-3.5 cursor-pointer transition">
           <span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg font-bold shrink-0">📖</span>
           <div>
             <div class="font-extrabold text-sm text-slate-900">Luyện tập</div>
@@ -751,7 +757,7 @@ function drawToeicModeModalInner() {
         </button>
 
         <button type="button" onclick="closeModal('toeic-mode-modal');launchReadingItem('${item.id}','timed','${p}',${timeForPart})"
-          class="w-full p-4 rounded-2xl border-2 border-slate-200 hover:border-sky-500 hover:bg-sky-50/40 text-left flex items-center gap-3.5 cursor-pointer transition">
+          class="w-full p-4 rounded-2xl border border-slate-200 hover:border-sky-500 hover:bg-sky-50/40 text-left flex items-center gap-3.5 cursor-pointer transition">
           <span class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-lg font-bold shrink-0">⏱️</span>
           <div>
             <div class="font-extrabold text-sm text-slate-900">Thi thử</div>
@@ -810,6 +816,7 @@ function printCurrentReadingExam() {
 function renderReadingV13(v) {
   const cat = ensureReadingMegaCatalog();
   const doneMap = state.completedItems.reading || {};
+  ensureToeicModeModalShell();
 
   // -----------------------------------------------------------------------
   // MÀN 1: TRANG CHỦ 5 CỔNG LUYỆN ĐỌC
@@ -826,21 +833,21 @@ function renderReadingV13(v) {
 
     v.innerHTML = `
       <div class="space-y-6">
-        <div class="flex flex-wrap justify-between items-center gap-2">
-          <div>
-            <span class="text-[11px] font-extrabold px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">📚 KHO LUYỆN ĐỌC TOÀN DIỆN • ${totalAll.toLocaleString('vi-VN')} BÀI BÁO & ĐỀ THI</span>
-            <h1 class="text-xl sm:text-2xl font-black text-slate-900 mt-1.5">Chọn Chuyên Mục Luyện Đọc Hiểu</h1>
-          </div>
-          <div class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3.5 py-2 rounded-2xl">
-            ✓ Đã hoàn thành: <strong>${Object.keys(doneMap).length}</strong> bài / đề
-          </div>
-        </div>
+        ${window.TamnAviation && typeof window.TamnAviation.skyHeaderHtml === 'function'
+          ? window.TamnAviation.skyHeaderHtml({
+              kicker: `KHO LUYỆN ĐỌC TOÀN DIỆN • ${totalAll.toLocaleString('vi-VN')} BÀI BÁO & ĐỀ THI`,
+              title: 'Chọn Chuyên Mục Luyện Đọc Hiểu',
+              subtitle: 'Đọc báo song ngữ • THPT Quốc Gia • A1–A2 • TOEIC Part 5–7 • IELTS Reading Split-Pane.',
+              planeVariant: 'cruiser',
+              metaHtml: `<span class="astryx-badge" data-variant="positive">✓ Đã hoàn thành: <strong>${Object.keys(doneMap).length}</strong> bài / đề</span>`
+            })
+          : `<div class="space-y-1"><div class="tamn-kicker text-[11px] font-extrabold text-teal-800">KHO LUYỆN ĐỌC • ${totalAll.toLocaleString('vi-VN')} BÀI</div><h1 class="text-xl sm:text-2xl font-black text-slate-900">Chọn Chuyên Mục Luyện Đọc Hiểu</h1></div>`}
 
         <!-- 5 CỔNG LINH VẬT HỌC TẬP -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           ${cards.map(c => `
             <div onclick="selectReadingHubCategory('${c.key}')"
-              class="rounded-3xl p-5 text-white cursor-pointer shadow-xl hover:-translate-y-1.5 hover:shadow-2xl transition duration-200 flex flex-col justify-between min-h-[340px] relative overflow-hidden border-2 border-white/25"
+              class="rounded-3xl p-5 text-white cursor-pointer shadow-xl hover:-translate-y-1.5 hover:shadow-2xl transition duration-200 flex flex-col justify-between min-h-[340px] relative overflow-hidden border border-white/25"
               style="background:${c.bg};">
               <div class="space-y-2.5 relative z-10">
                 <div class="flex justify-between items-center">
@@ -864,7 +871,7 @@ function renderReadingV13(v) {
         </div>
 
         <!-- Khung AI Tạo Bài Đọc Nhanh -->
-        <form onsubmit="generateAiReadingPassage(event)" class="travel-card p-4 flex flex-wrap gap-2 items-center text-xs border-2 border-orange-300 bg-orange-50/30">
+        <form onsubmit="generateAiReadingPassage(event)" class="travel-card p-4 flex flex-wrap gap-2 items-center text-xs border border-orange-300 bg-orange-50/30">
           <span class="font-extrabold text-orange-800">✨ AI Gemini Hydrogen Tạo Đề Đọc Mới:</span>
           <input id="ai-rd-topic" required placeholder="Nhập chủ đề bất kỳ (VD: Space Tourism, Electric Cars, Ocean Plastic)..." class="flex-1 min-w-52 px-3.5 py-2 rounded-xl bg-white border border-[var(--border)]" />
           <select id="ai-rd-lvl" class="px-3 py-2 rounded-xl bg-white border border-[var(--border)] font-bold">
@@ -979,7 +986,7 @@ function renderReadingV13(v) {
               const isDone = Boolean(doneMap[it.id]);
               return `
                 <div onclick="launchReadingItem('${it.id}','step','all',50)"
-                  class="rounded-2xl p-4 cursor-pointer border-2 transition hover:-translate-y-1 hover:shadow-lg flex flex-col justify-between min-h-[175px] relative overflow-hidden ${isDone ? 'bg-emerald-50 border-emerald-500' : 'bg-[#e6efe9] border-[#c5d8cc] hover:border-emerald-600'}">
+                  class="rounded-2xl p-4 cursor-pointer border transition hover:-translate-y-1 hover:shadow-lg flex flex-col justify-between min-h-[175px] relative overflow-hidden ${isDone ? 'bg-emerald-50 border-emerald-500' : 'bg-[#e6efe9] border-[#c5d8cc] hover:border-emerald-600'}">
                   <div class="flex justify-between items-center">
                     <span class="px-2.5 py-0.5 rounded-md bg-[#2f6f4e] text-white text-[10px] font-black">THPT</span>
                     <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${isDone ? 'bg-emerald-600 text-white' : 'bg-slate-400/35 text-white'}">✓</span>
@@ -996,7 +1003,7 @@ function renderReadingV13(v) {
               const isDone = Boolean(doneMap[it.id]);
               return `
                 <div onclick="openToeicModeModal('${it.id}')"
-                  class="rounded-2xl bg-white border-2 ${isDone ? 'border-emerald-500' : 'border-slate-200 hover:border-sky-500'} overflow-hidden cursor-pointer transition hover:-translate-y-1 hover:shadow-lg flex flex-col">
+                  class="rounded-2xl bg-white border ${isDone ? 'border-emerald-500' : 'border-slate-200 hover:border-sky-500'} overflow-hidden cursor-pointer transition hover:-translate-y-1 hover:shadow-lg flex flex-col">
                   <div class="h-28 relative flex items-center justify-center text-white font-black text-3xl tracking-wider" style="background:linear-gradient(135deg,#00b4d8,#0096c7);">
                     <span>TOEIC</span>
                     <span class="absolute top-2.5 right-2.5 w-5 h-5 rounded-full flex items-center justify-center text-[10px] ${isDone ? 'bg-emerald-500 text-white' : 'bg-black/25 text-white border border-white/60'}">✓</span>
@@ -1013,7 +1020,7 @@ function renderReadingV13(v) {
               const isFlipped = state.rdFlippedIeltsId === it.id;
               if (isFlipped) {
                 return `
-                  <div class="rounded-2xl p-4 bg-slate-800 text-white border-2 border-slate-700 shadow-2xl flex flex-col justify-between min-h-[215px]">
+                  <div class="rounded-2xl p-4 bg-slate-800 text-white border border-slate-700 shadow-2xl flex flex-col justify-between min-h-[215px]">
                     <div class="flex justify-between items-center">
                       <span class="text-[11px] font-bold text-slate-300 truncate pr-2">${escapeHtml(it.title)}</span>
                       <button type="button" onclick="state.rdFlippedIeltsId='';render()" class="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer shrink-0">✕</button>
@@ -1034,7 +1041,7 @@ function renderReadingV13(v) {
               }
               return `
                 <div onclick="state.rdFlippedIeltsId='${it.id}';render()"
-                  class="rounded-2xl bg-white border-2 ${isDone ? 'border-emerald-500' : 'border-slate-200 hover:border-orange-500'} overflow-hidden cursor-pointer transition hover:-translate-y-1 hover:shadow-lg flex flex-col min-h-[215px]">
+                  class="rounded-2xl bg-white border ${isDone ? 'border-emerald-500' : 'border-slate-200 hover:border-orange-500'} overflow-hidden cursor-pointer transition hover:-translate-y-1 hover:shadow-lg flex flex-col min-h-[215px]">
                   <div class="h-32 p-3 relative flex flex-col justify-between text-white" style="background:linear-gradient(135deg,#dc5b3e,#c84b31);">
                     <div class="flex justify-between items-center">
                       <span class="px-2.5 py-0.5 rounded-full bg-white text-sky-800 text-[10px] font-extrabold">• Sát đề thi</span>
@@ -1122,7 +1129,7 @@ function renderReadingV13(v) {
 
             <div class="pt-6 border-t border-slate-100 flex flex-wrap justify-center gap-3">
               <button onclick="state.completedItems.reading['${rd.id}']='done';saveLearningProgressNow();notify('✅ Đã đánh dấu đọc xong bài báo (+10 Xu)!');render()"
-                class="px-8 py-3 rounded-full border-2 font-extrabold text-xs cursor-pointer transition ${isDone ? 'bg-emerald-600 border-emerald-600 text-white shadow' : 'bg-white hover:bg-emerald-50 border-slate-300 text-slate-800'}">
+                class="px-8 py-3 rounded-full border font-extrabold text-xs cursor-pointer transition ${isDone ? 'bg-emerald-600 border-emerald-600 text-white shadow' : 'bg-white hover:bg-emerald-50 border-slate-300 text-slate-800'}">
                 ${isDone ? '✓ Đã đọc xong' : 'Đã đọc xong'}
               </button>
               ${(rd.questions && rd.questions.length) ? `<button onclick="state.rdShowArticleQuiz=true;render()" class="px-6 py-3 rounded-full bg-teal-600 text-white font-extrabold text-xs cursor-pointer">Chuyển sang Bài tập đọc hiểu →</button>` : ''}
@@ -1174,7 +1181,7 @@ function renderReadingV13(v) {
       </div>
 
       ${state.readingGraded ? `
-        <div class="travel-card p-4 bg-emerald-50 border-2 border-emerald-500 flex flex-wrap justify-between items-center gap-3 text-xs">
+        <div class="travel-card p-4 bg-emerald-50 border border-emerald-500 flex flex-wrap justify-between items-center gap-3 text-xs">
           <div>
             <div class="font-extrabold text-emerald-800 uppercase">🏆 KẾT QUẢ BÀI LÀM — ${escapeHtml(rd.title)}</div>
             <div class="text-lg font-black text-slate-900 mt-0.5">Đúng ${correctCount}/${qs.length} câu (${scorePct}%) • Quy đổi IELTS Band ${band} / 9.0</div>

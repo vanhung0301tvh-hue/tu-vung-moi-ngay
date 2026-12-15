@@ -88,6 +88,52 @@ function getTodayKey() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+window.mergeSpeechTranscriptV23 = function mergeSpeechTranscriptV23(prevInput, chunkText, _isFinal) {
+  const prevRaw = Array.isArray(prevInput) ? prevInput.join(' ') : String(prevInput || '');
+  const nextRaw = String(chunkText || '');
+  const prevClean = prevRaw.replace(/\s+/g, ' ').trim();
+  const nextClean = nextRaw.replace(/\s+/g, ' ').trim();
+  if (!nextClean) return prevClean;
+  if (!prevClean) return nextClean;
+
+  const normTok = w => String(w || '').toLowerCase().replace(/^[^a-z0-9'\u00C0-\u024F]+|[^a-z0-9'\u00C0-\u024F]+$/gi, '');
+  const prevWords = prevClean.split(/\s+/).filter(Boolean);
+  const nextWords = nextClean.split(/\s+/).filter(Boolean);
+  const prevNorms = prevWords.map(normTok);
+  const nextNorms = nextWords.map(normTok);
+
+  const prevNonEmpty = prevNorms.filter(Boolean);
+  const nextNonEmpty = nextNorms.filter(Boolean);
+  if (!nextNonEmpty.length) return prevClean;
+  if (!prevNonEmpty.length) return nextClean;
+
+  // Check suffix-of-prev == prefix-of-next word overlap (largest k wins)
+  const maxK = Math.min(prevWords.length, nextWords.length, 24);
+  for (let k = maxK; k >= 1; k--) {
+    let matched = true;
+    for (let j = 0; j < k; j++) {
+      const a = prevNorms[prevWords.length - k + j];
+      const b = nextNorms[j];
+      if (!a || a !== b) { matched = false; break; }
+    }
+    if (matched) {
+      return prevWords.slice(0, prevWords.length - k).concat(nextWords).join(' ').trim();
+    }
+  }
+
+  // Guard against sliding-window repeated tail echo using word boundaries (require >=2 words)
+  if (nextNonEmpty.length >= 2 && nextNonEmpty.length <= 6) {
+    const tailLen = Math.min(prevNonEmpty.length, Math.max(8, nextNonEmpty.length * 2));
+    const tailSeq = ' ' + prevNonEmpty.slice(prevNonEmpty.length - tailLen).join(' ') + ' ';
+    const nextSeq = ' ' + nextNonEmpty.join(' ') + ' ';
+    if (tailSeq.includes(nextSeq)) {
+      return prevClean;
+    }
+  }
+
+  return `${prevClean} ${nextClean}`.trim();
+};
+
 function fmtMmSsRange(s, e) {
   const f = (v) => {
     const sec = Math.max(0, Math.floor(Number(v) || 0));
@@ -416,6 +462,7 @@ function playSoftKeySound(keyStr) {
 }
 
 document.addEventListener('keydown', (e) => {
+  if ((typeof window.isImeKeyEvent === 'function' && window.isImeKeyEvent(e)) || e.isComposing || e.keyCode === 229) return;
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(e.key)) return;
   playSoftKeySound(e.key);
@@ -1098,11 +1145,22 @@ async function syncCloudAll(showToast = false) {
         const localHasRealPw = Boolean(lu.password && !lu.passwordNeedsHydrate);
         const cloudNeedsPw = Boolean(existingSameUser.passwordNeedsHydrate);
 
-        // Preserve highest granted plan unless explicitly changed more recently
+        // Preserve genuine highest granted plan without promoting temporary Top-8 Ultra
         const rankPlan = p => (p === 'ultra' ? 2 : p === 'pro' ? 1 : 0);
-        const bestPlan = lTs > cTs
-          ? (lu.planTier || 'free')
-          : (cTs > lTs ? (existingSameUser.planTier || 'free') : (rankPlan(lu.planTier) >= rankPlan(existingSameUser.planTier) ? lu.planTier : existingSameUser.planTier));
+        const getGenuineTier = u => {
+          if (!u) return 'free';
+          if (u.adminGrantedPlan === 'pro' || u.adminGrantedPlan === 'ultra') return u.adminGrantedPlan;
+          if (u.ultraFromTop) return u.basePlanTier || 'free';
+          return u.basePlanTier || u.planTier || 'free';
+        };
+        const lBase = getGenuineTier(lu);
+        const cBase = getGenuineTier(existingSameUser);
+        const bestBasePlan = lTs > cTs
+          ? lBase
+          : (cTs > lTs ? cBase : (rankPlan(lBase) >= rankPlan(cBase) ? lBase : cBase));
+        const finalAdminGrant = (bestBasePlan === 'pro' || bestBasePlan === 'ultra') ? bestBasePlan : null;
+        const keepTempTop = Boolean(((lTs >= cTs ? lu : existingSameUser).ultraFromTop) && finalAdminGrant !== 'ultra');
+        const finalPlanTier = keepTempTop ? 'ultra' : bestBasePlan;
 
         const merged = {
           ...existingSameUser,
@@ -1110,9 +1168,10 @@ async function syncCloudAll(showToast = false) {
           accountCode: existingSameUser.accountCode,
           password: (cloudNeedsPw && localHasRealPw) ? lu.password : (lTs > cTs ? lu.password : existingSameUser.password),
           passwordNeedsHydrate: (cloudNeedsPw && localHasRealPw) ? false : (lTs > cTs ? false : Boolean(existingSameUser.passwordNeedsHydrate)),
-          planTier: bestPlan,
-          basePlanTier: bestPlan,
-          adminGrantedPlan: (bestPlan === 'pro' || bestPlan === 'ultra') ? bestPlan : null,
+          planTier: finalPlanTier,
+          basePlanTier: bestBasePlan,
+          adminGrantedPlan: finalAdminGrant,
+          ultraFromTop: keepTempTop,
           status: lTs > cTs ? (lu.status || 'active') : (existingSameUser.status || 'active'),
           streak: Math.max(Number(lu.streak || 0), Number(existingSameUser.streak || 0)),
           coins: Math.max(Number(lu.coins || 0), Number(existingSameUser.coins || 0)),
@@ -2090,12 +2149,34 @@ function cleanup() {
       else { try { state.speakingRec.stop(); } catch {} state.speakingRec = null; state.speakingListening = false; }
     }
   }
-  if (state.nav !== 'listening' && (state.pronListening || state.dictateListening || state.pronRec)) {
-    if (typeof window.stopUniversalMicV16 === 'function') window.stopUniversalMicV16('nav');
-    else { try { state.pronRec.stop(); } catch {} state.pronRec = null; state.pronListening = false; }
+  if (state.nav !== 'listening') {
+    if (state.pronListening || state.dictateListening || state.pronRec) {
+      if (typeof window.stopUniversalMicV16 === 'function') window.stopUniversalMicV16('nav');
+      else { try { state.pronRec.stop(); } catch {} state.pronRec = null; state.pronListening = false; }
+    }
+    if (state.lsHlsInstance && typeof state.lsHlsInstance.destroy === 'function') {
+      try { state.lsHlsInstance.destroy(); } catch {}
+      state.lsHlsInstance = null;
+    }
+    if (state.lsPollTimer) {
+      clearInterval(state.lsPollTimer);
+      state.lsPollTimer = null;
+    }
+    if (state.lsSegTimer) {
+      clearInterval(state.lsSegTimer);
+      state.lsSegTimer = null;
+    }
+    if (state._lsAdShieldTimer) {
+      clearInterval(state._lsAdShieldTimer);
+      state._lsAdShieldTimer = null;
+    }
   }
   if (state.nav !== 'exams' && typeof window.cleanupExamRoomV19 === 'function') {
     try { window.cleanupExamRoomV19(); } catch {}
+  }
+  const inFocusView = state.nav === 'lounge' || (state.nav === 'exams' && state.exView === 'room');
+  if (!inFocusView && window.TamnAviation && typeof window.TamnAviation.setFocusMode === 'function') {
+    window.TamnAviation.setFocusMode(false);
   }
 }
 
@@ -2222,7 +2303,13 @@ function render() {
     }, 30);
   }
 
-  if (typeof _uMicV16 !== 'undefined' && (_uMicV16.active || _uMicV16.transcribing) && state._lastRenderedNav === state.nav) {
+  if (
+    state._lastRenderedNav === state.nav &&
+    (
+      (typeof _uMicV16 !== 'undefined' && (_uMicV16.active || _uMicV16.transcribing)) ||
+      (typeof window._sp17 === 'object' && window._sp17 && (window._sp17.recording || window._sp17.processing))
+    )
+  ) {
     syncChromeUi();
     updateAllExerciseMicButtonsSurgicalV16();
     return;
@@ -2436,7 +2523,7 @@ function renderHome(v) {
   v.innerHTML = `
     <div class="space-y-6">
       ${needsWeeklyMandatoryTest() ? `
-        <div class="travel-card p-4 border-2 border-rose-500 bg-rose-50/80 flex flex-wrap justify-between items-center gap-3">
+        <div class="travel-card p-4 border border-rose-500 bg-rose-50/80 flex flex-wrap justify-between items-center gap-3">
           <div class="text-xs space-y-0.5">
             <div class="font-extrabold text-sm text-rose-700">📝 Nhiệm Vụ Bắt Buộc Tuần ${getCurrentWeekKey()} (Gói Thường & Pro không thể bỏ qua)</div>
             <div class="text-slate-700">Hoàn thành bài kiểm tra ôn từ vựng ngắn (8 câu) để mở khóa học tập và game tuần này.</div>
@@ -2444,10 +2531,10 @@ function renderHome(v) {
           <button onclick="go('weekly_quiz')" class="px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-rose-600 hover:bg-rose-700 cursor-pointer shrink-0">✍️ Làm kiểm tra ngay →</button>
         </div>` : ''}
 
-      <section class="boarding-pass p-6 sm:p-7 text-white shadow-xl" style="background:linear-gradient(125deg,#0f172a 0%,#0f766e 55%,#0284c7 100%);">
+      <section class="boarding-pass p-6 sm:p-7 text-white shadow-xl" style="background-color:#0f172a;background:linear-gradient(125deg,#0f172a 0%,#0f766e 55%,#0284c7 100%);">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div class="space-y-3 max-w-2xl">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-white/15 border border-white/25">
+            <div class="tamn-kicker inline-flex items-center gap-2 text-[11px] font-bold text-teal-100">
               <span class="travel-plane">✈️</span>
               <span>HÀNH TRÌNH TIẾNG ANH MỖI NGÀY • ${ATLAS_TOPICS.length} CHỦ ĐỀ • ${totalWords.toLocaleString('vi-VN')}+ TỪ</span>
             </div>
@@ -2508,7 +2595,7 @@ function renderHome(v) {
         </div>
         <div class="grid sm:grid-cols-3 gap-3">
           ${exams.map(ex => `
-            <div onclick="setExamMode('${ex.id}')" class="hover-box travel-card p-4 cursor-pointer border-2 ${state.selectedExam === ex.id ? 'border-teal-500 bg-teal-50/40' : 'border-[var(--border)]'}" style="--tile-c:${ex.col};">
+            <div onclick="setExamMode('${ex.id}')" class="hover-box travel-card p-4 cursor-pointer border ${state.selectedExam === ex.id ? 'border-teal-500 bg-teal-50/40' : 'border-[var(--border)]'}" style="--tile-c:${ex.col};">
               <div class="flex justify-between items-center">
                 <strong class="text-sm">${ex.label}</strong>
                 ${state.selectedExam === ex.id ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-teal-600 text-white">Đang chọn</span>' : ''}
@@ -2630,7 +2717,7 @@ function evaluateWithExamAi({ text, skill, keywords = [], minWords = 40, targetB
 function renderAiScoreCard(res) {
   if (!res) return '';
   return `
-    <div id="ai-score-card-box" class="travel-card p-5 border-2 border-teal-500 bg-teal-50/40 space-y-3 shadow-md">
+    <div id="ai-score-card-box" class="travel-card p-5 border border-[var(--border)] bg-teal-50/30 space-y-3 shadow-md">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
           <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-700">🤖 AI CHẤM ĐIỂM IELTS • ${res.examLabel}</div>
@@ -2758,7 +2845,7 @@ function openListeningModeGuide(vidId) {
     { id: 'quiz', ic: '📝', title: 'Bài tập Nghe hiểu & Từ vựng', desc: 'Làm câu hỏi trắc nghiệm & điền từ kiểm tra mức hiểu bài nghe' }
   ];
   modal.innerHTML = `
-    <div class="bg-white rounded-3xl p-5 sm:p-6 w-full max-w-md space-y-4 shadow-2xl border-2 border-teal-500">
+    <div class="bg-white rounded-3xl p-5 sm:p-6 w-full max-w-md space-y-4 shadow-2xl border border-[var(--border)]">
       <div class="flex justify-between items-start gap-2">
         <div>
           <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${getCefrBadgeClass(vid.cefr || vid.level)}">${escapeHtml(vid.cefr || vid.level)} • ${escapeHtml(vid.category)}</span>
@@ -2935,6 +3022,7 @@ function revealNextDictationHint() {
 }
 
 function onDictationKeyDown(ev) {
+  if ((typeof window.isImeKeyEvent === 'function' && window.isImeKeyEvent(ev)) || ev.isComposing || ev.keyCode === 229) return;
   if (ev.key === 'Enter' && !ev.shiftKey) {
     ev.preventDefault();
     if (state.dictationResult && state.dictationResult.pct >= 85) {
@@ -3023,7 +3111,7 @@ function isMobileBrowserV16() {
 
 function isNonGoogleSpeechBrowserV18() {
   const ua = navigator.userAgent || '';
-  return /\bcoc_coc|coccoc|brave|vivaldi|duckduckgo|ucbrowser|opr\/|opera\b/i.test(ua);
+  return /\bcoc_coc|coccoc|brave|vivaldi|duckduckgo|ucbrowser|opr\/|opera|firefox\b/i.test(ua);
 }
 
 function cleanWhisperTextV18(raw) {
@@ -3044,17 +3132,22 @@ function downsampleBufferTo16kV18(inputFloat32, inputSampleRate) {
   if (!inputFloat32 || !inputFloat32.length) return new Float32Array(0);
   if (inputSampleRate === 16000) return new Float32Array(inputFloat32);
   const ratio = inputSampleRate / 16000;
-  const outLen = Math.max(1, Math.round(inputFloat32.length / ratio));
-  const out = new Float32Array(outLen);
-  for (let i = 0; i < outLen; i++) {
-    const pos = i * ratio;
+  let pos = Number(_uMicV16._resamplePhase) || 0;
+  const prev = Number(_uMicV16._resamplePrevSample) || 0;
+  const estLen = Math.max(0, Math.ceil((inputFloat32.length - pos) / ratio));
+  const out = new Float32Array(estLen);
+  let outIdx = 0;
+  while (pos < inputFloat32.length && outIdx < out.length) {
     const idx = Math.floor(pos);
     const frac = pos - idx;
-    const a = inputFloat32[idx] || 0;
-    const b = inputFloat32[Math.min(inputFloat32.length - 1, idx + 1)] || a;
-    out[i] = a + (b - a) * frac;
+    const a = idx < 0 ? prev : inputFloat32[idx];
+    const b = idx + 1 < inputFloat32.length ? inputFloat32[idx + 1] : inputFloat32[inputFloat32.length - 1];
+    out[outIdx++] = a + (b - a) * frac;
+    pos += ratio;
   }
-  return out;
+  _uMicV16._resamplePhase = pos - inputFloat32.length;
+  _uMicV16._resamplePrevSample = inputFloat32[inputFloat32.length - 1] || 0;
+  return outIdx === out.length ? out : out.slice(0, outIdx);
 }
 
 function concatFloat32BlocksV18(blocks) {
@@ -3137,6 +3230,8 @@ window.prewarmWhisperSttModelV18 = function () {
 
 function stopUniversalMicHardwareOnlyV16() {
   _uMicV16.manualStop = true;
+  _uMicV16._resamplePhase = 0;
+  _uMicV16._resamplePrevSample = 0;
   clearInterval(_uMicV16.secTimer);
   _uMicV16.secTimer = null;
   clearInterval(_uMicV16.liveInferTimer);
@@ -3311,7 +3406,7 @@ async function startLiveStreamingPcmWhisperV18(mode) {
 
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!_uMicV16.audioCtx) _uMicV16.audioCtx = new AC();
-    if (_uMicV16.audioCtx.state === 'suspended') {
+    if (_uMicV16.audioCtx.state !== 'running') {
       await _uMicV16.audioCtx.resume().catch(() => {});
     }
     const ctx = _uMicV16.audioCtx;
@@ -3337,13 +3432,13 @@ async function startLiveStreamingPcmWhisperV18(mode) {
 
       const chunk16k = downsampleBufferTo16kV18(inBuf, ctx.sampleRate);
       _uMicV16.pcmAllBlocks.push(chunk16k);
-      // Chỉ đưa âm thanh thật vào cửa sổ suy luận để không bao giờ bị ảo giác trên khoảng lặng!
-      if (rms > 0.022 || (_uMicV16.hasNewSpeechAudio && _uMicV16.silentFramesCount < 3)) {
+      // Ngưỡng giọng nói nhạy (0.0055) để không cắt mất từ đầu câu và giọng nói nhẹ:
+      if (rms > 0.0055 || (_uMicV16.hasNewSpeechAudio && _uMicV16.silentFramesCount < 3)) {
         _uMicV16.pcmWindowBlocks.push(chunk16k);
         _uMicV16.pcmWindowSamples += chunk16k.length;
       }
 
-      if (rms > 0.022) {
+      if (rms > 0.0055) {
         _uMicV16.hasNewSpeechAudio = true;
         _uMicV16.hasConfirmedRealSpeech = true;
         _uMicV16.silentFramesCount = 0;
@@ -3500,33 +3595,25 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
       _uMicV16.srNetErrCount = 0;
       clearTimeout(_uMicV16.srWatchdogTimer);
 
-      // Ghép thông minh khử trùng lặp tiền tố trên Cốc Cốc/Chrome Android khi continuous=true:
-      const sessionParts = [];
+      // Ghép thông minh qua shared mergeSpeechTranscriptV23 tránh cắt mất từ ngắn ('in India', 'to tomorrow'):
+      let instTxt = '';
       let hasAnyFinal = false;
       for (let i = 0; i < ev.results.length; i++) {
         const resItem = ev.results[i];
         const piece = String((resItem && resItem[0] && resItem[0].transcript) || '').trim();
         if (!piece) continue;
         if (resItem.isFinal) hasAnyFinal = true;
-        if (sessionParts.length > 0) {
-          const prev = sessionParts[sessionParts.length - 1];
-          const pLow = prev.toLowerCase();
-          const cLow = piece.toLowerCase();
-          if (cLow === pLow || cLow.startsWith(pLow + ' ') || cLow.startsWith(pLow)) {
-            sessionParts[sessionParts.length - 1] = piece;
-            continue;
-          }
-          if (!resItem.isFinal && pLow.startsWith(cLow)) {
-            continue;
-          }
-        }
-        sessionParts.push(piece);
+        instTxt = (typeof window.mergeSpeechTranscriptV23 === 'function')
+          ? window.mergeSpeechTranscriptV23(instTxt, piece, resItem.isFinal)
+          : (instTxt ? `${instTxt} ${piece}` : piece);
       }
 
-      const instTxt = sessionParts.join(' ').replace(/\s+/g, ' ').trim();
+      instTxt = instTxt.replace(/\s+/g, ' ').trim();
       _uMicV16.currentInstanceText = instTxt;
       _uMicV16.interimText = instTxt;
-      const fullNow = [_uMicV16.committedText, instTxt].filter(Boolean).join(' ').trim();
+      const fullNow = (typeof window.mergeSpeechTranscriptV23 === 'function')
+        ? window.mergeSpeechTranscriptV23(_uMicV16.committedText, instTxt, hasAnyFinal)
+        : [_uMicV16.committedText, instTxt].filter(Boolean).join(' ').trim();
       if (fullNow && onLiveText) onLiveText(fullNow);
 
       if (autoStopOnFirstUtterance && hasAnyFinal && instTxt) {
@@ -3546,7 +3633,7 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
         return;
       }
       // Chỉ chuyển sang Whisper WASM khi trình duyệt thực sự không hỗ trợ dịch vụ Speech (VD: Cốc Cốc PC không có Google API)
-      if (errCode === 'service-not-allowed' || errCode === 'language-not-supported') {
+      if (errCode === 'service-not-allowed' || errCode === 'language-not-supported' || errCode === 'audio-capture') {
         if (_uMicV16.active && !_uMicV16.manualStop) startLiveStreamingPcmWhisperV18(mode);
         return;
       }
@@ -3562,7 +3649,9 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
       if (!_uMicV16.active || _uMicV16.manualStop || _uMicV16.usingFallbackRecorder) return;
       // Bảo toàn 100% câu vừa nói trước khi nối phiên mới (không bao giờ mất chữ trên Android!)
       if (_uMicV16.currentInstanceText) {
-        _uMicV16.committedText = [_uMicV16.committedText, _uMicV16.currentInstanceText].filter(Boolean).join(' ').trim();
+        _uMicV16.committedText = (typeof window.mergeSpeechTranscriptV23 === 'function')
+          ? window.mergeSpeechTranscriptV23(_uMicV16.committedText, _uMicV16.currentInstanceText, true)
+          : [_uMicV16.committedText, _uMicV16.currentInstanceText].filter(Boolean).join(' ').trim();
         _uMicV16.currentInstanceText = '';
       }
       if (autoStopOnFirstUtterance && _uMicV16.committedText) {
@@ -3580,6 +3669,12 @@ async function startUniversalSpeechSessionV16({ mode, initialText = '', autoStop
 
     try {
       rec.start();
+      clearTimeout(_uMicV16.srWatchdogTimer);
+      _uMicV16.srWatchdogTimer = setTimeout(() => {
+        if (_uMicV16.active && !_uMicV16.manualStop && !_uMicV16.gotAnySrResult && !_uMicV16.usingFallbackRecorder) {
+          startLiveStreamingPcmWhisperV18(mode);
+        }
+      }, 2600);
     } catch {
       startLiveStreamingPcmWhisperV18(mode);
     }
@@ -3912,7 +4007,7 @@ function renderListening(v) {
         <!-- Dán link YouTube tạo bài nghe ngay (giống tạo bài từ YouTube) -->
         ${state.listeningUploadOpen ? `
           <div class="grid md:grid-cols-2 gap-4">
-            <form onsubmit="quickCreateYoutubeListeningLesson(event)" class="travel-card p-4 space-y-2.5 text-xs border-2 border-teal-500 bg-teal-50/30">
+            <form onsubmit="quickCreateYoutubeListeningLesson(event)" class="travel-card p-4 space-y-2.5 text-xs border border-teal-500 bg-teal-50/30">
               <div class="font-extrabold text-sm text-teal-900">📺 Dán Link YouTube → Tạo Bài Nghe 3 Chế Độ Ngay</div>
               <div class="grid sm:grid-cols-3 gap-2">
                 <input id="lnp-yt-quick-url" required placeholder="Dán link video YouTube vào đây..." class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border border-[var(--border)]" />
@@ -4080,6 +4175,10 @@ function renderListening(v) {
               <div class="font-extrabold text-sm">Video đang ẩn để bạn tập trung nghe chép chính tả</div>
               <button onclick="state.listeningHideVideo=false;render();setTimeout(()=>initListeningYoutubePlayerIfNeeded(),80)" class="px-3.5 py-1.5 rounded-xl bg-teal-500 text-slate-950 font-extrabold cursor-pointer">👁 Hiện lại video</button>
             </div>
+          ` : (vid.sourceOrigin === 'khophim_v23' || vid.khophimSlug) ? `
+            <div class="aspect-video rounded-2xl overflow-hidden bg-slate-950">
+              <div id="ls-khophim-player-slot" class="w-full h-full"></div>
+            </div>
           ` : vid.localMediaUrl ? `
             <video controls src="${vid.localMediaUrl}" class="w-full rounded-2xl max-h-72 bg-slate-950"></video>
           ` : vid.youtubeId ? `
@@ -4144,7 +4243,7 @@ function renderListening(v) {
             </div>
 
             ${universalMicLiveStripHtmlV16()}
-            <textarea id="ls-dict-inp" rows="3" onkeydown="onDictationKeyDown(event)" oninput="state.dictationInput=this.value;scheduleProgressSave()" placeholder="Gõ những gì bạn nghe được... (Nhấn Enter để Kiểm tra / sang câu tiếp)" class="w-full p-3.5 rounded-2xl bg-white border-2 border-teal-400 focus:outline-none focus:border-teal-600 font-mono text-sm">${escapeHtml(state.dictationInput)}</textarea>
+            <textarea id="ls-dict-inp" rows="3" onkeydown="onDictationKeyDown(event)" oninput="state.dictationInput=this.value;scheduleProgressSave()" placeholder="Gõ những gì bạn nghe được... (Nhấn Enter để Kiểm tra / sang câu tiếp)" class="w-full p-3.5 rounded-2xl bg-white border border-teal-400 focus:outline-none focus:border-teal-600 font-mono text-sm">${escapeHtml(state.dictationInput)}</textarea>
 
             <div class="flex flex-wrap justify-between items-center gap-2">
               <button onclick="state.dictationInput='';state.dictationResult=null;render();setTimeout(()=>initListeningYoutubePlayerIfNeeded(),60)" class="px-3 py-2 rounded-xl bg-[var(--content)] font-bold cursor-pointer">↺ Xóa làm lại</button>
@@ -4155,7 +4254,7 @@ function renderListening(v) {
             </div>
 
             ${state.dictationResult ? `
-              <div class="p-4 rounded-2xl bg-white border-2 ${state.dictationResult.pct >= 80 ? 'border-emerald-500' : 'border-amber-400'} space-y-2.5">
+              <div class="p-4 rounded-2xl bg-white border ${state.dictationResult.pct >= 80 ? 'border-emerald-500' : 'border-amber-400'} space-y-2.5">
                 <div class="flex flex-wrap justify-between items-center gap-2 font-extrabold">
                   <span class="${state.dictationResult.pct >= 80 ? 'text-emerald-700' : 'text-amber-700'}">
                     ${state.dictationResult.pct >= 85 ? '✅ Chính xác! Nhấn Enter để sang dòng tiếp theo.' : `Đúng ${state.dictationResult.exact}/${state.dictationResult.total} từ${state.dictationResult.missing > 0 ? ` · còn thiếu ${state.dictationResult.missing} từ` : ''}${state.dictationResult.extraCount > 0 ? ` · thừa ${state.dictationResult.extraCount} từ` : ''}`}
@@ -4229,7 +4328,7 @@ function renderListening(v) {
 
               <!-- Chú giải màu & Kết quả chấm phát âm chi tiết nhanh chóng -->
               ${state.pronResult ? `
-                <div class="p-4 rounded-2xl bg-white border-2 border-teal-500 space-y-3">
+                <div class="p-4 rounded-2xl bg-white border border-teal-500 space-y-3">
                   <div class="flex flex-wrap justify-between items-center gap-2">
                     <div>
                       <div class="text-[11px] font-bold text-slate-500">KẾT QUẢ PHÁT ÂM SHADOWING</div>
@@ -4266,7 +4365,7 @@ function renderListening(v) {
                 ${vid.lines.map((l, idx) => {
                   const active = idx === lineIdx;
                   return `
-                    <div onclick="selectListeningLine(${idx}, true)" class="p-3 rounded-2xl border cursor-pointer transition ${active ? 'bg-teal-50 border-2 border-teal-500 shadow-sm' : 'bg-[var(--content)] border-[var(--border)] hover:bg-white'}">
+                    <div onclick="selectListeningLine(${idx}, true)" class="p-3 rounded-2xl border cursor-pointer transition ${active ? 'bg-teal-50 border-teal-500 shadow-sm' : 'bg-[var(--content)] border-[var(--border)] hover:bg-white'}">
                       <div class="flex justify-between items-start gap-2">
                         <div class="space-y-1 min-w-0">
                           <div class="flex items-center gap-2">
@@ -4335,52 +4434,11 @@ function renderListening(v) {
 // =========================================================================
 // 4. HỌC: LUYỆN NÓI TÍCH HỢP AI (408+ CHỦ ĐỀ A1→C2 • GIA SƯ AI SỬA LỖI TỪNG CÂU & LUYỆN ĐỀ IELTS)
 // =========================================================================
-function getActiveSpeakingTopic() {
-  return state.speakingList.find(t => t.id === state.speakingId) || state.speakingList[0] || SPEAKING_TOPICS[0];
-}
-
-function speakCurrentSpeakingSample() {
-  const topic = getActiveSpeakingTopic();
-  if (topic && topic.sample) speak(topic.sample, 'en-US', state.speakingTutorSpeed || 0.94);
-}
-
-function fillCurrentSpeakingSample() {
-  const topic = getActiveSpeakingTopic();
-  if (!topic) return;
-  state.speakingDrafts[topic.id] = topic.sample;
-  state.speakingTranscript = topic.sample;
-  saveLearningProgressNow();
-  render();
-}
-
-function speakSpeakingChatMsg(idx) {
-  const topic = getActiveSpeakingTopic();
-  const msgs = getSpeakingChatMsgs(topic);
-  if (msgs[idx] && msgs[idx].text) speak(msgs[idx].text, 'en-US', state.speakingTutorSpeed || 0.95);
-}
-
-function openSpeakingPracticeRoom(id, defaultMode = null) {
-  if (!window.requireAuthForLearningV20('bài Luyện Nói')) return;
-  state._userHasInteractedV20 = true;
-  state.speakingId = id;
-  state.speakingView = 'practice';
-  if (defaultMode) state.speakingMode = defaultMode;
-  state.speakingTranscript = state.speakingDrafts[id] || '';
-  state.speakingResult = null;
-  state.speakingChatScore = null;
-  state.speakingSettingsOpen = false;
-  scheduleProgressSave();
-  render();
-}
-
-function selectSpeakingTopic(id) {
-  openSpeakingPracticeRoom(id);
-}
-
-function onSpeakingDraftInput(val) {
-  state.speakingTranscript = val;
-  if (state.speakingId) state.speakingDrafts[state.speakingId] = val;
-  scheduleProgressSave();
+// Legacy Speaking v16 pruned; Speaking Cockpit lives in speaking_lnp_v17.js
+function renderSpeaking(v) {
+  if (typeof window.renderSpeaking === 'function' && window.renderSpeaking !== renderSpeaking) {
+    return window.renderSpeaking(v);
+  }
 }
 
 function selectWritingTopic(id) {
@@ -4403,518 +4461,6 @@ function speakCurrentReading() {
   if (rd && rd.paragraphs) speak(rd.paragraphs.map(p => p.en).join(' '), 'en-US', 0.93);
 }
 
-function createCustomSpeakingTutorTopic(e) {
-  e.preventDefault();
-  const title = (document.getElementById('sp-cust-title')?.value || '').trim();
-  const content = (document.getElementById('sp-cust-desc')?.value || '').trim();
-  const cefr = document.getElementById('sp-cust-lvl')?.value || 'B1';
-  if (!title) return;
-  const newTopic = {
-    id: 'sp-custom-' + Date.now(),
-    difficulty: state.speakingList.length + 1,
-    cefr,
-    targetBand: 'Band 6.5–7.5',
-    type: `✨ Chủ đề riêng • ${cefr} • Gia sư AI`,
-    title: `${title}`,
-    img: THEME_IMGS[state.speakingList.length % THEME_IMGS.length],
-    prompt: content || `Let's talk naturally about "${title}". Share your personal experiences, reasons, and examples.`,
-    keywords: title.toLowerCase().split(/\s+/).filter(w => w.length > 2).concat(['experience', 'perspective', 'importantly', 'for instance']),
-    minWords: 25,
-    sample: `Well, regarding ${title}, I personally find it fascinating because it plays a meaningful role in our daily life. For instance, it helps people connect and learn new skills effectively.`,
-    aiStarters: [
-      `Hi there! Today let's chat about "${title}". What comes to your mind first when you think about this topic?`,
-      `That's interesting! Could you share a specific real-life example related to "${title}"?`,
-      `How do you think "${title}" will change in the next five years?`
-    ]
-  };
-  state.speakingList.unshift(newTopic);
-  const saved = loadJson('tamn_custom_speaking_v1', []);
-  saved.unshift(newTopic);
-  saveJson('tamn_custom_speaking_v1', saved);
-  state.speakingCustomModalOpen = false;
-  notify(`✨ Đã tạo phòng nói riêng "${title}" (${cefr}) với Gia sư AI!`);
-  openSpeakingPracticeRoom(newTopic.id, 'ai_chat');
-}
-
-function buildSpeakingTurnCoachAnalysis(userText, topic) {
-  const clean = String(userText || '').trim();
-  const evalRes = evaluateWithExamAi({
-    text: clean,
-    skill: 'speaking',
-    keywords: topic.keywords || [],
-    minWords: 18,
-    targetBand: topic.targetBand || 'Band 6.5'
-  });
-  const isEn = state.speakingFeedbackLang === 'en';
-  const strict = state.speakingTutorStyle === 'strict';
-
-  // Grammar & Naturalness checks
-  const grammarFixes = [];
-  if (!/^[A-Z]/.test(clean)) {
-    grammarFixes.push(isEn ? 'Capitalize the first word of your spoken sentence.' : 'Chú ý mở đầu câu rõ ràng, đầy đủ chủ ngữ – vị ngữ.');
-  }
-  if (/\bi is\b|\bi are\b|\bhe have\b|\bshe have\b|\bpeople is\b/i.test(clean)) {
-    grammarFixes.push(isEn ? 'Subject-verb agreement error detected (e.g., use "I am", "she has", "people are").' : 'Lỗi hòa hợp chủ ngữ – động từ (cần dùng đúng "I am", "she has", "people are").');
-  }
-  if (clean.split(/\s+/).length < 10) {
-    grammarFixes.push(
-      strict
-        ? (isEn ? 'Too short! Examiners cannot award Band 6.5+ for a one-clause answer — add "because" and an example!' : 'Trả lời ngắn quá mức! Nói cụt ngủn thế này vào phòng thi IELTS mất điểm Fluency ngay — phải nối thêm "because..." + ví dụ cụ thể!')
-        : (isEn ? 'Try extending your turn with a reason ("because...") and a short example ("for instance...").' : 'Câu hơi ngắn — hãy mở rộng bằng lý do ("because...") và ví dụ ("for instance...").')
-    );
-  }
-  const kwSuggested = (topic.keywords || ['moreover', 'perspective'])[0] || 'specifically';
-  const upgradedSentence = clean.length > 6
-    ? `Well, from my perspective, ${clean.replace(/[.!?]+$/, '')}, especially when we consider ${kwSuggested} in daily life.`
-    : (topic.sample || `From my point of view, this topic is really important because it shapes our daily habits.`);
-
-  const pronScore = Math.min(98, Math.max(58, Math.round(evalRes.vocabScore * 0.45 + evalRes.formScore * 0.55)));
-  const ipaNotes = getIpaArticulationTips(normWords(clean));
-
-  const nextIdeas = [
-    `Try using "${(topic.keywords || [])[0] || 'furthermore'}" + a personal story from your school or work.`,
-    `Compare how young people vs. older generations view this topic ("On the one hand..., whereas...").`
-  ];
-
-  return {
-    band: evalRes.overallBand,
-    fluency: evalRes.criteriaLabels[0][1],
-    pronBand: evalRes.criteriaLabels[1][1],
-    lexical: evalRes.criteriaLabels[2][1],
-    grammar: evalRes.criteriaLabels[3][1],
-    pronScore,
-    grammarFixes: grammarFixes.length ? grammarFixes : [isEn ? 'Solid sentence structure! Try adding an advanced collocation to reach Band 7.5+.' : 'Cấu trúc câu ổn định! Hãy chèn thêm 1 cụm collocation C1 để bứt lên Band 7.5+.'],
-    upgradedSentence,
-    ipaNotes,
-    nextIdeas
-  };
-}
-
-function toggleSpeakingMic(forChat = false) {
-  const targetMode = forChat ? 'speaking_chat' : 'speaking_cue';
-  if (state.speakingListening || (_uMicV16.active && (_uMicV16.mode === 'speaking_cue' || _uMicV16.mode === 'speaking_chat'))) {
-    window.finishActiveMicAndProcessV16();
-    return;
-  }
-  const curTa = document.getElementById('sp-transcript-ta');
-  const seedText = forChat ? '' : ((curTa ? curTa.value : state.speakingTranscript) || '');
-  startUniversalSpeechSessionV16({
-    mode: targetMode,
-    initialText: seedText,
-    autoStopOnFirstUtterance: Boolean(forChat),
-    onLiveText: (txt) => {
-      if (forChat) {
-        const inp = document.getElementById('sp-chat-inp');
-        if (inp) inp.value = txt;
-      } else {
-        state.speakingTranscript = txt;
-        state.speakingDrafts[state.speakingId] = txt;
-        const ta = document.getElementById('sp-transcript-ta');
-        if (ta) ta.value = txt;
-        scheduleProgressSave();
-      }
-    },
-    onFinalComplete: (txt) => {
-      if (forChat) {
-        if (txt && txt.trim()) sendAiSpeakingTurn(txt.trim());
-        else render();
-      } else {
-        state.speakingTranscript = txt;
-        state.speakingDrafts[state.speakingId] = txt;
-        scheduleProgressSave();
-        notify('✅ Đã ghi nhận bài nói của bạn! Bấm "🤖 AI Chấm Điểm 4 Tiêu Chí IELTS Band" để xem điểm nhé.');
-        render();
-      }
-    }
-  });
-}
-
-async function gradeSpeakingNow() {
-  if (!window.requireAuthForLearningV20('chấm điểm Luyện Nói')) return;
-  state._userHasInteractedV20 = true;
-  // Nếu học viên bấm Chấm điểm ngay khi Micro vẫn đang bật -> tự động chốt câu cuối & tắt Mic trước!
-  if (typeof _uMicV16 !== 'undefined' && (_uMicV16.active || state.speakingListening)) {
-    const flushed = await window.finishActiveMicAndProcessV16(true);
-    if (flushed) state.speakingTranscript = flushed;
-  }
-  const topic = getActiveSpeakingTopic();
-  const ta = document.getElementById('sp-transcript-ta');
-  if (ta && ta.value.trim()) state.speakingTranscript = ta.value;
-  if (!String(state.speakingTranscript || '').trim()) {
-    notify('⚠️ Hãy bấm Micro nói tiếng Anh (hoặc nhập câu trả lời / bấm Xem bài mẫu) trước khi AI chấm nhé!');
-    return;
-  }
-  if (!checkAndConsumeQuota('speaking', 1)) return;
-  state.speakingDrafts[topic.id] = state.speakingTranscript;
-  state.speakingResult = evaluateWithExamAi({
-    text: state.speakingTranscript,
-    skill: 'speaking',
-    keywords: topic.keywords,
-    minWords: topic.minWords || 30,
-    targetBand: topic.targetBand
-  });
-  if (state.currentUser && !isAdmin()) {
-    state.currentUser.coins += 20;
-    state.currentUser.streak += 1;
-    saveUsers();
-    pushSingleUserToCloud(state.currentUser);
-    syncTopRankRewards();
-  }
-  state.completedItems.speaking[topic.id] = state.speakingResult.overallBand;
-  saveLearningProgressNow();
-  notify(`🤖 AI đã chấm IELTS Speaking: ${state.speakingResult.headlineScore}!`);
-  render();
-  setTimeout(() => {
-    const card = document.getElementById('ai-score-card-box');
-    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, 80);
-}
-
-function getSpeakingChatMsgs(topic) {
-  if (!state.speakingChatLog[topic.id]) {
-    const starter = (topic.aiStarters && topic.aiStarters[0]) || `Hello! Let's practice speaking about "${topic.title}". What is your opinion on this?`;
-    state.speakingChatLog[topic.id] = [{ role: 'ai', text: starter }];
-  }
-  return state.speakingChatLog[topic.id];
-}
-
-function sendAiSpeakingTurn(rawText) {
-  const topic = getActiveSpeakingTopic();
-  const txt = (rawText || '').trim();
-  if (!txt) return;
-  const msgs = getSpeakingChatMsgs(topic);
-  const analysis = buildSpeakingTurnCoachAnalysis(txt, topic);
-  msgs.push({ role: 'user', text: txt, analysis });
-
-  const userTurns = msgs.filter(m => m.role === 'user').length;
-  const starters = topic.aiStarters && topic.aiStarters.length ? topic.aiStarters : ['Interesting! Could you elaborate with an example?', 'How does this affect people in your country?'];
-  const kwHit = (topic.keywords || []).filter(k => txt.toLowerCase().includes(k.toLowerCase()));
-  const nextQ = starters[userTurns % starters.length];
-  const strict = state.speakingTutorStyle === 'strict';
-  const lead = kwHit.length
-    ? `Nice job using "${kwHit[0]}"! `
-    : (strict
-        ? `Hmm, your point is clear, but try weaving in stronger vocabulary like "${(topic.keywords || ['moreover'])[userTurns % Math.max(1, (topic.keywords || []).length)]}"! `
-        : `Good point! To sound even more natural, consider using "${(topic.keywords || ['furthermore'])[userTurns % Math.max(1, (topic.keywords || []).length)]}". `);
-  const reply = lead + nextQ;
-  msgs.push({ role: 'ai', text: reply });
-  state.completedItems.speaking[topic.id] = analysis.band;
-  saveLearningProgressNow();
-  speak(reply, 'en-US', state.speakingTutorSpeed || 0.95);
-  render();
-}
-
-function submitSpeakingChatForm(e) {
-  e.preventDefault();
-  const inp = document.getElementById('sp-chat-inp');
-  const txt = (inp?.value || '').trim();
-  if (!txt) return;
-  inp.value = '';
-  sendAiSpeakingTurn(txt);
-}
-
-async function gradeSpeakingChatSession() {
-  if (typeof _uMicV16 !== 'undefined' && (_uMicV16.active || state.speakingListening)) {
-    const flushed = await window.finishActiveMicAndProcessV16(true);
-    if (flushed && flushed.trim()) sendAiSpeakingTurn(flushed.trim());
-  }
-  if (!checkAndConsumeQuota('speaking', 1)) return;
-  const topic = getActiveSpeakingTopic();
-  const allUserText = getSpeakingChatMsgs(topic).filter(m => m.role === 'user').map(m => m.text).join(' ');
-  if (!allUserText.trim()) { notify('⚠️ Hãy trò chuyện ít nhất 1 câu với Gia sư AI trước khi tổng kết!'); return; }
-  state.speakingChatScore = evaluateWithExamAi({ text: allUserText, skill: 'speaking', keywords: topic.keywords, minWords: topic.minWords || 25, targetBand: topic.targetBand });
-  state.completedItems.speaking[topic.id] = state.speakingChatScore.overallBand;
-  saveLearningProgressNow();
-  notify(`🤖 Tổng kết buổi nói với Gia sư AI: ${state.speakingChatScore.headlineScore}!`);
-  render();
-}
-
-function toggleTurnCoachTab(turnKey, tabName) {
-  state.speakingOpenTurnPanel[turnKey] = state.speakingOpenTurnPanel[turnKey] === tabName ? '' : tabName;
-  render();
-}
-
-function renderSpeaking(v) {
-  if (typeof isNonGoogleSpeechBrowserV18 === 'function' && isNonGoogleSpeechBrowserV18() && typeof window.prewarmWhisperSttModelV18 === 'function') {
-    window.prewarmWhisperSttModelV18().catch(() => {});
-  }
-  const cefrs = ['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-  const sortedAll = [...state.speakingList].sort((a, b) => (a.difficulty || 0) - (b.difficulty || 0));
-
-  // MÀN 1: DANH SÁCH CHỦ ĐỀ LUYỆN NÓI 4:3 VỚI GIA SƯ AI
-  if (state.speakingView !== 'practice') {
-    const q = (state.speakingQuery || '').trim().toLowerCase();
-    const filtered = sortedAll.filter(t => {
-      if (state.speakingCefr !== 'ALL' && t.cefr !== state.speakingCefr) return false;
-      if (state.speakingPartFilter !== 'ALL' && !String(t.type || '').includes(state.speakingPartFilter)) return false;
-      if (q && !(t.title + ' ' + t.prompt + ' ' + (t.keywords || []).join(' ')).toLowerCase().includes(q)) return false;
-      return true;
-    });
-
-    const perPage = 16;
-    const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
-    state.speakingPage = Math.max(1, Math.min(totalPages, state.speakingPage || 1));
-    const pageItems = filtered.slice((state.speakingPage - 1) * perPage, state.speakingPage * perPage);
-    const doneCnt = Object.keys(state.completedItems.speaking || {}).length;
-
-    v.innerHTML = `
-      <div class="space-y-4">
-        <div class="travel-card p-4 sm:p-5 flex flex-wrap justify-between items-center gap-3 border-l-4 border-orange-500">
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-200">🗣️ PHÒNG LUYỆN NÓI VỚI GIA SƯ AI • ${sortedAll.length} CHỦ ĐỀ (A1 → C2)</span>
-              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Đã luyện: ${doneCnt} chủ đề</span>
-              ${quotaBadgeHtml('speaking', 'bài Nói')}
-            </div>
-            <h1 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">Danh Sách Bài Luyện Nói & Gia Sư AI Chấm Sửa Ngay Trong Buổi Nói</h1>
-            <p class="text-xs text-slate-600 mt-0.5">Chọn bất kỳ chủ đề nào để trò chuyện 1-1 với Gia sư AI (soi phát âm từng từ, sửa ngữ pháp & gợi ý câu tự nhiên ngay sau mỗi lượt nói) hoặc luyện đề IELTS Speaking Cue Card.</p>
-          </div>
-          <button onclick="state.speakingCustomModalOpen=!state.speakingCustomModalOpen;render()" class="px-4 py-2.5 rounded-full bg-orange-50 hover:bg-orange-100 border-2 border-orange-400 text-orange-800 text-xs font-extrabold cursor-pointer shrink-0">
-            ✨ + Tự tạo chủ đề nói của riêng bạn
-          </button>
-        </div>
-
-        ${state.speakingCustomModalOpen ? `
-          <form onsubmit="createCustomSpeakingTutorTopic(event)" class="travel-card p-4 space-y-2.5 text-xs border-2 border-orange-400 bg-orange-50/30">
-            <div class="font-extrabold text-sm text-orange-900">✨ Tạo Buổi Luyện Nói Theo Chủ Đề Tự Chọn Với Gia Sư AI</div>
-            <div class="grid sm:grid-cols-3 gap-2">
-              <input id="sp-cust-title" required placeholder="Tên chủ đề muốn luyện nói (VD: Job Interview, Ordering Coffee, AI Tech)..." class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border border-[var(--border)]" />
-              <select id="sp-cust-lvl" class="px-3 py-2 rounded-xl bg-white border border-[var(--border)] font-bold">
-                <option value="A1">Level A1</option><option value="A2">Level A2</option><option value="B1" selected>Level B1</option>
-                <option value="B2">Level B2</option><option value="C1">Level C1</option><option value="C2">Level C2</option>
-              </select>
-            </div>
-            <input id="sp-cust-desc" placeholder="Tình huống hoặc câu hỏi cụ thể bạn muốn Gia sư hỏi (tùy chọn)..." class="w-full px-3 py-2 rounded-xl bg-white border border-[var(--border)]" />
-            <button type="submit" class="px-5 py-2 rounded-xl bg-orange-600 text-white font-extrabold cursor-pointer">🎙️ Bắt đầu nói với Gia sư AI →</button>
-          </form>` : ''}
-
-        <!-- Filter Row -->
-        <div class="travel-card p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap gap-1.5 items-center">
-            ${cefrs.map(lv => `
-              <button onclick="state.speakingCefr='${lv}';state.speakingPage=1;render()" class="px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer border ${state.speakingCefr === lv ? 'bg-emerald-600 text-white border-transparent shadow-sm' : 'bg-white border-[var(--border)] hover:border-emerald-500'}">
-                ${lv === 'ALL' ? `Tất cả (${sortedAll.length})` : lv}
-              </button>`).join('')}
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <select onchange="state.speakingPartFilter=this.value;state.speakingPage=1;render()" class="px-3 py-1.5 rounded-xl bg-[var(--content)] border border-[var(--border)] font-bold">
-              <option value="ALL" ${state.speakingPartFilter==='ALL'?'selected':''}>Mọi dạng IELTS</option>
-              <option value="Part 1" ${state.speakingPartFilter==='Part 1'?'selected':''}>IELTS Part 1 (Phỏng vấn)</option>
-              <option value="Part 2" ${state.speakingPartFilter==='Part 2'?'selected':''}>IELTS Part 2 (Cue Card)</option>
-              <option value="Part 3" ${state.speakingPartFilter==='Part 3'?'selected':''}>IELTS Part 3 (Thảo luận)</option>
-            </select>
-            <input id="sp-search-inp" type="text" value="${escapeHtml(state.speakingQuery)}" oninput="state.speakingQuery=this.value;state.speakingPage=1;render()" placeholder="🔍 Tìm trong ${sortedAll.length} chủ đề nói..." class="px-3.5 py-1.5 rounded-xl bg-[var(--content)] focus:bg-white border border-[var(--border)] w-60" />
-          </div>
-        </div>
-
-        <!-- Lưới thẻ 4 cột kiểu sp-lesson-card 4:3 -->
-        <div class="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          ${pageItems.map(t => {
-            const doneBand = state.completedItems.speaking[t.id];
-            return `
-              <div onclick="openSpeakingPracticeRoom('${t.id}')" class="sp-card-lnp ${doneBand ? 'is-completed' : ''}">
-                <div class="relative aspect-[4/3] bg-slate-100 overflow-hidden">
-                  <img src="${t.img}" alt="${escapeHtml(t.title)}" loading="lazy" class="w-full h-full object-cover" />
-                  <span class="absolute bottom-2 left-2 px-3 py-1 rounded-full text-xs font-black shadow ${getCefrBadgeClass(t.cefr)}">${escapeHtml(t.cefr)}</span>
-                  ${doneBand ? `<span class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold shadow">✓ Band ${doneBand}</span>` : ''}
-                </div>
-                <div class="p-3.5 text-center space-y-1 flex-1 flex flex-col justify-between">
-                  <div>
-                    <div class="text-[10px] font-extrabold text-teal-700 uppercase">${escapeHtml(t.type || 'IELTS Speaking')}</div>
-                    <div class="font-extrabold text-sm text-slate-900 mt-0.5 line-clamp-2">${escapeHtml(t.title)}</div>
-                  </div>
-                  <div class="text-[11px] font-bold text-orange-600 pt-1">🎙️ Vào nói với Gia sư AI →</div>
-                </div>
-              </div>`;
-          }).join('')}
-        </div>
-
-        <div class="flex justify-between items-center pt-2 text-xs">
-          <span class="text-slate-500 font-semibold">Hiển thị ${pageItems.length} / ${filtered.length} chủ đề (Trang ${state.speakingPage}/${totalPages})</span>
-          <div class="flex items-center gap-1.5">
-            <button onclick="state.speakingPage=Math.max(1,state.speakingPage-1);render()" ${state.speakingPage<=1?'disabled':''} class="px-3.5 py-1.5 rounded-xl bg-white border border-[var(--border)] font-bold cursor-pointer disabled:opacity-40">← Trước</button>
-            <span class="px-3 py-1.5 rounded-xl bg-teal-50 text-teal-800 font-mono font-extrabold">${state.speakingPage} / ${totalPages}</span>
-            <button onclick="state.speakingPage=Math.min(${totalPages},state.speakingPage+1);render()" ${state.speakingPage>=totalPages?'disabled':''} class="px-3.5 py-1.5 rounded-xl bg-white border border-[var(--border)] font-bold cursor-pointer disabled:opacity-40">Sau →</button>
-          </div>
-        </div>
-      </div>`;
-    return;
-  }
-
-  // MÀN 2: PHÒNG LUYỆN NÓI VỚI GIA SƯ AI & ĐỀ IELTS
-  const topic = getActiveSpeakingTopic();
-  if (state.speakingDrafts[topic.id] !== undefined) state.speakingTranscript = state.speakingDrafts[topic.id];
-  const chatMsgs = getSpeakingChatMsgs(topic);
-
-  v.innerHTML = `
-    <div class="max-w-5xl mx-auto space-y-4">
-      <!-- Header phòng nói + Nút Cài đặt buổi nói -->
-      <div class="travel-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs relative">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <button onclick="state.speakingView='browser';render()" class="px-3 py-2 rounded-xl bg-[var(--content)] hover:bg-teal-50 border border-[var(--border)] font-extrabold cursor-pointer shrink-0">← Danh sách bài</button>
-          <span class="px-2.5 py-1 rounded-full font-black ${getCefrBadgeClass(topic.cefr)}">${escapeHtml(topic.cefr)}</span>
-          <div class="min-w-0">
-            <h1 class="font-black text-base sm:text-lg text-slate-900 truncate">${escapeHtml(topic.title)}</h1>
-            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(topic.type || 'IELTS Speaking')} • Nói tiếng Anh hoặc chêm tiếng Việt đều được — Gia sư sẽ sửa ngay!</div>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="inline-flex p-1 rounded-xl bg-[var(--content)] border border-[var(--border)] gap-1">
-            <button onclick="state.speakingMode='ai_chat';render()" class="px-3 py-1.5 rounded-lg font-extrabold cursor-pointer ${state.speakingMode === 'ai_chat' ? 'bg-[var(--primary)] text-white shadow-sm' : 'text-slate-700'}">💬 Gia sư AI Hội thoại</button>
-            <button onclick="state.speakingMode='prompt';render()" class="px-3 py-1.5 rounded-lg font-extrabold cursor-pointer ${state.speakingMode === 'prompt' ? 'bg-[var(--primary)] text-white shadow-sm' : 'text-slate-700'}">🎯 Đề IELTS & Bài mẫu</button>
-          </div>
-          <button onclick="state.speakingSettingsOpen=!state.speakingSettingsOpen;render()" class="px-3 py-2 rounded-xl bg-white border border-[var(--border)] font-extrabold cursor-pointer">⚙️ Cài đặt buổi nói</button>
-        </div>
-
-        ${state.speakingSettingsOpen ? `
-          <div class="w-full mt-2 p-4 rounded-2xl bg-slate-50 border-2 border-teal-500 grid sm:grid-cols-3 gap-3 text-xs">
-            <div class="space-y-1">
-              <div class="font-extrabold text-slate-700">🌐 Ngôn ngữ nhận xét:</div>
-              <div class="flex gap-1.5">
-                <button onclick="state.speakingFeedbackLang='vi';localStorage.setItem('tamn_sp_fb_lang','vi');render()" class="flex-1 py-1.5 rounded-lg font-bold cursor-pointer border ${state.speakingFeedbackLang==='vi'?'bg-teal-600 text-white border-transparent':'bg-white border-[var(--border)]'}">🇻🇳 Tiếng Việt</button>
-                <button onclick="state.speakingFeedbackLang='en';localStorage.setItem('tamn_sp_fb_lang','en');render()" class="flex-1 py-1.5 rounded-lg font-bold cursor-pointer border ${state.speakingFeedbackLang==='en'?'bg-teal-600 text-white border-transparent':'bg-white border-[var(--border)]'}">🇬🇧 English</button>
-              </div>
-            </div>
-            <div class="space-y-1">
-              <div class="font-extrabold text-slate-700">🎭 Phong cách Gia sư AI:</div>
-              <div class="flex gap-1.5">
-                <button onclick="state.speakingTutorStyle='serious';localStorage.setItem('tamn_sp_style','serious');render()" class="flex-1 py-1.5 rounded-lg font-bold cursor-pointer border ${state.speakingTutorStyle==='serious'?'bg-slate-900 text-white border-transparent':'bg-white border-[var(--border)]'}">🎓 Nghiêm túc</button>
-                <button onclick="state.speakingTutorStyle='strict';localStorage.setItem('tamn_sp_style','strict');render()" class="flex-1 py-1.5 rounded-lg font-bold cursor-pointer border ${state.speakingTutorStyle==='strict'?'bg-orange-600 text-white border-transparent':'bg-white border-[var(--border)]'}">🔥 Thẳng thắn</button>
-              </div>
-            </div>
-            <div class="space-y-1">
-              <div class="font-extrabold text-slate-700">🔊 Tốc độ đọc của Gia sư:</div>
-              <select onchange="state.speakingTutorSpeed=Number(this.value);localStorage.setItem('tamn_sp_speed',this.value)" class="w-full px-3 py-1.5 rounded-lg bg-white border border-[var(--border)] font-bold">
-                ${[0.8, 0.9, 0.95, 1.05, 1.15].map(s => `<option value="${s}" ${state.speakingTutorSpeed===s?'selected':''}>Tốc độ ${s}x</option>`).join('')}
-              </select>
-            </div>
-          </div>` : ''}
-      </div>
-
-      ${state.speakingMode === 'ai_chat' ? `
-        <!-- GIA SƯ AI TRÒ CHUYỆN & CHẤM SỬA TỪNG LƯỢT NÓI -->
-        <div class="travel-card p-4 sm:p-5 space-y-4 text-xs">
-          <div class="p-3 rounded-2xl bg-[var(--content)] border border-[var(--border)] flex flex-wrap justify-between items-center gap-2">
-            <div>
-              <span class="font-extrabold text-teal-900">📌 Đề gợi mở:</span>
-              <span class="text-slate-700 ml-1">${escapeHtml(topic.prompt)}</span>
-            </div>
-            <div class="flex flex-wrap gap-1">
-              ${(topic.keywords || []).slice(0, 5).map(k => `<button onclick="speak('${k.replace(/'/g,"\\'")}')" class="px-2 py-0.5 rounded-full bg-white border border-teal-200 font-mono text-teal-800 cursor-pointer">🔊 ${escapeHtml(k)}</button>`).join('')}
-            </div>
-          </div>
-
-          <!-- Luồng hội thoại có thẻ chấm Band + 3 nút Xem điểm phát âm / Sửa ngữ pháp / Gợi ý ý tưởng -->
-          <div data-scroll-id="sp-tutor-stream" class="space-y-3 max-h-[460px] overflow-y-auto p-3 rounded-2xl bg-slate-50 border border-[var(--border)]">
-            ${chatMsgs.map((m, mi) => {
-              const tKey = `${topic.id}_${mi}`;
-              const openTab = state.speakingOpenTurnPanel[tKey] || '';
-              if (m.role === 'ai') {
-                return `
-                  <div class="flex justify-start">
-                    <div class="max-w-[88%] p-3.5 rounded-2xl rounded-tl-sm bg-white border border-[var(--border)] shadow-sm space-y-2">
-                      <div class="flex items-center justify-between gap-2">
-                        <span class="font-extrabold text-teal-800">🤖 Gia sư AI (${topic.cefr})</span>
-                        <button onclick="speakSpeakingChatMsg(${mi})" class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 font-bold cursor-pointer">🔊 Nghe gia sư đọc</button>
-                      </div>
-                      <div class="text-sm text-slate-900 leading-relaxed">${escapeHtml(m.text)}</div>
-                    </div>
-                  </div>`;
-              }
-              const an = m.analysis || buildSpeakingTurnCoachAnalysis(m.text, topic);
-              return `
-                <div class="space-y-1.5">
-                  <div class="flex justify-end">
-                    <div class="max-w-[88%] px-4 py-3 rounded-2xl rounded-tr-sm bg-[var(--primary)] text-white shadow-sm">
-                      <div class="text-sm font-medium leading-relaxed">${escapeHtml(m.text)}</div>
-                    </div>
-                  </div>
-                  <!-- Thẻ chấm điểm từng câu nói -->
-                  <div class="ml-auto max-w-[90%] p-2.5 rounded-2xl bg-white border border-indigo-200 space-y-2">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white font-black text-xs">Band ${an.band}</span>
-                        <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 text-[10px] font-bold">Trôi chảy ${an.fluency}</span>
-                        <span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 text-[10px] font-bold">Phát âm ${an.pronScore}/100</span>
-                        <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-bold">Từ vựng ${an.lexical}</span>
-                        <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold">Ngữ pháp ${an.grammar}</span>
-                      </div>
-                      <div class="flex flex-wrap gap-1">
-                        <button onclick="toggleTurnCoachTab('${tKey}','pron')" class="px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer border ${openTab==='pron'?'bg-indigo-600 text-white border-transparent':'bg-indigo-50 text-indigo-800 border-indigo-200'}">🎯 Xem điểm phát âm</button>
-                        <button onclick="toggleTurnCoachTab('${tKey}','gram')" class="px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer border ${openTab==='gram'?'bg-indigo-600 text-white border-transparent':'bg-indigo-50 text-indigo-800 border-indigo-200'}">✍️ Sửa ngữ pháp & Tự nhiên hơn</button>
-                        <button onclick="toggleTurnCoachTab('${tKey}','idea')" class="px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer border ${openTab==='idea'?'bg-indigo-600 text-white border-transparent':'bg-indigo-50 text-indigo-800 border-indigo-200'}">💡 Gợi ý ý tưởng</button>
-                      </div>
-                    </div>
-
-                    ${openTab === 'pron' ? `
-                      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                        <div class="font-extrabold text-emerald-800">🎙️ Điểm phát âm: ${an.pronScore}/100</div>
-                        <ul class="list-disc pl-4 space-y-0.5 text-slate-700">${an.ipaNotes.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul>
-                      </div>` : openTab === 'gram' ? `
-                      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                        <div class="font-extrabold text-rose-700">🔍 Nhận xét câu nói của bạn:</div>
-                        <ul class="list-disc pl-4 space-y-0.5 text-slate-700">${an.grammarFixes.map(g => `<li>${escapeHtml(g)}</li>`).join('')}</ul>
-                        <div class="pt-1 border-t border-slate-200 text-emerald-800">
-                          <strong>✨ Cách diễn đạt tự nhiên hơn (Band 7.5+):</strong> "${escapeHtml(an.upgradedSentence)}"
-                          <button onclick="speak('${an.upgradedSentence.replace(/'/g,"\\'")}')" class="ml-1 underline font-bold cursor-pointer">🔊 Nghe</button>
-                        </div>
-                      </div>` : openTab === 'idea' ? `
-                      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                        <div class="font-extrabold text-indigo-800">💡 Hướng trả lời mở rộng cho lượt tiếp theo:</div>
-                        <ul class="list-disc pl-4 space-y-0.5 text-slate-700">${an.nextIdeas.map(id => `<li>${escapeHtml(id)}</li>`).join('')}</ul>
-                      </div>` : ''}
-                  </div>
-                </div>`;
-            }).join('')}
-          </div>
-
-          <!-- Thanh Bấm Mic Nói + Nhập chữ gửi Gia sư -->
-          ${universalMicLiveStripHtmlV16()}
-          <form onsubmit="submitSpeakingChatForm(event)" class="flex flex-wrap items-center gap-2 pt-1">
-            <button id="sp-chat-mic-btn" type="button" onclick="toggleSpeakingMic(true)" class="px-5 py-3 rounded-2xl text-white font-black cursor-pointer shadow-lg" style="background:${state.speakingListening ? '#dc2626' : 'linear-gradient(135deg,#0d9488,#0284c7)'};">
-              ${state.speakingListening ? '⏹ Đang nghe… bấm để gửi' : '🎙️ Bấm để nói với Gia sư'}
-            </button>
-            <input id="sp-chat-inp" placeholder="Hoặc gõ câu tiếng Anh để Gia sư sửa lỗi & hỏi tiếp..." class="flex-1 min-w-52 px-4 py-3 rounded-2xl bg-[var(--content)] focus:bg-white border border-[var(--border)]" />
-            <button type="submit" class="px-5 py-3 rounded-2xl bg-slate-900 text-white font-extrabold cursor-pointer">Gửi</button>
-          </form>
-
-          <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-[var(--border)]">
-            <button onclick="delete state.speakingChatLog['${topic.id}'];state.speakingChatScore=null;render()" class="text-slate-500 underline font-bold cursor-pointer">↺ Bắt đầu lại cuộc hội thoại</button>
-            <button onclick="gradeSpeakingChatSession()" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold cursor-pointer">🏆 Chấm Tổng Kết Cả Buổi Nói (IELTS Band)</button>
-          </div>
-        </div>
-        ${renderAiScoreCard(state.speakingChatScore)}
-      ` : `
-        <!-- CHẾ ĐỘ LUYỆN ĐỀ IELTS SPEAKING CUE CARD & BÀI MẪU (GIỮ NGUYÊN 100% ĐỀ GỐC CỦA BẠN) -->
-        <div class="travel-card p-5 space-y-4 text-xs">
-          <div class="flex flex-wrap justify-between items-center gap-2">
-            <span class="font-extrabold text-teal-800 text-sm">🎯 Đề Thi IELTS Speaking #${topic.difficulty || 1} (${topic.cefr} • ${topic.targetBand || 'Band 6.5+'})</span>
-            ${examTimerBarHtml([1, 2])}
-          </div>
-          <div class="p-4 rounded-2xl bg-[var(--content)] border border-[var(--border)] text-sm font-bold text-slate-900 leading-relaxed">
-            ${escapeHtml(topic.prompt)}
-          </div>
-          <div class="flex flex-wrap gap-1.5 items-center">
-            <span class="font-bold text-slate-500">Từ vựng ăn điểm (${topic.cefr}):</span>
-            ${(topic.keywords || []).map(k => `<button onclick="speak('${k.replace(/'/g,"\\'")}')" class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-mono font-bold cursor-pointer">🔊 ${escapeHtml(k)}</button>`).join('')}
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="speakCurrentSpeakingSample()" class="px-4 py-2.5 rounded-xl bg-sky-600 text-white font-bold cursor-pointer">🔊 Nghe bài mẫu Band cao</button>
-            <button id="sp-mic-btn" onclick="toggleSpeakingMic(false)" class="px-4 py-2.5 rounded-xl font-extrabold text-white cursor-pointer" style="background:${state.speakingListening ? '#dc2626' : '#0d9488'};">${state.speakingListening ? '⏹ Dừng Micro' : '🎙️ Bấm nói bằng Micro'}</button>
-            ${state.speakingAudioUrl ? `<button onclick="playRecordedSpeakingVoiceV16()" class="px-3.5 py-2.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 font-bold cursor-pointer">🎧 Nghe lại giọng bạn</button>` : ''}
-            <button onclick="fillCurrentSpeakingSample()" class="px-3.5 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] font-bold text-sky-800 cursor-pointer">📋 Xem & điền bài mẫu</button>
-          </div>
-          ${universalMicLiveStripHtmlV16()}
-          <textarea id="sp-transcript-ta" rows="5" oninput="onSpeakingDraftInput(this.value)" placeholder="Lời bạn nói qua Micro sẽ tự hiện tại đây (hoặc gõ bài trả lời để AI chấm 4 tiêu chí IELTS Speaking)..." class="w-full p-3.5 rounded-2xl bg-[var(--content)] focus:bg-white border border-[var(--border)] text-xs leading-relaxed">${escapeHtml(state.speakingTranscript)}</textarea>
-          <div class="flex justify-end">
-            <button onclick="gradeSpeakingNow()" class="px-6 py-2.5 rounded-xl bg-[var(--primary)] text-white font-extrabold cursor-pointer shadow">🤖 AI Chấm Điểm 4 Tiêu Chí IELTS Band</button>
-          </div>
-        </div>
-        ${renderAiScoreCard(state.speakingResult)}
-      `}
-    </div>`;
-}
 
 // =========================================================================
 // 5. HỌC: LUYỆN VIẾT (108+ CHỦ ĐỀ SẮP XẾP TĂNG DẦN A1→C2 • THANG ĐIỂM IELTS)
@@ -5014,7 +4560,7 @@ function renderWriting(v) {
         </div>
       </div>
 
-      <form onsubmit="generateAiWritingPrompt(event)" class="travel-card p-4 flex flex-wrap gap-2 items-center text-xs border-2 border-teal-400 bg-teal-50/30">
+      <form onsubmit="generateAiWritingPrompt(event)" class="travel-card p-4 flex flex-wrap gap-2 items-center text-xs border border-teal-400 bg-teal-50/30">
         <span class="font-extrabold text-teal-800">✨ AI Tạo Đề IELTS Writing:</span>
         <input id="ai-wr-topic" required placeholder="Nhập chủ đề muốn viết (VD: Electric Vehicles, Solo Travel, AI Education)..." class="flex-1 min-w-52 px-3 py-2 rounded-xl bg-white border border-[var(--border)]" />
         <select id="ai-wr-cefr" class="px-2.5 py-2 rounded-xl bg-white border border-[var(--border)] font-bold">
@@ -5043,7 +4589,7 @@ function renderWriting(v) {
           </div>
           <div data-scroll-id="wr-list" class="space-y-2 max-h-[600px] overflow-y-auto pr-1">
             ${pageItems.map(w => `
-              <div onclick="selectWritingTopic('${w.id}')" class="hover-box travel-card p-3 cursor-pointer border-2 ${w.id===pr.id?'border-teal-500 bg-teal-50/40':'border-[var(--border)]'}">
+              <div onclick="selectWritingTopic('${w.id}')" class="hover-box travel-card p-3 cursor-pointer border ${w.id===pr.id?'border-teal-500 bg-teal-50/40':'border-[var(--border)]'}">
                 <div class="flex justify-between items-center gap-1"><span class="text-[10px] font-extrabold text-sky-700">${escapeHtml(w.type)}</span>${state.completedItems.writing[w.id]?`<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">✓ Band ${state.completedItems.writing[w.id]}</span>`:''}</div>
                 <div class="font-bold text-xs mt-0.5">${escapeHtml(w.title)}</div>
               </div>`).join('')}
@@ -5489,7 +5035,7 @@ function renderReading(v) {
   v.innerHTML = `
     <div class="space-y-3">
       <!-- Thanh công cụ Sticky phía trên -->
-      <div class="travel-card p-3 flex flex-wrap items-center justify-between gap-2 text-xs border-2 border-teal-500/40">
+      <div class="travel-card p-3 flex flex-wrap items-center justify-between gap-2 text-xs border border-teal-500/40">
         <div class="flex flex-wrap items-center gap-2 min-w-0">
           <button onclick="stopExamTimer(false);hideReadingSelectionPop();state.readingView='browser';render()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-800 cursor-pointer shrink-0">← Thư viện Đọc</button>
           <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black ${getCefrBadgeClass(rd.cefr || 'B2')}">${escapeHtml(rd.cefr || 'B2')}</span>
@@ -5617,7 +5163,7 @@ function renderReading(v) {
               </div>
 
               ${state.readingGraded ? `
-                <div class="p-3 rounded-xl bg-emerald-50 border-2 border-emerald-400 flex flex-wrap justify-between items-center gap-2">
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-400 flex flex-wrap justify-between items-center gap-2">
                   <div>
                     <div class="text-[10px] font-extrabold uppercase text-emerald-700">🎯 KẾT QUẢ CHẤM PHÒNG ĐỌC</div>
                     <div class="text-base font-black text-slate-900">Đúng ${correctCount}/${qs.length} câu (${pct}%) • IELTS Band ${readingBand} / 9.0</div>
@@ -5636,7 +5182,7 @@ function renderReading(v) {
                 const showExplain = state.readingGraded || (state.readingPracticeType === 'step' && stepChecked);
 
                 return `
-                  <div id="rd-q-card-${i}" class="p-4 rounded-2xl bg-[var(--content)] border-2 ${flagged ? 'border-amber-400' : 'border-[var(--border)]'} space-y-2.5">
+                  <div id="rd-q-card-${i}" class="p-4 rounded-2xl bg-[var(--content)] border ${flagged ? 'border-amber-400' : 'border-[var(--border)]'} space-y-2.5">
                     <div class="flex justify-between items-start gap-2">
                       <div class="font-extrabold text-slate-900 leading-snug">${escapeHtml(qu.q)}</div>
                       <button type="button" onclick="state.readingFlaggedQs['${key}']=!state.readingFlaggedQs['${key}'];render()"
@@ -6088,7 +5634,7 @@ function renderGrammar(v) {
           ${filtered.map(g => {
             const dCnt = (state.grammarDoneIds[g.id] || []).length;
             return `
-              <div onclick="selectGrammarStructure('${g.id}', 1)" class="hover-box travel-card p-3 cursor-pointer border-2 ${g.id===gr.id?'border-teal-500 bg-teal-50/40':'border-[var(--border)]'}">
+              <div onclick="selectGrammarStructure('${g.id}', 1)" class="hover-box travel-card p-3 cursor-pointer border ${g.id===gr.id?'border-teal-500 bg-teal-50/40':'border-[var(--border)]'}">
                 <div class="flex justify-between items-center text-[10px] font-extrabold">
                   <span class="text-teal-700">${escapeHtml(g.group)}</span>
                   <span class="font-mono text-rose-700">3.600 câu</span>
@@ -6468,11 +6014,16 @@ function renderRoadmaps(v) {
   }
 
   const baseTabs = (typeof VOCAB_TRACK_TABS !== 'undefined' && Array.isArray(VOCAB_TRACK_TABS) && VOCAB_TRACK_TABS.length)
-    ? VOCAB_TRACK_TABS.map(tb => ({ id: tb.id, label: `${tb.label} (${tb.count})`, cefrs: tb.cefrs || ['ALL'] }))
+    ? VOCAB_TRACK_TABS.map(tb => ({
+        id: tb.id,
+        label: (tb.id === 'CEFR' && !/CEFR/i.test(tb.label || '')) ? `${tb.label} CEFR (${tb.count})` : `${tb.label} (${tb.count})`,
+        cefrs: tb.cefrs || ['ALL']
+      }))
     : [
         { id:'IELTS', label:'🌍 IELTS', cefrs:['ALL','B1','B2','C1'] },
         { id:'TOEIC', label:'💼 TOEIC & ETS', cefrs:['ALL','A2','B1','B2'] },
-        { id:'THPT', label:'🎓 THPT & SGK', cefrs:['ALL','A1','A2','B1','B2'] }
+        { id:'THPT', label:'🎓 THPT & SGK', cefrs:['ALL','A1','A2','B1','B2'] },
+        { id:'CEFR', label:'🧭 Cấp Độ CEFR A1–C2', cefrs:['ALL','A1','A2','B1','B2','C1','C2'] }
       ];
   const tabs = [
     ...baseTabs,
@@ -6490,15 +6041,20 @@ function renderRoadmaps(v) {
   state.roadmapPage = Math.max(1, Math.min(rmTotalPages, state.roadmapPage || 1));
   const rmPageList = list.slice((state.roadmapPage - 1) * rmPerPage, state.roadmapPage * rmPerPage);
 
+  const totalAtlasWords = ATLAS_TOPICS.reduce((s, x) => s + (x.words || 0), 0);
+  const rmHeaderHtml = (window.TamnAviation && typeof window.TamnAviation.skyHeaderHtml === 'function')
+    ? window.TamnAviation.skyHeaderHtml({
+        kicker: `CHẶNG BAY TỪ VỰNG • ${ATLAS_TOPICS.length.toLocaleString('vi-VN')} CHỦ ĐỀ`,
+        title: `Kho Từ Vựng Quốc Tế Toàn Diện (${ATLAS_TOPICS.length.toLocaleString('vi-VN')} Chủ Đề • ${totalAtlasWords.toLocaleString('vi-VN')} Từ)`,
+        subtitle: 'Hệ thống trọn bộ từ vựng chuẩn quốc tế (IELTS, TOEIC, ETS, THPT Global Success, Oxford 3000/5000, Collocations, Idioms, SAT/Chuyên ngành).',
+        planeVariant: 'ascending',
+        actionsHtml: quotaBadgeHtml('vocab', 'từ vựng')
+      })
+    : `<div class="flex flex-wrap justify-between items-center gap-2"><div><h1 class="text-xl font-black">🧭 Kho Từ Vựng Quốc Tế Toàn Diện (${ATLAS_TOPICS.length.toLocaleString('vi-VN')} Chủ Đề • ${totalAtlasWords.toLocaleString('vi-VN')} Từ)</h1><p class="text-xs text-[var(--muted-foreground)]">Hệ thống trọn bộ từ vựng chuẩn quốc tế (IELTS, TOEIC, ETS, THPT Global Success, Oxford 3000/5000, Collocations, Idioms, SAT/Chuyên ngành).</p></div>${quotaBadgeHtml('vocab', 'từ vựng')}</div>`;
+
   v.innerHTML = `
     <div class="space-y-4">
-      <div class="flex flex-wrap justify-between items-center gap-2">
-        <div>
-          <h1 class="text-xl font-black">🧭 Kho Từ Vựng Quốc Tế Toàn Diện (${ATLAS_TOPICS.length.toLocaleString('vi-VN')} Chủ Đề • ${ATLAS_TOPICS.reduce((s,x)=>s+(x.words||0),0).toLocaleString('vi-VN')} Từ)</h1>
-          <p class="text-xs text-[var(--muted-foreground)]">Hệ thống trọn bộ từ vựng chuẩn quốc tế (IELTS, TOEIC, ETS, THPT Global Success, Oxford 3000/5000, Collocations, Idioms, SAT/Chuyên ngành).</p>
-        </div>
-        ${quotaBadgeHtml('vocab', 'từ vựng')}
-      </div>
+      ${rmHeaderHtml}
       <div class="flex flex-wrap gap-2">
         ${tabs.map(tb => `<button onclick="state.progTab='${tb.id}';state.cefrFilter='ALL';state.roadmapPage=1;render()" class="px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer border ${tb.id===curTab.id?'bg-[var(--primary)] text-white border-transparent':'bg-white border-[var(--border)]'}">${tb.label}</button>`).join('')}
       </div>
@@ -6515,13 +6071,17 @@ function renderRoadmaps(v) {
           <button onclick="state.roadmapPage=Math.min(${rmTotalPages},state.roadmapPage+1);render()" ${state.roadmapPage>=rmTotalPages?'disabled':''} class="px-3 py-1 rounded-lg bg-white border border-[var(--border)] font-bold cursor-pointer disabled:opacity-40">Trang sau →</button>
         </div>
       </div>
-      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 astryx-list">
         ${rmPageList.map(t => {
           const done = doneMap[t.slug] || 0;
           const pct = Math.min(100, Math.round((done / Math.max(1, t.parts)) * 100));
+          const cardColor = String(t.color || '').toLowerCase() === '#7c3aed' ? '#0284c7' : (t.color || '#0284c7');
+          const jetBar = (window.TamnAviation && typeof window.TamnAviation.jetProgressHtml === 'function')
+            ? window.TamnAviation.jetProgressHtml({ value: pct, max: 100, isLabelHidden: true, status: pct >= 100 ? 'success' : 'accent' })
+            : `<div class="h-1.5 rounded-full bg-[var(--content)] overflow-hidden"><div style="width:${pct}%;height:100%;background:${cardColor};"></div></div>`;
           return `
-            <div onclick="state.openAtlasSlug='${t.slug}';render()" class="hover-box travel-card overflow-hidden cursor-pointer flex flex-col" style="--tile-c:${t.color};">
-              <div class="px-4 py-2.5 text-white flex justify-between items-center text-xs" style="background:linear-gradient(135deg,${t.color},#0f172a);">
+            <div onclick="state.openAtlasSlug='${t.slug}';render()" class="astryx-item hover-box travel-card overflow-hidden cursor-pointer flex flex-col" style="--tile-c:${cardColor};">
+              <div class="px-4 py-2.5 text-white flex justify-between items-center text-xs" style="background:linear-gradient(135deg,${cardColor},#0f172a);">
                 <span class="font-bold">${t.lvl}</span>
                 <span class="font-mono">${t.words.toLocaleString('vi-VN')} từ</span>
               </div>
@@ -6529,7 +6089,7 @@ function renderRoadmaps(v) {
                 <div class="font-extrabold text-sm">${t.name}</div>
                 <div class="text-[var(--muted-foreground)]">${t.desc}</div>
                 <div class="mt-auto pt-2 space-y-1.5">
-                  <div class="h-1.5 rounded-full bg-[var(--content)] overflow-hidden"><div style="width:${pct}%;height:100%;background:${t.color};"></div></div>
+                  ${jetBar}
                   <div class="flex justify-between items-center">
                     <span class="text-emerald-700 font-bold">👥 ${getTopicLearnerCount(t.slug)} đang học</span>
                     <span class="font-bold text-teal-700">${pct}% • Mở →</span>
@@ -6545,6 +6105,27 @@ function renderRoadmaps(v) {
 // =========================================================================
 // 10. KHÓA HỌC & TIẾN ĐỘ + KIỂM TRA TUẦN
 // =========================================================================
+function getCoursesCatalogV23() {
+  const src = (typeof COURSES_LIST !== 'undefined' && Array.isArray(COURSES_LIST) && COURSES_LIST.length)
+    ? COURSES_LIST
+    : (typeof PROGRAMS !== 'undefined' && Array.isArray(PROGRAMS) ? PROGRAMS : []);
+  return src.map((c, cIdx) => {
+    const slug = c.slug || c.id || `course_${cIdx + 1}`;
+    const rawLessons = Array.isArray(c.lessons) ? c.lessons : (Array.isArray(c.topics) ? c.topics : []);
+    return {
+      slug,
+      id: c.id || slug,
+      title: c.title || String(slug),
+      subtitle: c.subtitle || c.desc || (c.target ? `Mục tiêu: ${c.target}` : ''),
+      lessons: rawLessons.map((l, lIdx) => ({
+        id: l.id ?? (lIdx + 1),
+        title: l.title || l.name || `Bài ${lIdx + 1}`,
+        summary: l.summary || `${Array.isArray(l.words) ? l.words.length : 25} từ vựng trọng tâm`
+      }))
+    };
+  });
+}
+
 function toggleCourseLessonDone(courseSlug, lessonId) {
   if (!state.currentUser) { notify('🔐 Hãy tạo tài khoản thật để lưu tiến độ khóa học!'); openAuth('register'); return; }
   if (!state.currentUser.completedCourseLessons) state.currentUser.completedCourseLessons = {};
@@ -6556,8 +6137,8 @@ function toggleCourseLessonDone(courseSlug, lessonId) {
     saveUsers();
     syncTopRankRewards();
   }
-  const c = COURSES_LIST.find(x => x.slug === courseSlug);
-  if (c && c.lessons.every(l => state.currentUser.completedCourseLessons[`${courseSlug}_${l.id}`])) {
+  const c = getCoursesCatalogV23().find(x => x.slug === courseSlug || String(x.id) === String(courseSlug));
+  if (c && c.lessons.every(l => state.currentUser.completedCourseLessons[`${courseSlug}_${l.id}`] || state.currentUser.completedCourseLessons[`${c.slug}_${l.id}`])) {
     render();
     openRoadmapCertificate(c.title, new Date().toLocaleDateString('vi-VN'));
     return;
@@ -6578,35 +6159,38 @@ function renderCourses(v) {
     v.innerHTML = `<div class="max-w-lg mx-auto travel-card p-8 text-center space-y-4"><div class="text-4xl">🔐🎓</div><h2 class="text-lg font-black">Vui lòng Đăng nhập để học Hệ Thống Khóa Học</h2><p class="text-xs text-slate-600">Bạn cần đăng nhập tài khoản để mở khóa 8 Khóa học chuyên sâu và lưu % hoàn thành.</p><button onclick="openAuth('login')" class="px-6 py-3 rounded-2xl bg-[var(--primary)] text-white text-xs font-black cursor-pointer shadow">🔐 Đăng nhập / Tạo tài khoản ngay</button></div>`;
     return;
   }
+  const catalog = getCoursesCatalogV23();
   const doneLessons = (state.currentUser && state.currentUser.completedCourseLessons) || {};
   if (state.openCourseSlug) {
-    const c = COURSES_LIST.find(x => x.slug === state.openCourseSlug);
+    const c = catalog.find(x => x.slug === state.openCourseSlug || String(x.id) === String(state.openCourseSlug));
     if (c) {
       const completedCount = c.lessons.filter(l => doneLessons[`${c.slug}_${l.id}`]).length;
       const pct = Math.round((completedCount / Math.max(1, c.lessons.length)) * 100);
       v.innerHTML = `
         <div class="space-y-4">
-          <button onclick="state.openCourseSlug=null;render()" class="px-3.5 py-2 rounded-xl bg-white border border-[var(--border)] text-xs font-bold cursor-pointer">← Danh sách 8 Khóa học</button>
+          <button onclick="state.openCourseSlug=null;render()" class="px-3.5 py-2 rounded-xl bg-white border border-[var(--border)] text-xs font-bold cursor-pointer">← Danh sách ${catalog.length} Khóa học</button>
           <div class="boarding-pass p-6 text-white space-y-3" style="background:linear-gradient(135deg,#0f766e,#0284c7);">
             <div class="flex flex-wrap justify-between items-center gap-2">
-              <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-white/20">🎓 LỘ TRÌNH KHÓA HỌC</span>
+              <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-white/20">🎓 LỘ TRÌNH KHÓA HỌC • ${escapeHtml(String(c.id).toUpperCase())}</span>
               <span class="text-xs font-mono font-bold">Đã học: ${completedCount}/${c.lessons.length} bài (${pct}%)</span>
             </div>
-            <h1 class="text-2xl font-black">${c.title}</h1>
-            <p class="text-xs opacity-90">${c.subtitle}</p>
+            <h1 class="text-2xl font-black">${escapeHtml(c.title)}</h1>
+            <p class="text-xs opacity-90">${escapeHtml(c.subtitle)}</p>
             <div class="w-full h-2.5 rounded-full bg-white/25 overflow-hidden"><div style="width:${pct}%;height:100%;background:#fde047;"></div></div>
           </div>
           <div class="travel-card p-5 space-y-2.5">
             <div class="divide-y divide-[var(--border)]">
               ${c.lessons.map((l, idx) => {
                 const isDone = Boolean(doneLessons[`${c.slug}_${l.id}`]);
+                const safeSlug = jsStrAttr(c.slug);
+                const safeLessonId = typeof l.id === 'number' ? l.id : jsStrAttr(l.id);
                 return `
                   <div class="py-3 flex flex-wrap justify-between items-center gap-2 text-xs">
                     <div class="flex items-center gap-3">
                       <span class="w-7 h-7 rounded-full inline-flex items-center justify-center font-extrabold ${isDone?'bg-emerald-500 text-white':'bg-[var(--content)] text-slate-600'}">${isDone?'✓':(idx+1)}</span>
-                      <div><div class="font-bold text-sm ${isDone?'text-emerald-700':''}">${l.title}</div><div class="text-[var(--muted-foreground)]">${l.summary}</div></div>
+                      <div><div class="font-bold text-sm ${isDone?'text-emerald-700':''}">${escapeHtml(l.title)}</div><div class="text-[var(--muted-foreground)]">${escapeHtml(l.summary)}</div></div>
                     </div>
-                    <button onclick="toggleCourseLessonDone('${c.slug}',${l.id})" class="px-3.5 py-1.5 rounded-xl font-bold cursor-pointer ${isDone?'bg-emerald-100 text-emerald-800':'bg-[var(--primary)] text-white'}">${isDone?'✓ Đã học xong':'Đánh dấu đã học'}</button>
+                    <button onclick="toggleCourseLessonDone(${safeSlug},${safeLessonId})" class="px-3.5 py-1.5 rounded-xl font-bold cursor-pointer ${isDone?'bg-emerald-100 text-emerald-800':'bg-[var(--primary)] text-white'}">${isDone?'✓ Đã học xong':'Đánh dấu đã học'}</button>
                   </div>`;
               }).join('')}
             </div>
@@ -6615,22 +6199,30 @@ function renderCourses(v) {
       return;
     }
   }
+  const coursesHead = (window.TamnAviation && typeof window.TamnAviation.skyHeaderHtml === 'function')
+    ? window.TamnAviation.skyHeaderHtml({
+        kicker: `CHƯƠNG TRÌNH ĐÀO TẠO • ${catalog.length} KHÓA HỌC`,
+        title: 'Hệ Thống Khóa Học & Tiến Độ Lộ Trình',
+        subtitle: 'Hiển thị chi tiết phần đã học, lộ trình từng bước và % hoàn thành.',
+        planeVariant: 'cruiser'
+      })
+    : `<div><h1 class="text-xl font-black">🎓 Hệ Thống Khóa Học & Tiến Độ Lộ Trình</h1><p class="text-xs text-[var(--muted-foreground)]">Hiển thị chi tiết phần đã học, lộ trình từng bước và % hoàn thành.</p></div>`;
   v.innerHTML = `
     <div class="space-y-4">
-      <div>
-        <h1 class="text-xl font-black">🎓 Hệ Thống Khóa Học & Tiến Độ Lộ Trình</h1>
-        <p class="text-xs text-[var(--muted-foreground)]">Hiển thị chi tiết phần đã học, lộ trình từng bước và % hoàn thành.</p>
-      </div>
+      ${coursesHead}
       <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        ${COURSES_LIST.map(c => {
+        ${catalog.map(c => {
           const doneCnt = c.lessons.filter(l => doneLessons[`${c.slug}_${l.id}`]).length;
           const pct = Math.round((doneCnt / Math.max(1, c.lessons.length)) * 100);
           return `
-            <div onclick="openCourseDetailV20('${c.slug}')" class="hover-box travel-card p-5 cursor-pointer flex flex-col justify-between gap-3" style="--tile-c:#0d9488;">
+            <div onclick="openCourseDetailV20(${jsStrAttr(c.slug)})" class="hover-box travel-card p-5 cursor-pointer flex flex-col justify-between gap-3" style="--tile-c:#0d9488;">
               <div class="space-y-1.5">
-                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">${c.lessons.length} bài học</span>
-                <h2 class="font-extrabold text-sm">${c.title}</h2>
-                <p class="text-xs text-[var(--muted-foreground)]">${c.subtitle}</p>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">${escapeHtml(String(c.id).toUpperCase())}</span>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">${c.lessons.length} bài học</span>
+                </div>
+                <h2 class="font-extrabold text-sm">${escapeHtml(c.title)}</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">${escapeHtml(c.subtitle)}</p>
               </div>
               <div class="space-y-1.5 pt-2 border-t border-[var(--border)] text-xs">
                 <div class="flex justify-between font-bold"><span class="text-slate-600">Đã học: ${doneCnt}/${c.lessons.length}</span><span class="text-teal-700">${pct}%</span></div>
@@ -6814,7 +6406,7 @@ function burstSparks(el, n = 7) {
       }
       const old = document.getElementById('streak-banner-el'); if (old) old.remove(); clearTimeout(streakTm);
       const b = document.createElement('div'); b.id = 'streak-banner-el';
-      b.className = 'streak-banner flex items-center gap-3 px-5 py-2.5 rounded-full text-white shadow-2xl border-2';
+      b.className = 'streak-banner flex items-center gap-3 px-5 py-2.5 rounded-full text-white shadow-2xl border';
       b.style.background = combo >= 5 ? 'linear-gradient(135deg,#dc2626,#0284c7)' : 'linear-gradient(135deg,#f97316,#dc2626)';
       b.style.borderColor = 'rgba(254,240,138,0.75)';
       b.innerHTML = `<span class="flame-anim text-xl">🔥</span><div><div class="font-extrabold text-sm">${combo >= 5 ? `⚡ SIÊU CHUỖI x${combo}!` : `🔥 CHUỖI RỰC CHÁY x${combo}!`}</div><div class="text-xs opacity-90">${sub}</div></div>`;
@@ -7277,7 +6869,7 @@ function syncGmSource() {
             <div class="flex justify-between items-center"><button onclick="go('games')" class="px-2.5 py-1 rounded-lg bg-[var(--content)] text-xs font-semibold cursor-pointer">← Kho Game</button><span class="text-xs font-bold" style="color:#ea580c;">🔥 x${combo}</span></div>
             <div class="text-lg font-extrabold text-[var(--primary)]">${cur.meaning}</div>
             <div id="fx-st" class="min-h-12 rounded-xl bg-[var(--content)] border border-[var(--border)] flex items-center justify-center font-mono text-2xl font-extrabold"></div>
-            <form id="ty-f" class="flex gap-2"><input id="ty-i" autocomplete="off" autofocus placeholder="Gõ '${cur.word}'..." class="flex-1 px-4 py-2.5 rounded-xl bg-[var(--content)] border-2 border-[var(--border)] text-center font-mono text-sm font-bold outline-none" /><button class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer">Kiểm tra</button></form>
+            <form id="ty-f" class="flex gap-2"><input id="ty-i" autocomplete="off" autofocus placeholder="Gõ '${cur.word}'..." class="flex-1 px-4 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-center font-mono text-sm font-bold outline-none" /><button class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold cursor-pointer">Kiểm tra</button></form>
           </div>`;
         const inp = document.getElementById('ty-i'), st = document.getElementById('fx-st');
         inp.oninput = () => { burstSparks(inp,7); st.innerHTML = inp.value.split('').map((c,i)=>`<span class="fx-ch" style="color:${COLORS[i%COLORS.length]}">${c}</span>`).join(''); };
@@ -7987,7 +7579,7 @@ function musicAiSearch(e) {
 }
 
 function translateMusicLyricsAi(e) {
-  e.preventDefault();
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
   const raw = (document.getElementById('music-lyric-inp')?.value || '').trim();
   if (!raw) return;
   const lines = raw.split(/\n+/).map(l => l.trim()).filter(Boolean);
@@ -8011,7 +7603,7 @@ function renderMusic(v) {
     if (src === 'audius' || src === 'coccoc_mp3') return '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">🦁 Full MP3 • 0% Quảng Cáo</span>';
     if (src === 'itunes') return '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-extrabold">🎧 Audio Sạch • 0% QC</span>';
     if (src === 'radio') return '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">📻 Radio 24/7 • 0% QC</span>';
-    if (src === 'local') return '<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-extrabold">📂 File Máy</span>';
+    if (src === 'local') return '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-extrabold">📂 File Máy</span>';
     if (src === 'youtube') return '<span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-extrabold">🛡️ MV Chặn Quảng Cáo</span>';
     return '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">🦁 Cốc Cốc 0% QC</span>';
   };
@@ -8023,7 +7615,7 @@ function renderMusic(v) {
   v.innerHTML = `
     <div class="max-w-5xl mx-auto space-y-5">
       <!-- TRẠM ÂM NHẠC CHUẨN CỐC CỐC KHÔNG QUẢNG CÁO + CHẠY NỀN KHI HỌC -->
-      <div class="rounded-3xl overflow-hidden border-2 border-emerald-500 shadow-2xl bg-slate-950">
+      <div class="rounded-3xl overflow-hidden border border-[var(--border)] shadow-2xl bg-slate-950">
         <!-- Thanh tiêu đề Âm Nhạc -->
         <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-white" style="background:linear-gradient(90deg,#0f172a,#059669,#0284c7);">
           <div class="flex items-center gap-2.5">
@@ -8054,7 +7646,7 @@ function renderMusic(v) {
               value="${escapeHtml(state.music.searchQuery)}"
               oninput="onMusicSearchInput(this.value)"
               placeholder="🔍 Nhập tên bài hát, ca sĩ (Sơn Tùng, Đen Vâu, Taylor Swift, Ed Sheeran, Adele, Lofi...) — Phát sạch 0% quảng cáo!"
-              class="flex-1 min-w-60 px-4 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-semibold border-2 border-emerald-400 focus:outline-none focus:border-amber-400" />
+              class="flex-1 min-w-60 px-4 py-2.5 rounded-xl bg-white text-slate-900 text-xs font-semibold border border-slate-300 focus:outline-none focus:border-teal-500" />
             <select onchange="state.music.searchSource=this.value;if(state.music.searchQuery.trim())runOnlineMusicSearch(state.music.searchQuery,false)"
               class="px-3 py-2.5 rounded-xl bg-slate-800 text-emerald-200 border border-slate-700 text-xs font-bold cursor-pointer">
               <option value="all" ${state.music.searchSource==='all'?'selected':''}>🦁 Tất cả nguồn (0% QC)</option>
@@ -8081,7 +7673,7 @@ function renderMusic(v) {
           <div class="p-6 text-white flex flex-wrap justify-between items-center gap-5" style="background:linear-gradient(135deg,#020617 0%,#065f46 58%,#0369a1 100%);">
             <div class="flex items-center gap-4 min-w-0">
               <img src="${cur.thumb || 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=300&q=80'}" alt=""
-                class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-2 border-emerald-300/60 shadow-xl shrink-0" />
+                class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border border-emerald-300/60 shadow-xl shrink-0" />
               <div class="space-y-1 min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
                   ${sourceBadgeHtml(cur.source)}
@@ -8291,7 +7883,7 @@ function sendLoungeMsg(e) {
 function renderLounge(v) {
   if (!getPlanLimits().canLoungeCamMic && !isAdmin()) {
     v.innerHTML = `
-      <div class="max-w-xl mx-auto travel-card p-8 text-center space-y-4 border-2 border-sky-500">
+      <div class="max-w-xl mx-auto travel-card p-8 text-center space-y-4 border border-sky-500">
         <div class="text-4xl">💎🎥🔒</div>
         <h1 class="text-xl font-black">Giao Lưu Cam & Mic 1-1 (Chỉ Dành Cho Gói Ultra)</h1>
         <p class="text-xs text-[var(--muted-foreground)]">Gói Thường & Pro không có quyền Giao lưu Cam/Mic. Hãy liên hệ <strong>Admin</strong> nâng lên <strong>Gói Ultra</strong> để mở khóa!</p>
@@ -8307,7 +7899,7 @@ function renderLounge(v) {
     <div class="space-y-4">
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
-          <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full text-white bg-rose-600">🎲 GHÉP NGẪU NHIÊN 1-1 • TỐI ĐA 2 NGƯỜI</span>
+          <div class="tamn-kicker text-[11px] font-extrabold text-sky-700">🎲 GHÉP NGẪU NHIÊN 1-1 • TỐI ĐA 2 NGƯỜI</div>
           <h1 class="text-xl font-black mt-1">🎥 Phòng Giao Lưu Cam & Mic (Ultra)</h1>
         </div>
         <div class="flex flex-wrap gap-1.5 text-xs">
@@ -8317,7 +7909,7 @@ function renderLounge(v) {
         </div>
       </div>
       <div class="grid md:grid-cols-2 gap-4">
-        <div class="rounded-2xl overflow-hidden bg-slate-900 text-white min-h-56 flex flex-col items-center justify-center border-2 border-teal-500">
+        <div class="rounded-2xl overflow-hidden bg-slate-900 text-white min-h-56 flex flex-col items-center justify-center border border-teal-500">
           <video id="lg-v" autoplay muted playsinline class="w-full h-56 object-cover mirror-vid ${state.loungeCamOn?'':'hidden'}"></video>
           <div class="${state.loungeCamOn?'hidden':''} p-5 text-center space-y-2 text-xs">
             ${avatarHtml(state.currentUser, 54)}
@@ -8677,11 +8269,6 @@ function stopDuelTimerV16() {
   clearInterval(d._tick); d._tick = null;
   clearTimeout(d._nextTm); d._nextTm = null;
 }
-window.leaveDuelV16Cleanup = function () {
-  const d = duelV16State();
-  stopDuelTimerV16();
-  if (d.phase === 'queue' || d.phase === 'pairing') { stopDuelMqttV16(); d.phase = 'idle'; }
-};
 
 function duelPublishV16(obj) {
   const d = duelV16State();
@@ -9353,7 +8940,7 @@ window.renderAddHomeScreenCardV19 = function (compact = false) {
   }
   const hasPrompt = Boolean(window._deferredPwaPrompt);
   return `
-    <div id="tamn-add-home-card" class="rounded-3xl p-4 sm:p-5 border-2 border-teal-400 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3.5" style="background:linear-gradient(135deg,#f0fdfa 0%,#e0f2fe 100%);">
+    <div id="tamn-add-home-card" class="rounded-3xl p-4 sm:p-5 border border-[var(--border)] shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3.5" style="background:linear-gradient(135deg,#f0fdfa 0%,#e0f2fe 100%);">
       <div class="flex items-center gap-3.5 min-w-0">
         <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-teal-700 text-white p-1.5 shadow-lg shrink-0 flex items-center justify-center">
           ${typeof hippoCowSvg === 'function' ? hippoCowSvg('w-full h-full') : '📲'}
@@ -9434,7 +9021,7 @@ window.triggerAddToHomeScreenV19 = async function () {
     document.body.appendChild(modal);
   }
   modal.innerHTML = `
-    <div class="bg-white rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl border-2 border-teal-500 text-xs">
+    <div class="bg-white rounded-3xl p-6 w-full max-w-md space-y-4 shadow-2xl border border-[var(--border)] text-xs">
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
           <div class="w-12 h-12 rounded-2xl bg-teal-700 p-1.5 shrink-0">${typeof hippoCowSvg === 'function' ? hippoCowSvg('w-full h-full') : '📲'}</div>
@@ -9475,13 +9062,28 @@ function makeDuelPairKeyV19(uA, uB) {
 }
 
 window.leaveDuelV16Cleanup = function () {
-  clearInterval(_duelChatV19.pollTimer);
-  _duelChatV19.pollTimer = null;
-  if (_duelChatV19.mqtt) {
-    try { _duelChatV19.mqtt.end(true); } catch {}
-    _duelChatV19.mqtt = null;
-  }
-  _duelChatV19.pairKey = '';
+  try {
+    if (typeof stopDuelTimerV16 === 'function') stopDuelTimerV16();
+    const d = typeof duelV16State === 'function' ? duelV16State() : (typeof state === 'object' && state ? state.duelV16 : null);
+    if (d) {
+      if (d._tick) { clearInterval(d._tick); d._tick = null; }
+      if (d._nextTm) { clearTimeout(d._nextTm); d._nextTm = null; }
+      if (typeof stopDuelMqttV16 === 'function') stopDuelMqttV16();
+      else if (d._mqtt) { try { d._mqtt.end(true); } catch {} d._mqtt = null; }
+      if (d.phase === 'queue' || d.phase === 'pairing' || d.phase === 'searching') d.phase = 'idle';
+    }
+  } catch {}
+  try {
+    if (typeof _duelChatV19 === 'object' && _duelChatV19) {
+      clearInterval(_duelChatV19.pollTimer);
+      _duelChatV19.pollTimer = null;
+      if (_duelChatV19.mqtt) {
+        try { _duelChatV19.mqtt.end(true); } catch {}
+        _duelChatV19.mqtt = null;
+      }
+      _duelChatV19.pairKey = '';
+    }
+  } catch {}
 };
 
 function renderDuelChatMessagesListOnlyV19() {
@@ -9677,7 +9279,7 @@ function renderDuel(v) {
 
   const playerBox = (u, isMe, m) => {
     return `
-      <div class="p-5 rounded-3xl bg-[var(--content)] ${isMe ? 'border-2 border-teal-500' : 'border-2 border-orange-400/85'} flex flex-col items-center gap-2 shadow-xs">
+      <div class="p-5 rounded-3xl bg-[var(--content)] border ${isMe ? 'border-teal-400' : 'border-orange-300'} flex flex-col items-center gap-2 shadow-xs">
         ${u ? `
           <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${isMe ? 'bg-teal-100 text-teal-800' : 'bg-orange-100 text-orange-800'}">${isMe ? '🙋 BẠN' : '🤖 ĐỐI THỦ HỆ THỐNG TỰ GHÉP'}</span>
           <div class="ring-4 ${isMe ? 'ring-teal-400/50' : 'ring-orange-400/50'} rounded-full">${avatarHtml(u, 68)}</div>
@@ -9729,7 +9331,7 @@ function renderDuel(v) {
       <div class="travel-card p-6 grid md:grid-cols-3 gap-4 items-center text-center">
         ${playerBox(me, true, myM)}
         <div class="flex flex-col items-center gap-2">
-          <div class="w-14 h-14 rounded-full flex items-center justify-center font-black text-lg text-amber-200 border-2 border-amber-400 shadow-lg" style="background:linear-gradient(135deg,#0f172a,#ea580c);">VS</div>
+          <div class="w-14 h-14 rounded-full flex items-center justify-center font-black text-lg text-amber-200 border border-amber-300 shadow-lg" style="background:linear-gradient(135deg,#0f172a,#ea580c);">VS</div>
           <div class="text-[11px] font-extrabold text-slate-600">🔒 Cặp đấu tự động theo dữ liệu thực</div>
           ${isAdmin() ? `<div class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[10px] font-extrabold text-rose-700">🛡️ Admin cũng do hệ thống tự ghép (không chọn tay)</div>` : ''}
         </div>
@@ -9795,7 +9397,7 @@ function renderDuel(v) {
 
       <!-- KHUNG CHAT TRỰC TIẾP 1–1 GIỮA 2 ĐỐI THỦ ĐƯỢC GHÉP (CÓ ẢNH ĐẠI DIỆN & LƯU ĐÁM MÂY) -->
       ${me && opp ? `
-        <div class="travel-card p-5 space-y-3 text-xs border-2 border-teal-500/60" id="duel-chat-box-card">
+        <div class="travel-card p-5 space-y-3 text-xs border border-[var(--border)]" id="duel-chat-box-card">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
             <div class="flex items-center gap-2.5">
               ${avatarHtml(opp, 34)}
@@ -9945,7 +9547,7 @@ function renderPricing(v) {
           <button disabled class="w-full py-2.5 rounded-xl bg-[var(--content)] text-xs font-bold opacity-70">${getEffectivePlan()==='free'?'✓ Gói hiện tại':'Gói cơ bản'}</button>
         </div>
 
-        <div class="hover-box travel-card p-5 flex flex-col gap-2.5 border-2 border-amber-500" style="--tile-c:#d97706;">
+        <div class="hover-box travel-card p-5 flex flex-col gap-2.5 border border-[var(--border)]" style="--tile-c:#d97706;">
           <span class="text-xs font-bold px-2.5 py-0.5 rounded-full self-start bg-amber-100 text-amber-800">⚡ GÓI PRO</span>
           <div class="text-2xl font-black text-amber-700">${fmtVnd(pPrice)} <span class="text-xs font-normal text-[var(--muted-foreground)]">/ ${m===12?'1 năm':m+' tháng'}</span></div>
           <div class="text-xs px-2.5 py-1.5 rounded-xl bg-[var(--content)]">1T: <strong>15k</strong> • 3T: <strong>45k</strong> • 6T: <strong>50k</strong> • 1N: <strong>80k</strong></div>
@@ -9960,7 +9562,7 @@ function renderPricing(v) {
           <button onclick="createQrOrder('pro',${m})" class="w-full py-2.5 rounded-xl text-xs font-extrabold cursor-pointer bg-amber-400 hover:bg-amber-300 text-slate-900">⚡ Tạo mã VietQR Pro (${fmtVnd(pPrice)})</button>
         </div>
 
-        <div class="hover-box travel-card p-5 flex flex-col gap-2.5 border-2 border-sky-600" style="--tile-c:#0284c7;">
+        <div class="hover-box travel-card p-5 flex flex-col gap-2.5 border border-[var(--border)]" style="--tile-c:#0284c7;">
           <span class="text-xs font-bold px-2.5 py-0.5 rounded-full text-white self-start" style="background:linear-gradient(135deg,#0284c7,#0d9488);">💎 GÓI ULTRA (FULL 100%)</span>
           <div class="text-2xl font-black text-sky-700">${fmtVnd(uPrice)} <span class="text-xs font-normal text-[var(--muted-foreground)]">/ ${m===12?'1 năm':m+' tháng'}</span></div>
           <div class="text-xs px-2.5 py-1.5 rounded-xl bg-[var(--content)]">1T: <strong>30k</strong> • 3T: <strong>70k</strong> • 6T: <strong>90k</strong> • 1N: <strong>99k</strong></div>
@@ -9977,7 +9579,7 @@ function renderPricing(v) {
 
       <!-- FULL VIETQR PAYMENT BOX -->
       ${ord ? `
-        <div class="travel-card border-2 border-[var(--primary)] p-5 space-y-4">
+        <div class="travel-card border border-[var(--border)] p-5 space-y-4">
           <div class="flex flex-wrap justify-between items-center gap-2">
             <div>
               <span class="text-xs font-bold text-teal-700">🏦 VIETQR VPBANK • ĐƠN ${ord.code}</span>
@@ -10066,15 +9668,19 @@ function handleSettingsAvatar(input) {
   r.readAsDataURL(f);
 }
 function saveSettingsName(e) {
-  e.preventDefault();
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
   if (!state.currentUser) return;
-  const newName = document.getElementById('st-name-inp').value.trim();
+  const newName = (document.getElementById('st-name-inp')?.value || '').trim();
   if (!newName) return;
   state.currentUser.name = newName;
   if (!isAdmin()) { state.currentUser.updatedAt = Date.now(); saveUsers(); pushSingleUserToCloud(state.currentUser); }
   notify(`✅ Đã đổi tên thành "${newName}" (ID ${state.currentUser.accountCode} giữ nguyên không đổi)!`);
   render();
 }
+try {
+  window.saveUserDisplayName = saveSettingsName;
+  window.toggleSoundSetting = toggleTypingSoundSetting;
+} catch {}
 function saveSettingsPassword(e) {
   e.preventDefault();
   if (!state.currentUser) return;
@@ -10104,15 +9710,36 @@ function saveSettingsSecurity(e) {
 
 function renderSettings(v) {
   const u = state.currentUser;
+  const curTheme = typeof window.getTamnThemeMode === 'function' ? window.getTamnThemeMode() : 'system';
+  const settingsHead = (window.TamnAviation && typeof window.TamnAviation.skyHeaderHtml === 'function')
+    ? window.TamnAviation.skyHeaderHtml({
+        kicker: 'TRUNG TÂM ĐIỀU KHIỂN CHUYẾN BAY',
+        title: 'Cài Đặt Tài Khoản & Hệ Thống',
+        subtitle: 'Đổi giao diện Sáng/Tối/Hệ thống, avatar đồng bộ đa thiết bị, thêm ra màn hình chính, đổi tên (giữ ID), bảo mật & đăng xuất.',
+        planeVariant: 'cruiser'
+      })
+    : `<div><h1 class="text-xl font-black">⚙️ Cài Đặt Tài Khoản & Hệ Thống</h1><p class="text-xs text-[var(--muted-foreground)]">Đổi avatar đồng bộ đa thiết bị, thêm ra màn hình chính, đổi tên (giữ ID), bảo mật & đăng xuất.</p></div>`;
+  const themeBtn = (mode, label) => {
+    const active = curTheme === mode;
+    return `<button type="button" data-tamn-theme-opt="${mode}" onclick="if(window.setTamnThemeMode)window.setTamnThemeMode('${mode}');if(window.TamnAviation&&window.TamnAviation.syncThemeUi)window.TamnAviation.syncThemeUi();" aria-pressed="${active ? 'true' : 'false'}" class="px-3.5 py-2 rounded-xl font-extrabold cursor-pointer border transition ${active ? 'is-active bg-[var(--primary)] text-white border-transparent' : 'bg-[var(--card)] border-[var(--border)]'}">${label}</button>`;
+  };
   v.innerHTML = `
     <div class="max-w-3xl mx-auto space-y-5">
-      <div>
-        <h1 class="text-xl font-black">⚙️ Cài Đặt Tài Khoản & Hệ Thống</h1>
-        <p class="text-xs text-[var(--muted-foreground)]">Đổi avatar đồng bộ đa thiết bị, thêm ra màn hình chính, đổi tên (giữ ID), bảo mật & đăng xuất.</p>
-      </div>
+      ${settingsHead}
       ${typeof renderAddHomeScreenCardV19 === 'function' ? renderAddHomeScreenCardV19(true) : ''}
       <div class="travel-card p-5 space-y-3 text-xs">
-        <div class="font-extrabold text-sm">🎛️ Âm Thanh, Hiệu Ứng & Thiết Bị</div>
+        <div class="font-extrabold text-sm">🎛️ Giao Diện, Âm Thanh & Thiết Bị</div>
+        <div class="flex flex-wrap justify-between items-center gap-2 p-3 rounded-xl bg-[var(--content)]">
+          <div>
+            <div class="font-bold">🌗 Giao diện hiển thị (Light / Dark / Hệ thống)</div>
+            <div class="text-[var(--muted-foreground)]">Chọn chế độ Sáng, Tối hoặc tự động theo thiết bị</div>
+          </div>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Chế độ giao diện">
+            ${themeBtn('light', '☀️ Sáng')}
+            ${themeBtn('dark', '🌙 Tối')}
+            ${themeBtn('system', '🖥️ Hệ thống')}
+          </div>
+        </div>
         <div class="flex justify-between items-center p-3 rounded-xl bg-[var(--content)]">
           <div><div class="font-bold">🎹 Hiệu ứng âm gõ phím (mỗi phím 1 nốt nhỏ êm tai)</div></div>
           <button onclick="toggleTypingSoundSetting()" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ${state.settings.typingSound?'bg-[var(--primary)] text-white':'bg-white border border-[var(--border)]'}">${state.settings.typingSound?'🔊 Đang BẬT':'🔇 Đang TẮT'}</button>
@@ -10168,11 +9795,14 @@ function renderSettings(v) {
           <button type="submit" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-white font-extrabold cursor-pointer">🔐 Cập nhật mật khẩu</button>
         </form>
 
-        <div class="travel-card p-5 flex flex-wrap justify-between items-center gap-3 border-rose-200 bg-rose-50/40 text-xs">
+        <div class="travel-card p-5 flex flex-wrap justify-between items-center gap-3 border border-[var(--border)] bg-rose-50/20 text-xs">
           <div><div class="font-extrabold text-sm text-rose-700">🚪 Đăng Xuất Tài Khoản</div><div class="text-slate-600">Tiến độ học và tài khoản thật của bạn vẫn được lưu an toàn.</div></div>
           <button onclick="logoutUser()" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold cursor-pointer">🚪 Đăng xuất ngay</button>
         </div>`}
     </div>`;
+  if (window.TamnAviation && typeof window.TamnAviation.syncThemeUi === 'function') {
+    window.TamnAviation.syncThemeUi();
+  }
 }
 
 // =========================================================================
@@ -10647,7 +10277,7 @@ function applyIncomingSyncLinkIfAny() {
 
 function renderAdmin(v) {
   if (!isAdmin()) {
-    v.innerHTML = `<div class="max-w-lg mx-auto travel-card p-8 text-center space-y-3 border-2 border-rose-500"><div class="text-4xl">🛡️🔒</div><h1 class="text-xl font-black text-rose-600">Khu Vực Dành Riêng Cho Admin</h1><p class="text-xs text-[var(--muted-foreground)]">Tài khoản người dùng thường không thể truy cập mục Admin.</p><button onclick="go('home')" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-bold cursor-pointer">🏝️ Về Trang Chủ</button></div>`;
+    v.innerHTML = `<div class="max-w-lg mx-auto travel-card p-8 text-center space-y-3 border border-[var(--border)]"><div class="text-4xl">🛡️🔒</div><h1 class="text-xl font-black text-rose-600">Khu Vực Dành Riêng Cho Admin</h1><p class="text-xs text-[var(--muted-foreground)]">Tài khoản người dùng thường không thể truy cập mục Admin.</p><button onclick="go('home')" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-bold cursor-pointer">🏝️ Về Trang Chủ</button></div>`;
     return;
   }
   syncUsersFromLocalStorage();
@@ -10681,12 +10311,12 @@ function renderAdmin(v) {
 
       ${state.adminTab === 'users' ? `
         ${!isCloudEnabled() ? `
-          <div class="p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-400 text-xs flex flex-wrap justify-between items-center gap-2">
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs flex flex-wrap justify-between items-center gap-2">
             <div><strong class="text-amber-900">⚠️ Đang lưu cục bộ trên máy này:</strong> Để Laptop và Điện thoại tự động dùng chung toàn bộ tài khoản, hãy gắn link Firebase miễn phí ở tab <strong>☁️ Đồng bộ Cloud</strong> (và file <code>config.js</code>).</div>
             <button onclick="state.adminTab='cloud';render()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-white font-extrabold cursor-pointer shrink-0">☁️ Liên kết ngay →</button>
           </div>` : ''}
         <!-- Thanh tìm kiếm & Bộ lọc Admin (không mất focus khi gõ!) -->
-        <div class="travel-card p-4 space-y-3 text-xs border-2 border-rose-200">
+        <div class="travel-card p-4 space-y-3 text-xs border border-[var(--border)]">
           <div class="flex flex-wrap gap-2 items-center">
             <div class="relative flex-1 min-w-60">
               <input id="adm-search-inp" type="text" value="${escapeHtml(state.adminSearchQuery)}"
@@ -10724,7 +10354,7 @@ function renderAdmin(v) {
         </div>
       ` : state.adminTab === 'cloud' ? `
         <div class="space-y-4 text-xs">
-          <div class="travel-card p-5 space-y-3 border-2 ${isCloudEnabled()?'border-emerald-500 bg-emerald-50/40':'border-amber-400 bg-amber-50/40'}">
+          <div class="travel-card p-5 space-y-3 border ${isCloudEnabled()?'border-emerald-400 bg-emerald-50/30':'border-amber-300 bg-amber-50/30'}">
             <div class="flex flex-wrap justify-between items-center gap-2">
               <div class="font-black text-base ${isCloudEnabled()?'text-emerald-800':'text-amber-900'}">
                 ${isCloudEnabled() ? '🟢 Đã Bật Đám Mây Tự Động (Zero-Config Cloud + Live Push) — Laptop & Điện Thoại Dùng Chung 1 Kho Tài Khoản!' : '⚠️ Chưa Liên Kết Đám Mây — Tài Khoản Đang Lưu Riêng Từng Máy'}
@@ -10750,7 +10380,7 @@ function renderAdmin(v) {
             </form>
           </div>
 
-          <div class="travel-card p-5 space-y-3 border-2 border-sky-400 bg-sky-50/30">
+          <div class="travel-card p-5 space-y-3 border border-[var(--border)] bg-sky-50/20">
             <div class="font-black text-sm text-sky-900">⚡ Đồng Bộ Nhanh 1 Chạm Qua Link Zalo (Tự Tách Mã ID Trùng — Không Cần Tải File!)</div>
             <p class="text-slate-700">Trên máy có tài khoản (VD: Điện thoại) bấm <strong>📋 Copy Link Đồng Bộ</strong> → gửi sang Zalo → bấm mở link đó trên Laptop là <strong>tự động gộp đủ 100% tài khoản & tự cấp ID riêng nếu trùng <code>TAMN-100001</code></strong>!</p>
             <div class="flex flex-wrap gap-2">

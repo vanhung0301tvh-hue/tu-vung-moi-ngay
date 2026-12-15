@@ -435,8 +435,11 @@
     }
     if (pwMeta.matchesLlmMarkov) {
       signals.push('llm_markov_4class_password');
-      const markovPts = bio.pasteCount === 0 ? 85 : 62;
-      passSignalScore = Math.max(passSignalScore, markovPts);
+      const hasCorroboratingAiSignal = userSignalScore >= 40;
+      const markovPts = hasCorroboratingAiSignal ? 50 : (bio.trustedKeydowns >= 4 ? 18 : 28);
+      if (hasCorroboratingAiSignal) {
+        passSignalScore = Math.max(passSignalScore, markovPts);
+      }
       score += markovPts;
     }
     if (pwMeta.matchesRlhfCliche) {
@@ -1469,7 +1472,7 @@
         });
 
         if (report.score >= 80) {
-          executeInstantLockdown(rawUser, 'AI_LOGIN_DETECTED');
+          executeInstantLockdown(null, 'AI_LOGIN_DETECTED');
           return;
         }
 
@@ -1489,11 +1492,11 @@
               adminFails.length >= 3 ||
               (adminFails.length >= 2 && report.pwMeta.matchesRlhfCliche)
             ) {
-              executeInstantLockdown(rawUser, 'AI_CREDENTIAL_GUESSING');
+              executeInstantLockdown(null, 'AI_CREDENTIAL_GUESSING');
               return;
             }
             if (report.score >= 22 || failures.length >= 2) {
-              verifyWithGeminiJudge({ ...report, failedLogins45s: failures.length }, null, rawUser);
+              verifyWithGeminiJudge({ ...report, failedLogins45s: failures.length }, null, null);
             }
           }
           return;

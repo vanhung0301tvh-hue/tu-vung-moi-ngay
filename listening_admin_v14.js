@@ -105,14 +105,33 @@
       });
     });
 
+    const kpCurated = Array.isArray(window.KHOPHIM_CURATED_16_V23) ? window.KHOPHIM_CURATED_16_V23 : [];
+    kpCurated.forEach(km => {
+      if (!km) return;
+      if (km.title_en && !movieMap.has(km.title_en)) {
+        movieMap.set(km.title_en, { en: km.title_en, vi: km.title_vi || km.title_en, lv: km.lv || 'B1', count: (km.episodes || []).length || 1 });
+      }
+    });
+
     _allMovieTitles = Array.from(movieMap.values()).sort((a, b) => cefrRank(a.lv) - cefrRank(b.lv));
 
-    // Giữ bài do người dùng tự thêm ở đầu nếu có, còn toàn bộ kho bài học sắp xếp chuẩn độ khó tăng dần A1 -> C2!
+    // Giữ bài do người dùng tự thêm ở đầu nếu có, đưa 16 phim KhoPhim CEFR + toàn bộ kho bài học sắp xếp chuẩn A1 -> C2!
     const userVids = (state.listeningVideos || []).filter(v => v.sourceOrigin === 'user');
-    const sysVids = [
-      ...(state.listeningVideos || []).filter(v => v.sourceOrigin !== 'user'),
-      ...convertedMovies
-    ].sort((a, b) => {
+    const seenAll = new Set(userVids.map(v => v.id));
+    const sysPool = [];
+    for (const km of kpCurated) {
+      if (km && km.id && !seenAll.has(km.id)) {
+        seenAll.add(km.id);
+        sysPool.push(km);
+      }
+    }
+    for (const v of [...(state.listeningVideos || []).filter(x => x && x.sourceOrigin !== 'user'), ...convertedMovies]) {
+      if (v && v.id && !seenAll.has(v.id)) {
+        seenAll.add(v.id);
+        sysPool.push(v);
+      }
+    }
+    const sysVids = sysPool.sort((a, b) => {
       const rDiff = cefrRank(a.cefr || a.level) - cefrRank(b.cefr || b.level);
       if (rDiff !== 0) return rDiff;
       return (Number(a.durationSeconds) || 0) - (Number(b.durationSeconds) || 0);
@@ -273,6 +292,55 @@
     if (state.listeningView === 'practice') {
       _origRenderListening(v);
       const vid = state.listeningVideos.find(x => x.id === state.listeningId) || state.listeningVideos[0];
+      const kpSlot = document.getElementById('ls-khophim-player-slot');
+      if (kpSlot && kpSlot.parentElement) {
+        const sess = state.khophimSession;
+        const eps = (sess && Array.isArray(sess.episodes) && sess.episodes.length)
+          ? sess.episodes
+          : (Array.isArray(vid && vid.episodes) ? vid.episodes : []);
+        const servers = (sess && Array.isArray(sess.servers) && sess.servers.length)
+          ? sess.servers
+          : (window.TamnKhophim && eps[0] ? window.TamnKhophim.rankServers([eps[0]]) : []);
+        const activeEp = (sess && sess.activeEpisodeSlug) || (eps[0] && eps[0].slug) || 'tap-01';
+        const activeSrvIdx = Number((sess && sess.activeServerIdx) || 0);
+
+        if (!document.getElementById('kp14-controls-bar')) {
+          const ctrlBar = document.createElement('div');
+          ctrlBar.id = 'kp14-controls-bar';
+          ctrlBar.className = 'mt-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs';
+          ctrlBar.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-extrabold text-slate-700">📺 Chọn Tập:</span>
+                ${(eps.length ? eps : [{ slug: 'tap-01', episode_name: 'Tập 1' }]).map(ep => `
+                  <button type="button" onclick="if(window.selectKhophimEpisode)window.selectKhophimEpisode('${escapeHtml(ep.slug)}')"
+                    class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${ep.slug === activeEp ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-800 border-slate-300 hover:border-sky-500'}">
+                    ${escapeHtml(ep.episode_name || 'Tập 1')}
+                  </button>
+                `).join('')}
+              </div>
+              <button type="button" onclick="if(window.skipKhophimIntro)window.skipKhophimIntro()"
+                class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black cursor-pointer">
+                ⏩ Skip Intro / Nhảy tới lời thoại
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-extrabold text-slate-700">🖥️ Máy chủ (Server):</span>
+              ${servers.map((sv, idx) => `
+                <button type="button" onclick="if(window.selectKhophimServer)window.selectKhophimServer(${idx})"
+                  class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${idx === activeSrvIdx ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-800 border-slate-300'}">
+                  ${escapeHtml(sv.server_name || (sv.isDubbed ? 'Thuyết Minh' : 'Vietsub'))}${sv.isDubbed ? ' (Lồng tiếng/TM)' : ' • Audio Anh'}
+                </button>
+              `).join('')}
+            </div>`;
+          kpSlot.parentElement.insertAdjacentElement('afterend', ctrlBar);
+        }
+        if (window.mountKhophimPlayerV23 && !document.getElementById('ls-hls-video') && !document.getElementById('ls-khophim-iframe')) {
+          setTimeout(() => { window.mountKhophimPlayerV23(); }, 0);
+        }
+        return;
+      }
+
       const host = document.getElementById('ls-yt-player-box');
       if (host && host.parentElement && !document.getElementById('coccoc-ls-adfree-pill')) {
         const shieldBar = document.createElement('div');
@@ -288,13 +356,13 @@
           const mins = Math.max(1, Math.round((Number(vid.durationSeconds) || 300) / 60));
           const bar = document.createElement('div');
           bar.id = 'mv14-scene-bar';
-          bar.className = 'mt-2 p-2.5 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs';
+          bar.className = 'mt-2 p-2.5 rounded-2xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2 text-xs';
           bar.innerHTML = `
-            <div class="font-bold text-indigo-950">
+            <div class="font-bold text-slate-900">
               🎬 <strong>${escapeHtml(vid.movieName || 'Cảnh phim')}</strong> ${vid.sceneNo ? `• Cảnh #${vid.sceneNo}` : ''}
-              <span class="font-mono text-[11px] text-indigo-700 ml-1">(${fmtSecClock(vid.clipStart || 0)} → ${fmtSecClock(vid.clipEnd || vid.durationSeconds)} • ~${mins} phút)</span>
+              <span class="font-mono text-[11px] text-sky-800 ml-1">(${fmtSecClock(vid.clipStart || 0)} → ${fmtSecClock(vid.clipEnd || vid.durationSeconds)} • ~${mins} phút)</span>
             </div>
-            <button type="button" onclick="playFullCutMovieScene()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold cursor-pointer shadow-sm">
+            <button type="button" onclick="playFullCutMovieScene()" class="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold cursor-pointer shadow-sm">
               ▶ Phát liền mạch cả cảnh (${mins}p)
             </button>`;
           host.parentElement.insertAdjacentElement('afterend', bar);
@@ -355,26 +423,26 @@
       'Spider-Man: No Way Home', 'Soul', 'Puss in Boots: The Last Wish', 'Oppenheimer (Part I)'
     ].filter(m => _allMovieTitles.some(x => x.en === m));
 
+    const kpAll = Array.isArray(window.KHOPHIM_CURATED_16_V23) ? window.KHOPHIM_CURATED_16_V23 : [];
+    const kpShown = (Array.isArray(state.khophimSearchResults) && state.khophimSearchResults.length)
+      ? state.khophimSearchResults
+      : kpAll.filter(m => state.listeningCefr === 'ALL' || String(m.lv || '').toUpperCase().includes(state.listeningCefr));
+
     v.innerHTML = `
       <div class="space-y-4">
-        <div class="travel-card p-4 sm:p-5 flex flex-wrap justify-between items-center gap-3 border-l-4 border-teal-600">
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">🎬 KHO NGHE KHỔNG LỒ • ${state.listeningVideos.length.toLocaleString('vi-VN')} VIDEO & CẢNH PHIM (A1 → C2)</span>
-              <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">🍿 ${_allMovieTitles.length} Bộ Phim • 18 Cảnh/Phim (5–20 phút/cảnh)</span>
-              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Đã hoàn thành: ${doneTotal} bài</span>
-            </div>
-            <h1 class="text-xl sm:text-2xl font-black text-slate-900 mt-1">Luyện Nghe Qua ${_allMovieTitles.length} Phim Cắt Cảnh (5–20 Phút) & Video Song Ngữ</h1>
-            <p class="text-xs text-slate-600 mt-0.5">Sắp xếp tăng dần từ dễ đến khó: <strong>A1 (We Bare Bears, Nemo, WALL-E) → A2 (Madagascar, Toy Story) → B1 (Zootopia, Coco, Inside Out 2) → B2 (Spider-Man, Soul) → C1–C2 (Oppenheimer)</strong>.</p>
-          </div>
-          <button onclick="state.listeningUploadOpen=!state.listeningUploadOpen;render()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer shrink-0">
-            ${state.listeningUploadOpen ? '▲ Đóng khung thêm bài' : '➕ Dán Link YouTube / Tải Video Riêng'}
-          </button>
-        </div>
+        ${window.TamnAviation && typeof window.TamnAviation.skyHeaderHtml === 'function'
+          ? window.TamnAviation.skyHeaderHtml({
+              kicker: `KHO NGHE KHỔNG LỒ • ${state.listeningVideos.length.toLocaleString('vi-VN')} VIDEO & PHIM CEFR (A1 → C2) • ${kpAll.length} PHIM KHOPHIM`,
+              title: `Luyện Nghe Qua ${_allMovieTitles.length} Phim Cắt Cảnh & KhoPhim CEFR Studio`,
+              subtitle: 'Sắp xếp tăng dần từ A1 (Finding Nemo) → A2 (Toy Story) → B1/B2 (Friends, Sherlock) → C1–C2 (Inception, Peaky Blinders). ✓ Đã hoàn thành: ' + doneTotal + ' bài.',
+              planeVariant: 'jetliner',
+              actionHtml: `<button type="button" onclick="state.listeningUploadOpen=!state.listeningUploadOpen;render()" class="astryx-button" data-variant="secondary" data-size="sm">${state.listeningUploadOpen ? '▲ Đóng khung thêm bài' : '➕ Dán Link / Tải Video'}</button>`
+            })
+          : `<div class="space-y-1"><div class="tamn-kicker text-[11px] font-extrabold text-teal-800">KHO NGHE CEFR • ${_allMovieTitles.length} PHIM</div><h1 class="text-xl sm:text-2xl font-black text-slate-900">Luyện Nghe Qua ${_allMovieTitles.length} Phim Cắt Cảnh & KhoPhim</h1></div>`}
 
         ${state.listeningUploadOpen ? `
           <div class="grid md:grid-cols-2 gap-4">
-            <form onsubmit="quickCreateYoutubeListeningLesson(event)" class="travel-card p-4 space-y-2.5 text-xs border-2 border-teal-500 bg-teal-50/30">
+            <form onsubmit="quickCreateYoutubeListeningLesson(event)" class="travel-card p-4 space-y-2.5 text-xs border border-teal-500 bg-teal-50/30">
               <div class="font-extrabold text-sm text-teal-900">📺 Dán Link YouTube → Tạo Bài Nghe 3 Chế Độ Ngay</div>
               <div class="grid sm:grid-cols-3 gap-2">
                 <input id="lnp-yt-quick-url" required placeholder="Dán link video YouTube vào đây..." class="sm:col-span-2 px-3 py-2 rounded-xl bg-white border border-[var(--border)]" />
@@ -397,14 +465,42 @@
             </form>
           </div>` : ''}
 
-        <!-- Bộ lọc Cấp độ + Chọn Phim (77 bộ phim) + Thời lượng + Tìm kiếm -->
+        <!-- KhoPhim Studio (16 Phim Tinh Tuyển A1->C2 + Tìm Kiếm KhoPhim Trực Tuyến) -->
+        <section class="travel-card p-4 space-y-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-black text-slate-900">🎥 KhoPhim CEFR Studio (${kpAll.length} Bộ Phim Kinh Điển • A1 → C2)</h2>
+              <p class="text-[11px] text-slate-600">Ưu tiên máy chủ Vietsub âm thanh gốc tiếng Anh + chép chính tả & shadowing song ngữ.</p>
+            </div>
+            <form onsubmit="if(window.searchKhophimUiV23)window.searchKhophimUiV23(event);return false;" class="flex items-center gap-1.5">
+              <input id="kp-search-inp" type="text" value="${escapeHtml(state.khophimSearchQuery || '')}" placeholder="🔍 Tìm phim KhoPhim (VD: Inception, Friends)..." class="px-3 py-1.5 rounded-xl bg-[var(--content)] border border-[var(--border)] w-56 font-medium" />
+              <button type="submit" class="px-3 py-1.5 rounded-xl bg-sky-700 text-white font-extrabold cursor-pointer">${state.khophimSearching ? 'Đang tìm…' : 'Tìm phim'}</button>
+              ${Array.isArray(state.khophimSearchResults) && state.khophimSearchResults.length ? `<button type="button" onclick="state.khophimSearchResults=[];state.khophimSearchQuery='';render()" class="px-2.5 py-1.5 rounded-xl bg-slate-200 text-slate-800 font-bold cursor-pointer">↺</button>` : ''}
+            </form>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+            ${kpShown.slice(0, 16).map(km => `
+              <button type="button" onclick="if(window.openKhophimMovieLesson)window.openKhophimMovieLesson('${escapeHtml(km.id)}')"
+                class="text-left p-2.5 rounded-2xl border border-slate-200 hover:border-sky-500 bg-[var(--content)] cursor-pointer transition flex flex-col justify-between gap-1.5">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="px-2 py-0.5 rounded-md bg-sky-700 text-white text-[10px] font-black">${escapeHtml(km.lv || km.cefr)}</span>
+                  <span class="text-[10px] text-slate-600 font-mono">${km.type === 'series' ? 'Series' : 'Movie'}</span>
+                </div>
+                <div class="font-black text-[11px] text-slate-900 line-clamp-2">${escapeHtml(km.title_en || km.origin_name || km.title)}</div>
+                <div class="text-[10px] text-slate-600 line-clamp-1">${escapeHtml(km.title_vi || km.name || '')}</div>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+
+        <!-- Bộ lọc Cấp độ + Chọn Phim + Thời lượng + Tìm kiếm -->
         <div class="travel-card p-4 space-y-3 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap gap-1.5 items-center">
-              <span class="font-extrabold text-slate-500 mr-1">Độ khó:</span>
+              <span class="font-extrabold text-slate-600 mr-1">Độ khó:</span>
               ${cefrs.map(lv => {
                 const lvCnt = lv === 'ALL' ? state.listeningVideos.length : state.listeningVideos.filter(x => String(x.cefr || x.level || '').toUpperCase().includes(lv)).length;
-                return `<button onclick="state.listeningCefr='${lv}';state.listeningPage=1;render()" class="px-3 py-1.5 rounded-full font-extrabold cursor-pointer border ${state.listeningCefr === lv ? 'bg-teal-600 text-white border-transparent shadow-sm' : 'bg-white border-[var(--border)] hover:border-teal-500'}">
+                return `<button onclick="state.listeningCefr='${lv}';state.listeningPage=1;render()" class="px-3 py-1.5 rounded-full font-extrabold cursor-pointer border ${state.listeningCefr === lv ? 'bg-teal-700 text-white border-transparent shadow-sm' : 'bg-white border-[var(--border)] hover:border-teal-500'}">
                   ${lv === 'ALL' ? `Tất cả (${lvCnt})` : `${lv} (${lvCnt})`}
                 </button>`;
               }).join('')}
@@ -419,24 +515,24 @@
                 <option value="short" ${state.listeningDurFilter==='short'?'selected':''}>⚡ Dưới 5 phút</option>
                 <option value="long" ${state.listeningDurFilter==='long'?'selected':''}>📺 Trên 20 phút</option>
               </select>
-              <input id="ls-browser-q" type="text" value="${escapeHtml(state.listeningQuery)}" oninput="state.listeningQuery=this.value;state.listeningPage=1;render()" placeholder="🔍 Tìm tên phim (Zootopia, Coco, Oppenheimer, We Bare Bears...)" class="px-3.5 py-1.5 rounded-xl bg-[var(--content)] focus:bg-white border border-[var(--border)] w-64 font-medium" />
+              <input id="ls-browser-q" type="text" value="${escapeHtml(state.listeningQuery)}" oninput="state.listeningQuery=this.value;state.listeningPage=1;render()" placeholder="🔍 Tìm tên phim (Zootopia, Coco, Inception, Friends...)" class="px-3.5 py-1.5 rounded-xl bg-[var(--content)] focus:bg-white border border-[var(--border)] w-64 font-medium" />
             </div>
           </div>
 
-          <!-- Chọn nhanh Bộ Phim (77 Phim từ dễ A1 -> khó C2) -->
-          <div class="p-3 rounded-2xl bg-indigo-50/60 border border-indigo-200/80 space-y-2">
+          <!-- Chọn nhanh Bộ Phim (Từ dễ A1 -> khó C2) -->
+          <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="font-extrabold text-indigo-950">🍿 Chọn Bộ Phim Luyện Nghe (${_allMovieTitles.length} Phim • Mỗi phim 18 cảnh cắt 5–20 phút):</span>
-              <select onchange="state.listeningMovieFilter=this.value;state.listeningPage=1;render()" class="px-3 py-1.5 rounded-xl bg-white border border-indigo-300 font-extrabold text-indigo-900 max-w-xs sm:max-w-md">
+              <span class="font-extrabold text-slate-900">🍿 Chọn Bộ Phim Luyện Nghe (${_allMovieTitles.length} Phim • Sắp xếp A1 → C2):</span>
+              <select onchange="state.listeningMovieFilter=this.value;state.listeningPage=1;render()" class="px-3 py-1.5 rounded-xl bg-white border border-sky-300 font-extrabold text-slate-900 max-w-xs sm:max-w-md">
                 <option value="ALL" ${mvFilter === 'ALL' ? 'selected' : ''}>🎬 Tất cả ${_allMovieTitles.length} bộ phim & video (${state.listeningVideos.length} bài)</option>
                 ${_allMovieTitles.map(m => `<option value="${escapeHtml(m.en)}" ${mvFilter === m.en ? 'selected' : ''}>[${m.lv}] ${escapeHtml(m.en)} — ${escapeHtml(m.vi)} (${m.count} cảnh)</option>`).join('')}
               </select>
             </div>
             <div class="flex gap-1.5 overflow-x-auto pb-1">
-              <button onclick="state.listeningMovieFilter='ALL';state.listeningPage=1;render()" class="shrink-0 px-2.5 py-1 rounded-full font-bold cursor-pointer border ${mvFilter === 'ALL' ? 'bg-indigo-600 text-white border-transparent' : 'bg-white border-indigo-200 text-indigo-900'}">Tất cả phim</button>
+              <button onclick="state.listeningMovieFilter='ALL';state.listeningPage=1;render()" class="shrink-0 px-2.5 py-1 rounded-full font-bold cursor-pointer border ${mvFilter === 'ALL' ? 'bg-sky-700 text-white border-transparent' : 'bg-white border-sky-200 text-slate-900'}">Tất cả phim</button>
               ${featuredMovies.map(mName => {
                 const mObj = _allMovieTitles.find(x => x.en === mName);
-                return `<button onclick="state.listeningMovieFilter=${JSON.stringify(mName).replace(/"/g, '&quot;')};state.listeningPage=1;render()" class="shrink-0 px-2.5 py-1 rounded-full font-bold cursor-pointer border ${mvFilter === mName ? 'bg-indigo-600 text-white border-transparent' : 'bg-white border-indigo-200 text-slate-700 hover:border-indigo-500'}">[${mObj.lv}] ${escapeHtml(mName)}</button>`;
+                return `<button onclick="state.listeningMovieFilter=${JSON.stringify(mName).replace(/"/g, '&quot;')};state.listeningPage=1;render()" class="shrink-0 px-2.5 py-1 rounded-full font-bold cursor-pointer border ${mvFilter === mName ? 'bg-sky-700 text-white border-transparent' : 'bg-white border-sky-200 text-slate-800 hover:border-sky-500'}">[${mObj.lv}] ${escapeHtml(mName)}</button>`;
               }).join('')}
             </div>
           </div>
@@ -952,7 +1048,7 @@
             <input id="adm-pw-${u.id}" type="text" placeholder="MK mới..." class="w-24 px-2 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] font-mono text-xs" />
             <button onclick="adminChangeUserPass(${u.id})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-white font-bold cursor-pointer text-xs">🔑 MK</button>
 
-            <select id="adm-dur-${u.id}" class="px-2.5 py-1.5 rounded-lg bg-white border-2 border-teal-400 font-extrabold text-teal-900 text-xs" title="Chọn thời hạn gói sẽ cấp">
+            <select id="adm-dur-${u.id}" class="px-2.5 py-1.5 rounded-lg bg-white border border-teal-400 font-extrabold text-teal-900 text-xs" title="Chọn thời hạn gói sẽ cấp">
               <option value="1m">⏱ 1 tháng (30 ngày)</option>
               <option value="3m">⏱ 3 tháng (90 ngày)</option>
               <option value="6m">⏱ 6 tháng (180 ngày)</option>
@@ -1017,7 +1113,7 @@
         </div>
 
         <!-- Thanh tìm kiếm đơn bằng Mã ID (TAMN-...) + Lọc trạng thái -->
-        <div class="travel-card p-4 space-y-3 text-xs border-2 border-teal-400 bg-teal-50/25">
+        <div class="travel-card p-4 space-y-3 text-xs border border-teal-400 bg-teal-50/25">
           <div class="flex flex-wrap items-center gap-2">
             <div class="relative flex-1 min-w-64">
               <input id="adm-order-search-inp" type="text" value="${escapeHtml(state.adminOrderQuery)}"
@@ -1055,7 +1151,7 @@
     const u = state.currentUser;
     if (u && !isAdmin() && (u.planTier === 'pro' || u.planTier === 'ultra') && Number(u.planExpiresAtMs || 0) > 0) {
       const card = document.createElement('div');
-      card.className = 'max-w-3xl mx-auto mb-4 p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-xs space-y-1';
+      card.className = 'max-w-3xl mx-auto mb-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-xs space-y-1';
       card.innerHTML = `
         <div class="font-black text-sm text-emerald-900">👑 Thông Tin Thời Hạn Gói ${u.planTier.toUpperCase()} Của Bạn</div>
         <div class="flex flex-wrap gap-x-4 gap-y-1 text-emerald-950">
@@ -1076,11 +1172,4 @@
       if (typeof render === 'function') render();
     }
   }, 15000);
-
-  if (typeof render === 'function') {
-    setTimeout(() => {
-      state._lastRenderedNav = null;
-      render();
-    }, 0);
-  }
 })();

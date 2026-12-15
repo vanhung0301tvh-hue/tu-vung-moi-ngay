@@ -8,6 +8,7 @@
 let asrPipePromise = null;
 let asrEngineKind = 'moonshine'; // 'moonshine' | 'whisper'
 let asrReady = false;
+let latestLiveSeq = 0;
 
 async function ensurePipe() {
   if (asrPipePromise) return asrPipePromise;
@@ -78,12 +79,23 @@ self.onmessage = async (ev) => {
   if (msg.type === 'transcribe') {
     const reqId = msg.id;
     const pcm = msg.pcm;
+    const isFinalFlush = Boolean(msg.isFinalFlush);
+    const mySeq = isFinalFlush ? latestLiveSeq : ++latestLiveSeq;
+
     if (!pcm || !pcm.length) {
-      self.postMessage({ type: 'result', id: reqId, text: '', sessionEpoch: msg.sessionEpoch });
+      self.postMessage({ type: 'result', id: reqId, text: '', sessionEpoch: msg.sessionEpoch, isFinalFlush });
+      return;
+    }
+    if (!isFinalFlush && mySeq < latestLiveSeq) {
+      self.postMessage({ type: 'result', id: reqId, text: '', skipped: true, sessionEpoch: msg.sessionEpoch, isFinalFlush: false });
       return;
     }
     try {
       const pipe = await ensurePipe();
+      if (!isFinalFlush && mySeq < latestLiveSeq) {
+        self.postMessage({ type: 'result', id: reqId, text: '', skipped: true, sessionEpoch: msg.sessionEpoch, isFinalFlush: false });
+        return;
+      }
       const out = asrEngineKind === 'moonshine'
         ? await pipe(pcm)
         : await pipe(pcm, { language: 'english', task: 'transcribe', chunk_length_s: 15, stride_length_s: 2 });
@@ -93,7 +105,7 @@ self.onmessage = async (ev) => {
         id: reqId,
         text: String(text || '').trim(),
         sessionEpoch: msg.sessionEpoch,
-        isFinalFlush: Boolean(msg.isFinalFlush)
+        isFinalFlush
       });
     } catch (err) {
       self.postMessage({
@@ -102,7 +114,7 @@ self.onmessage = async (ev) => {
         text: '',
         error: String((err && err.message) || err || ''),
         sessionEpoch: msg.sessionEpoch,
-        isFinalFlush: Boolean(msg.isFinalFlush)
+        isFinalFlush
       });
     }
   }

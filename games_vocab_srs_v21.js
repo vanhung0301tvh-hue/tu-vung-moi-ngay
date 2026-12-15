@@ -54,6 +54,7 @@
       state.gmLtOrder = saved.order || 'random';         // 'random' | 'default' | 'az' | 'za' | 'hard_first'
       state.gmLtCount = Number(saved.count) || 10;       // 5 | 10 | 15 | 20 | 25 | 9999
       state.gmLtVoicePct = Number(saved.voicePct) || 90; // 70 | 80 | 90 | 100
+      state.ltVoicePct = state.gmLtVoicePct;
       state.gmLtTopicSearch = '';
       state.gmSetConquered = safeLoadV18(LT_SET_DONE_KEY, {}) || {};
       state.gmSrsCards = safeLoadV18(LT_SRS_KEY, {}) || {};
@@ -72,9 +73,14 @@
     });
   }
 
-  function saveSetConqueredV18() {
+  function saveSetConqueredV18(deletedKey) {
     ensureLtStateV18();
-    safeSaveV18(LT_SET_DONE_KEY, state.gmSetConquered);
+    const disk = safeLoadV18(LT_SET_DONE_KEY, {});
+    const base = (disk && typeof disk === 'object' && !Array.isArray(disk)) ? disk : {};
+    const merged = Object.assign({}, base, state.gmSetConquered || {});
+    if (deletedKey) delete merged[deletedKey];
+    state.gmSetConquered = merged;
+    safeSaveV18(LT_SET_DONE_KEY, merged);
   }
 
   function saveSrsCardsV18() {
@@ -224,11 +230,15 @@
     };
   };
 
-  window.resetCurrentSetProgressV18 = function (silent) {
+  window.resetCurrentSetProgressV18 = function (silent, targetSourceKey) {
     ensureLtStateV18();
-    const sk = state.gameSourceKey;
+    const sk = targetSourceKey || state.gameSourceKey;
+    if (!sk || sk === 'srs_due') {
+      if (!silent && typeof render === 'function') render();
+      return;
+    }
     delete state.gmSetConquered[sk];
-    saveSetConqueredV18();
+    saveSetConqueredV18(sk);
     if (!silent && typeof notify === 'function') {
       notify('🔄 Đã làm mới tiến độ bộ từ vựng về 0 — sẵn sàng chơi lại trọn bộ từ đầu!');
     }
@@ -289,7 +299,7 @@
       candidates = raw.filter(w => !doneMap[normWordKeyV18(w)]);
       if (candidates.length === 0 && opts.allowAutoResetCycle) {
         delete state.gmSetConquered[sk];
-        saveSetConqueredV18();
+        saveSetConqueredV18(sk);
         candidates = [...raw];
         autoResetTriggered = true;
       } else if (candidates.length === 0) {
@@ -524,6 +534,7 @@
             accuracy: acc,
             elapsedSec,
             pts: totalPts,
+            coinsEarned: coinsBonus,
             coins: coinsBonus
           });
 
@@ -565,7 +576,7 @@
 
     v.innerHTML = `
       <div class="max-w-2xl mx-auto space-y-4 py-2">
-        <div class="rounded-3xl p-6 sm:p-8 bg-white border-2 border-emerald-400 shadow-2xl text-center space-y-5 relative overflow-hidden">
+        <div class="rounded-3xl p-6 sm:p-8 bg-white border border-emerald-400 shadow-2xl text-center space-y-5 relative overflow-hidden">
           <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-black">
             <span>🏆 KẾT THÚC MÀN CHƠI • KHÔNG LẶP LẠI TỪ</span>
           </div>
@@ -589,9 +600,9 @@
               <div class="text-slate-500 font-bold">Thưởng Xu</div>
               <div class="text-lg font-black text-amber-700 mt-0.5">+${stats.coinsBonus} 🪙</div>
             </div>
-            <div class="p-3 rounded-2xl bg-purple-50 border border-purple-200">
+            <div class="p-3 rounded-2xl bg-teal-50 border border-teal-200">
               <div class="text-slate-500 font-bold">Thời gian</div>
-              <div class="text-lg font-black text-purple-700 mt-0.5">${stats.elapsedSec}s</div>
+              <div class="text-lg font-black text-teal-700 mt-0.5">${stats.elapsedSec}s</div>
             </div>
           </div>
 
@@ -640,9 +651,9 @@
                   ⏭️ Sang Phần ${nextPartNo} (25 từ mới tiếp theo)
                 </button>
               ` : ''}
-              <button type="button" onclick="resetCurrentSetProgressV18(true);go('${sess.gameId}')"
+              <button type="button" onclick="${(sess.gameId === 'srs_review' || sess.sourceKey === 'srs_due') ? `go('srs_review')` : `resetCurrentSetProgressV18(true, '${escapeHtml(sess.sourceKey)}');go('${sess.gameId}')`}"
                 class="px-5 py-3 rounded-2xl text-white text-xs sm:text-sm font-black cursor-pointer shadow-lg"
-                style="background:linear-gradient(135deg,#7c3aed,#ec4899);">
+                style="background:linear-gradient(135deg,#0284c7,#0d9488);">
                 🔁 Bắt đầu vòng ôn mới cho bộ ${prog.totalInSet} từ này
               </button>
             `}
@@ -732,6 +743,7 @@
     const steps = [70, 85, 100];
     const curIdx = steps.indexOf(Number(state.gmLtVoicePct) || 90);
     state.gmLtVoicePct = steps[(curIdx + 1) % steps.length];
+    state.ltVoicePct = state.gmLtVoicePct;
     saveLtSettingsV18();
     render();
   };
@@ -776,7 +788,7 @@
       name: 'Nối từ với nghĩa',
       coins: '+10 🪙',
       desc: 'Ghép các cặp từ tiếng Anh và nghĩa tiếng Việt tương ứng',
-      bgIcon: 'linear-gradient(135deg,#a855f7,#7c3aed)',
+      bgIcon: 'linear-gradient(135deg,#0284c7,#0d9488)',
       svg: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4 9 9"/></svg>`
     },
     {
@@ -1028,9 +1040,9 @@
           `).join('')}
         </div>
 
-        <!-- THẺ HỒNG-TÍM ÔN TẬP NGẮT QUÃNG (SRS) -->
+        <!-- THẺ SKY-TEAL ÔN TẬP NGẮT QUÃNG (SRS) -->
         <div class="rounded-3xl p-5 sm:p-7 text-white shadow-xl relative overflow-hidden"
-          style="background:linear-gradient(130deg,#ec4899 0%,#a855f7 52%,#7c3aed 100%);">
+          style="background-color:#0369a1;background:linear-gradient(130deg,#0284c7 0%,#0d9488 52%,#0369a1 100%);">
           <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="space-y-2 max-w-2xl">
               <div class="flex flex-wrap items-center gap-2">
@@ -1051,7 +1063,7 @@
             </div>
 
             <button type="button" onclick="go('srs_review')"
-              class="self-start sm:self-center px-6 py-3 rounded-2xl bg-white hover:bg-pink-50 text-pink-600 font-black text-sm cursor-pointer shadow-lg shrink-0 flex items-center gap-2 transition transform hover:scale-103">
+              class="self-start sm:self-center px-6 py-3 rounded-2xl bg-white hover:bg-sky-50 text-sky-700 font-black text-sm cursor-pointer shadow-lg shrink-0 flex items-center gap-2 transition transform hover:scale-103">
               <span>▷</span>
               <span>Bắt đầu ôn tập${srsStats.dueCount > 0 ? ` (${srsStats.dueCount})` : ''}</span>
             </button>
@@ -1133,7 +1145,7 @@
                     </div>
                     <div class="flex items-center gap-2 shrink-0 font-extrabold">
                       <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">✓ ${h.batchCount}/${h.batchCount} từ (${h.accuracy}%)</span>
-                      <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">+${h.coinsEarned} 🪙</span>
+                      <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">+${Number(h.coinsEarned ?? h.coins ?? 0)} 🪙</span>
                     </div>
                   </div>`;
               }).join('')}
@@ -1154,17 +1166,17 @@
       const w = sess.currentWord();
       v.innerHTML = `
         <div class="max-w-xl mx-auto space-y-4">
-          ${arcadeTopBarHtml('🃏', 'Flashcard Lật Thẻ 2 Mặt', `<span class="text-indigo-600">Lật thẻ để kiểm tra trí nhớ</span>`)}
-          <div class="bg-white rounded-3xl p-6 sm:p-8 border-2 border-indigo-200 shadow-xl text-center space-y-5">
+          ${arcadeTopBarHtml('🃏', 'Flashcard Lật Thẻ 2 Mặt', `<span class="text-sky-700">Lật thẻ để kiểm tra trí nhớ</span>`)}
+          <div class="bg-white rounded-3xl p-6 sm:p-8 border border-sky-200 shadow-xl text-center space-y-5">
             <div class="flex items-center justify-between text-xs font-bold text-slate-500">
               <span>Còn ${sess.queue.length} thẻ trong lượt này</span>
-              <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)})" class="px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 font-extrabold cursor-pointer">🔊 Nghe phát âm</button>
+              <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)})" class="px-3 py-1.5 rounded-full bg-sky-50 text-sky-700 font-extrabold cursor-pointer">🔊 Nghe phát âm</button>
             </div>
 
-            <div id="fc18-card" class="min-h-52 rounded-3xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition select-none border-2 ${flipped ? 'bg-emerald-50/70 border-emerald-300' : 'bg-slate-50 border-slate-200 hover:border-indigo-400'}">
+            <div id="fc18-card" class="min-h-52 rounded-3xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition select-none border ${flipped ? 'bg-emerald-50/70 border-emerald-300' : 'bg-slate-50 border-slate-200 hover:border-sky-400'}">
               ${!flipped ? `
                 <div class="text-3xl sm:text-4xl font-black text-slate-900 font-mono">${escapeHtml(w.word)}</div>
-                <div class="text-sm font-mono text-indigo-600">${escapeHtml(w.ipa || '')} ${w.pos ? `(${escapeHtml(w.pos)})` : ''}</div>
+                <div class="text-sm font-mono text-sky-700">${escapeHtml(w.ipa || '')} ${w.pos ? `(${escapeHtml(w.pos)})` : ''}</div>
                 <div class="text-xs text-slate-400 pt-3 font-semibold">👆 Bấm vào thẻ để lật xem nghĩa tiếng Việt</div>
               ` : `
                 <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-700">${escapeHtml(w.word)} ${escapeHtml(w.ipa || '')}</div>
@@ -1174,7 +1186,7 @@
             </div>
 
             <div class="grid grid-cols-2 gap-3 pt-1">
-              <button type="button" id="fc18-again" class="py-3.5 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 text-rose-700 font-black text-xs sm:text-sm cursor-pointer">
+              <button type="button" id="fc18-again" class="py-3.5 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-black text-xs sm:text-sm cursor-pointer">
                 ✗ Chưa nhớ (Hỏi lại)
               </button>
               <button type="button" id="fc18-know" class="py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm cursor-pointer shadow-md">
@@ -1213,7 +1225,7 @@
       v.innerHTML = `
         <div class="max-w-xl mx-auto space-y-4">
           ${arcadeTopBarHtml('✅', 'Trắc Nghiệm Từ Vựng Siêu Tốc', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-emerald-700">${score} PTS</span>`)}
-          <div class="bg-white rounded-3xl p-6 border-2 border-emerald-200 shadow-lg space-y-5 text-center">
+          <div class="bg-white rounded-3xl p-6 border border-emerald-200 shadow-lg space-y-5 text-center">
             <div class="space-y-1.5">
               <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-black">
                 ${askEnToVi ? '🇬🇧 → 🇻🇳 CHỌN NGHĨA TIẾNG VIỆT ĐÚNG' : '🇻🇳 → 🇬🇧 CHỌN TỪ TIẾNG ANH ĐÚNG'}
@@ -1227,7 +1239,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
               ${opts.map((o, i) => `
                 <button type="button" data-ok="${o.word === w.word ? '1' : '0'}"
-                  class="ltq-o p-3.5 rounded-2xl bg-slate-50 hover:bg-emerald-50 border-2 border-slate-200 hover:border-emerald-500 text-xs sm:text-sm font-extrabold text-slate-800 cursor-pointer transition">
+                  class="ltq-o p-3.5 rounded-2xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-500 text-xs sm:text-sm font-extrabold text-slate-800 cursor-pointer transition">
                   <span class="inline-block w-6 h-6 rounded-lg bg-white border border-slate-200 text-center leading-6 mr-1.5 font-mono text-xs">${String.fromCharCode(65 + i)}</span>
                   ${escapeHtml(askEnToVi ? o.meaning : o.word)}
                 </button>`).join('')}
@@ -1266,7 +1278,7 @@
       v.innerHTML = `
         <div class="max-w-xl mx-auto space-y-4">
           ${arcadeTopBarHtml('🎧', 'Nghe Viết Chính Tả (Dictation)', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-sky-700">${score} PTS</span>`)}
-          <div class="bg-white rounded-3xl p-6 border-2 border-sky-200 shadow-lg space-y-5 text-center">
+          <div class="bg-white rounded-3xl p-6 border border-sky-200 shadow-lg space-y-5 text-center">
             <div class="text-xs font-extrabold text-sky-700 uppercase">🎧 Nghe phát âm và gõ lại chính xác từ tiếng Anh</div>
             <div class="flex justify-center gap-2.5">
               <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)}, false)" class="px-5 py-3 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-black cursor-pointer shadow">
@@ -1278,11 +1290,11 @@
             </div>
 
             <div class="font-mono text-xl font-black tracking-widest text-slate-700">${escapeHtml(mask)} <span class="text-xs font-sans text-slate-400">(${w.word.length} ký tự)</span></div>
-            ${showHint ? `<div class="text-xs font-bold text-teal-700">💡 Nghĩa: ${escapeHtml(w.meaning)} ${escapeHtml(w.ipa || '')}</div>` : `<button type="button" id="dt18-hint" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">💡 Xem gợi ý nghĩa & chữ cái đầu</button>`}
+            ${showHint ? `<div class="text-xs font-bold text-teal-700">💡 Nghĩa: ${escapeHtml(w.meaning)} ${escapeHtml(w.ipa || '')}</div>` : `<button type="button" id="dt18-hint" class="text-xs font-bold text-sky-700 hover:underline cursor-pointer">💡 Xem gợi ý nghĩa & chữ cái đầu</button>`}
 
             <form id="dt18-form" class="flex flex-wrap gap-2 justify-center">
               <input id="dt18-inp" autocomplete="off" autofocus placeholder="Nhập từ bạn vừa nghe được..."
-                class="flex-1 min-w-52 px-4 py-3 rounded-2xl bg-slate-50 border-2 border-sky-300 focus:border-sky-600 outline-none font-mono font-bold text-sm text-center" />
+                class="flex-1 min-w-52 px-4 py-3 rounded-2xl bg-slate-50 border border-sky-300 focus:border-sky-600 outline-none font-mono font-bold text-sm text-center" />
               <button type="submit" class="px-6 py-3 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-black cursor-pointer shadow">
                 Kiểm tra
               </button>
@@ -1327,11 +1339,11 @@
         v.innerHTML = `
           <div class="max-w-xl mx-auto space-y-4">
             ${arcadeTopBarHtml('⚡', 'Đặc Biệt Tổng Hợp • Chặng Phản Xạ', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-rose-600">${score} PTS</span>`)}
-            <div class="bg-white rounded-3xl p-6 border-2 border-rose-200 shadow-lg space-y-4 text-center">
+            <div class="bg-white rounded-3xl p-6 border border-rose-200 shadow-lg space-y-4 text-center">
               <span class="px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-[11px] font-black">1/3 • CHỌN TỪ TIẾNG ANH TƯƠNG ỨNG</span>
               <div class="text-2xl font-black text-slate-900">${escapeHtml(w.meaning)}</div>
               <div class="grid sm:grid-cols-2 gap-2.5 text-left">
-                ${opts.map(o => `<button type="button" data-ok="${o.word === w.word ? '1' : '0'}" class="sp18-o p-3.5 rounded-2xl bg-slate-50 hover:bg-rose-50 border-2 border-slate-200 hover:border-rose-500 font-mono font-extrabold text-xs cursor-pointer">${escapeHtml(o.word)} <span class="font-normal text-slate-400">${escapeHtml(o.ipa || '')}</span></button>`).join('')}
+                ${opts.map(o => `<button type="button" data-ok="${o.word === w.word ? '1' : '0'}" class="sp18-o p-3.5 rounded-2xl bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-500 font-mono font-extrabold text-xs cursor-pointer">${escapeHtml(o.word)} <span class="font-normal text-slate-400">${escapeHtml(o.ipa || '')}</span></button>`).join('')}
               </div>
             </div>
           </div>`;
@@ -1348,13 +1360,13 @@
         v.innerHTML = `
           <div class="max-w-xl mx-auto space-y-4">
             ${arcadeTopBarHtml('⚡', 'Đặc Biệt Tổng Hợp • Chặng Nghe Bắt Nghĩa', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-rose-600">${score} PTS</span>`)}
-            <div class="bg-white rounded-3xl p-6 border-2 border-rose-200 shadow-lg space-y-4 text-center">
+            <div class="bg-white rounded-3xl p-6 border border-rose-200 shadow-lg space-y-4 text-center">
               <span class="px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-[11px] font-black">2/3 • NGHE ÂM THANH CHỌN NGHĨA</span>
               <div>
                 <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)})" class="px-5 py-3 rounded-2xl bg-rose-600 text-white text-xs font-black cursor-pointer shadow">🔊 Nghe lại từ vựng</button>
               </div>
               <div class="grid sm:grid-cols-2 gap-2.5 text-left">
-                ${opts.map(o => `<button type="button" data-ok="${o.word === w.word ? '1' : '0'}" class="sp18-o p-3.5 rounded-2xl bg-slate-50 hover:bg-rose-50 border-2 border-slate-200 hover:border-rose-500 font-extrabold text-xs cursor-pointer">${escapeHtml(o.meaning)}</button>`).join('')}
+                ${opts.map(o => `<button type="button" data-ok="${o.word === w.word ? '1' : '0'}" class="sp18-o p-3.5 rounded-2xl bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-500 font-extrabold text-xs cursor-pointer">${escapeHtml(o.meaning)}</button>`).join('')}
               </div>
             </div>
           </div>`;
@@ -1370,11 +1382,11 @@
         v.innerHTML = `
           <div class="max-w-xl mx-auto space-y-4">
             ${arcadeTopBarHtml('⚡', 'Đặc Biệt Tổng Hợp • Chặng Gõ Chính Tả', `<span class="text-orange-600">🔥 x${combo}</span><span class="text-rose-600">${score} PTS</span>`)}
-            <div class="bg-white rounded-3xl p-6 border-2 border-rose-200 shadow-lg space-y-4 text-center">
+            <div class="bg-white rounded-3xl p-6 border border-rose-200 shadow-lg space-y-4 text-center">
               <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-[11px] font-black">3/3 • GÕ TỪ TIẾNG ANH (${w.word.length} KÝ TỰ • BẮT ĐẦU BẰNG "${escapeHtml(w.word[0])}")</span>
               <div class="text-xl font-black text-slate-900">${escapeHtml(w.meaning)}</div>
               <form id="sp18-f" class="flex gap-2 justify-center">
-                <input id="sp18-inp" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border-2 border-rose-300 font-mono font-bold text-sm text-center outline-none" />
+                <input id="sp18-inp" autocomplete="off" autofocus placeholder="Gõ từ tiếng Anh..." class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border border-rose-300 font-mono font-bold text-sm text-center outline-none" />
                 <button type="submit" class="px-5 py-3 rounded-2xl bg-rose-600 text-white text-xs font-black cursor-pointer">Gửi</button>
               </form>
             </div>
@@ -1414,28 +1426,28 @@
 
       v.innerHTML = `
         <div class="max-w-xl mx-auto space-y-4">
-          ${arcadeTopBarHtml('🔄', 'Ôn Tập Ngắt Quãng (SRS — Ebbinghaus)', `<span class="text-pink-600">📦 Hộp trí nhớ ${srsCard.box || 1}/5</span>`)}
-          <div class="bg-white rounded-3xl p-6 sm:p-7 border-2 border-purple-300 shadow-xl space-y-5 text-center">
+          ${arcadeTopBarHtml('🔄', 'Ôn Tập Ngắt Quãng (SRS — Ebbinghaus)', `<span class="text-sky-700">📦 Hộp trí nhớ ${srsCard.box || 1}/5</span>`)}
+          <div class="bg-white rounded-3xl p-6 sm:p-7 border border-sky-200 shadow-xl space-y-5 text-center">
             <div class="flex items-center justify-between text-xs font-bold">
-              <span class="px-3 py-1 rounded-full bg-purple-50 text-purple-800 border border-purple-200">
+              <span class="px-3 py-1 rounded-full bg-sky-50 text-sky-800 border border-sky-200">
                 📦 Đang ở Hộp ${srsCard.box || 1}/5 ${srsCard.wrongCount ? `• Từng sai ${srsCard.wrongCount} lần` : ''}
               </span>
-              <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)})" class="px-3 py-1 rounded-full bg-pink-50 text-pink-700 font-extrabold cursor-pointer">🔊 Phát âm</button>
+              <button type="button" onclick="playLtWordAudioV18(${jsStrAttr(w.word)})" class="px-3 py-1 rounded-full bg-teal-50 text-teal-700 font-extrabold cursor-pointer">🔊 Phát âm</button>
             </div>
 
-            <div class="py-6 px-4 rounded-3xl bg-gradient-to-br from-purple-50 to-pink-50 border border-purple-200 space-y-2">
+            <div class="py-6 px-4 rounded-3xl bg-gradient-to-br from-sky-50 to-teal-50 border border-sky-200 space-y-2">
               <div class="text-3xl sm:text-4xl font-black text-slate-900 font-mono">${escapeHtml(w.word)}</div>
-              <div class="text-sm font-mono text-purple-700">${escapeHtml(w.ipa || '')} ${w.pos ? `(${escapeHtml(w.pos)})` : ''}</div>
+              <div class="text-sm font-mono text-sky-700">${escapeHtml(w.ipa || '')} ${w.pos ? `(${escapeHtml(w.pos)})` : ''}</div>
 
               ${revealed ? `
-                <div class="pt-3 mt-3 border-t border-purple-200/80 space-y-1.5">
+                <div class="pt-3 mt-3 border-t border-sky-200/80 space-y-1.5">
                   <div class="text-2xl font-black text-emerald-700">${escapeHtml(w.meaning)}</div>
                   ${w.ex ? `<div class="text-xs text-slate-600 italic">"${escapeHtml(w.ex)}"</div>` : ''}
                 </div>
               ` : `
                 <div class="pt-4">
                   <button type="button" id="srs18-reveal" class="px-6 py-3 rounded-2xl text-white font-black text-xs sm:text-sm cursor-pointer shadow-md"
-                    style="background:linear-gradient(135deg,#ec4899,#7c3aed);">
+                    style="background:linear-gradient(135deg,#0284c7,#0d9488);">
                     👁️ Hiện đáp án & Tự đánh giá mức nhớ
                   </button>
                 </div>
@@ -1446,19 +1458,19 @@
               <div class="space-y-2">
                 <div class="text-xs font-bold text-slate-500">Bạn nhớ từ này dễ hay khó? Hệ thống sẽ hẹn lịch nhắc lại tối ưu:</div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <button type="button" data-q="1" class="srs18-q p-3 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-200 text-rose-700 font-black cursor-pointer">
+                  <button type="button" data-q="1" class="srs18-q p-3 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-black cursor-pointer">
                     <div>🔁 Quên</div>
                     <div class="text-[10px] font-semibold opacity-80 mt-0.5">Hỏi lại ngay</div>
                   </button>
-                  <button type="button" data-q="3" class="srs18-q p-3 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-200 text-amber-800 font-black cursor-pointer">
+                  <button type="button" data-q="3" class="srs18-q p-3 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-black cursor-pointer">
                     <div>😓 Hơi khó</div>
                     <div class="text-[10px] font-semibold opacity-80 mt-0.5">Nhắc sau 16h</div>
                   </button>
-                  <button type="button" data-q="4" class="srs18-q p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-300 text-emerald-800 font-black cursor-pointer">
+                  <button type="button" data-q="4" class="srs18-q p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 font-black cursor-pointer">
                     <div>😊 Nhớ tốt</div>
                     <div class="text-[10px] font-semibold opacity-80 mt-0.5">Nhắc sau 3 ngày</div>
                   </button>
-                  <button type="button" data-q="5" class="srs18-q p-3 rounded-2xl bg-sky-50 hover:bg-sky-100 border-2 border-sky-300 text-sky-800 font-black cursor-pointer">
+                  <button type="button" data-q="5" class="srs18-q p-3 rounded-2xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 font-black cursor-pointer">
                     <div>⚡ Quá dễ</div>
                     <div class="text-[10px] font-semibold opacity-80 mt-0.5">Nhắc sau 7–14 ngày</div>
                   </button>

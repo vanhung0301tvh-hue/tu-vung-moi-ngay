@@ -195,7 +195,7 @@
     const avUrl = resolveLoungeAvatarV19(u);
     return `
       <div class="flex flex-col items-center justify-center text-center gap-4 p-5 select-none w-full h-full">
-        <div class="w-48 h-48 sm:w-64 sm:h-64 aspect-square rounded-3xl border-4 border-teal-400/90 shadow-2xl overflow-hidden flex items-center justify-center font-black text-6xl sm:text-7xl text-white shrink-0" style="background:${bg};">
+        <div class="w-48 h-48 sm:w-64 sm:h-64 aspect-square rounded-3xl border border-teal-400/90 shadow-2xl overflow-hidden flex items-center justify-center font-black text-6xl sm:text-7xl text-white shrink-0" style="background:${bg};">
           ${avUrl ? `<img src="${avUrl}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" />` : escapeHtml(initial)}
         </div>
         <div class="space-y-1 max-w-xs">
@@ -1533,6 +1533,7 @@
     window.stopLoungeMatch(true);
     if (lg.sse) { try { lg.sse.close(); } catch {} lg.sse = null; }
     if (lg.lobbyMqtt) { try { lg.lobbyMqtt.end(true); } catch {} lg.lobbyMqtt = null; }
+    if (window.TamnAviation && typeof window.TamnAviation.setFocusMode === 'function') window.TamnAviation.setFocusMode(false);
   };
 
   window.addEventListener('beforeunload', () => {
@@ -1597,8 +1598,7 @@
         remOverlay.innerHTML = `
           <div class="flex flex-col items-center justify-center text-center p-6 space-y-4">
             <div class="relative flex items-center justify-center w-44 h-44 sm:w-56 sm:h-56">
-              <span class="animate-ping absolute inline-flex h-full w-full rounded-3xl bg-teal-400 opacity-25"></span>
-              <div class="relative w-40 h-40 sm:w-52 sm:h-52 rounded-3xl bg-teal-500/20 border-4 border-teal-400 flex items-center justify-center text-6xl shadow-2xl">🎲</div>
+              <div class="relative w-40 h-40 sm:w-52 sm:h-52 rounded-3xl bg-teal-500/20 border border-teal-400 flex items-center justify-center text-6xl shadow-2xl">🎲</div>
             </div>
             <div class="space-y-1.5 max-w-sm">
               <div class="font-black text-base sm:text-xl text-white">Đang tìm người trong Phòng Giao Lưu...</div>
@@ -1608,10 +1608,10 @@
       } else {
         remOverlay.innerHTML = `
           <div class="flex flex-col items-center justify-center text-center p-6 space-y-4">
-            <div class="w-44 h-44 sm:w-56 sm:h-56 aspect-square rounded-3xl bg-white/10 border-4 border-dashed border-sky-400/60 flex items-center justify-center text-6xl sm:text-7xl shadow-inner">🌍</div>
+            <div class="w-44 h-44 sm:w-56 sm:h-56 aspect-square rounded-3xl bg-white/10 border border-dashed border-sky-400/60 flex items-center justify-center text-6xl sm:text-7xl shadow-inner">🌍</div>
             <div class="space-y-1 max-w-sm">
               <div class="font-black text-base sm:text-xl text-white">Khung Đối Phương (Chưa Bắt Đầu Ghép)</div>
-              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">Bấm nút vàng <strong class="text-amber-300">"🎲 Bắt đầu Ghép Ngẫu Nhiên"</strong> để kết nối Cam & Mic 1-1 siêu mượt với học viên Ultra đang trực tuyến trong phòng.</p>
+              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">Bấm nút vàng <strong class="text-amber-300">"🎲 Bắt đầu Ghép Ngẫu Nhiên"</strong> để kết nối Cam &amp; Mic 1-1 siêu mượt với học viên Ultra đang trực tuyến trong phòng.</p>
             </div>
           </div>`;
       }
@@ -1666,8 +1666,9 @@
 
   window.renderLounge = function (v) {
     if (!getPlanLimits().canLoungeCamMic && !isAdmin()) {
+      if (window.TamnAviation && typeof window.TamnAviation.setFocusMode === 'function') window.TamnAviation.setFocusMode(false);
       v.innerHTML = `
-        <div class="max-w-xl mx-auto travel-card p-8 text-center space-y-4 border-2 border-sky-500">
+        <div class="max-w-xl mx-auto travel-card p-8 text-center space-y-4 border border-sky-500">
           <div class="text-4xl">💎🎥🔒</div>
           <h1 class="text-xl font-black">Phòng Giao Lưu Video 1-1 Trực Tuyến (Đặc Quyền Gói Ultra)</h1>
           <p class="text-xs text-[var(--muted-foreground)]">Chỉ học viên <strong>Gói Ultra</strong> đang mở trực tiếp Phòng Giao Lưu mới được kết nối Camera & Micro 1-1 thời gian thực.</p>
@@ -1677,6 +1678,8 @@
         </div>`;
       return;
     }
+
+    if (window.TamnAviation && typeof window.TamnAviation.setFocusMode === 'function') window.TamnAviation.setFocusMode(true);
 
     if (document.getElementById('lv15-stage-root')) {
       updateLoungeSurgicalUi();
@@ -1690,11 +1693,11 @@
       <div id="lv15-stage-root" class="max-w-6xl mx-auto space-y-4">
         <div class="bg-white rounded-3xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black text-white bg-rose-600">⚡ VIDEO 1-1 TURBO • CHỐNG LAG MẠNG 5G & WI-FI</span>
+            <div class="tamn-kicker text-[11px] font-black text-sky-700">⚡ VIDEO 1-1 TURBO • CHỐNG LAG MẠNG 5G &amp; WI-FI</div>
+            <h1 class="text-base sm:text-xl font-black text-slate-900">Phòng Giao Lưu Cam &amp; Mic 1 – 1 Siêu Mượt (Gói Ultra)</h1>
+            <div class="flex flex-wrap items-center gap-2 pt-0.5">
               <span id="lv15-status-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-800 text-slate-200">⏸️ Sẵn sàng</span>
             </div>
-            <h1 class="text-base sm:text-xl font-black text-slate-900">Phòng Giao Lưu Cam & Mic 1 – 1 Siêu Mượt (Gói Ultra)</h1>
           </div>
 
           <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
@@ -1710,11 +1713,11 @@
             <button type="button" onclick="switchLoungeCameraFacing()" title="Đổi Camera Trước / Sau" class="px-3 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer">
               🔄 Đổi Cam
             </button>
-            <button id="lv15-hd-btn" type="button" onclick="toggleLoungeHdMode()" title="Chuyển chất lượng Full HD 1080p / HD 720p @ 60 FPS" class="px-3 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold cursor-pointer transition">
+            <button id="lv15-hd-btn" type="button" onclick="toggleLoungeHdMode()" title="Chuyển chất lượng Full HD 1080p / HD 720p @ 60 FPS" class="px-3 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold cursor-pointer transition">
               🎬 ${lg.hdMode === '1080p' ? '1080p' : '720p'} 60FPS
             </button>
             <button type="button" onclick="stopLoungeMatch(true)" class="px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer transition">
-              ⏹️ Dừng & Tắt
+              ⏹️ Dừng &amp; Tắt
             </button>
           </div>
         </div>
@@ -1722,7 +1725,7 @@
         <!-- HAI KHUNG HÌNH VUÔNG (1:1) CỠ LỚN BẰNG NHAU CHO BẢN THÂN & ĐỐI PHƯƠNG ĐƯỢC GHÉP -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
           <!-- KHUNG VUÔNG 1: BẢN THÂN -->
-          <div id="lv15-self-box" class="relative w-full aspect-square rounded-3xl overflow-hidden bg-slate-950 border-4 border-teal-500 shadow-2xl flex items-center justify-center" style="aspect-ratio:1/1;">
+          <div id="lv15-self-box" class="relative w-full aspect-square rounded-3xl overflow-hidden bg-slate-950 border border-teal-500 shadow-2xl flex items-center justify-center" style="aspect-ratio:1/1;">
             <video id="lv15-local-vid" autoplay muted playsinline webkit-playsinline class="w-full h-full object-cover mirror-vid hidden"></video>
             <div id="lv15-local-placeholder" class="w-full h-full flex items-center justify-center"></div>
 
@@ -1730,7 +1733,7 @@
               <span id="lv15-self-tag" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 text-white text-xs font-extrabold shadow">
                 ${smallBadgeAvatarHtmlV19(state.currentUser, '🙋')} <span>${escapeHtml(myName)} (1/2 • Bản thân)</span>
               </span>
-              <span id="lv15-self-res-pill" class="hidden px-2.5 py-1.5 rounded-xl bg-indigo-600/70 backdrop-blur-md border border-indigo-300/50 text-white text-[10px] font-black shadow"></span>
+              <span id="lv15-self-res-pill" class="hidden px-2.5 py-1.5 rounded-xl bg-sky-600/80 backdrop-blur-md border border-sky-300/50 text-white text-[10px] font-black shadow"></span>
               <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 shadow">
                 <span class="text-[11px] text-emerald-300 font-bold">🎙️</span>
                 <div class="w-16 h-2 rounded-full bg-slate-700 overflow-hidden">
@@ -1741,7 +1744,7 @@
           </div>
 
           <!-- KHUNG VUÔNG 2: ĐỐI PHƯƠNG ĐƯỢC GHÉP -->
-          <div id="lv15-partner-box" class="relative w-full aspect-square rounded-3xl overflow-hidden border-4 border-sky-500 shadow-2xl flex items-center justify-center" style="background:linear-gradient(145deg,#0f172a 0%,#0f766e 100%);aspect-ratio:1/1;">
+          <div id="lv15-partner-box" class="relative w-full aspect-square rounded-3xl overflow-hidden border border-sky-500 shadow-2xl flex items-center justify-center" style="background-color:#0f172a;background:linear-gradient(145deg,#0f172a 0%,#0f766e 100%);aspect-ratio:1/1;">
             <video id="lv15-remote-vid" autoplay playsinline webkit-playsinline class="w-full h-full object-cover hidden"></video>
             <canvas id="lv15-remote-ws-canvas" width="720" height="720" class="w-full h-full object-cover hidden"></canvas>
             <div id="lv15-remote-overlay" class="w-full h-full flex items-center justify-center"></div>

@@ -37,16 +37,39 @@
 
   function safeLoadAttemptsV19() {
     try {
-      if (typeof loadJson === 'function') return loadJson(EX_HISTORY_KEY, {}) || {};
-      const raw = localStorage.getItem(EX_HISTORY_KEY);
-      return raw ? (JSON.parse(raw) || {}) : {};
+      let raw;
+      if (typeof loadJson === 'function') raw = loadJson(EX_HISTORY_KEY, []);
+      else {
+        const s = localStorage.getItem(EX_HISTORY_KEY);
+        raw = s ? JSON.parse(s) : [];
+      }
+      if (Array.isArray(raw)) {
+        const map = {};
+        for (const rec of raw) {
+          if (!rec || typeof rec !== 'object' || !rec.examId) continue;
+          if (!Array.isArray(map[rec.examId])) map[rec.examId] = [];
+          if (map[rec.examId].length < 8) map[rec.examId].push(rec);
+        }
+        return map;
+      }
+      if (raw && typeof raw === 'object') return raw;
+      return {};
     } catch { return {}; }
   }
 
   function safeSaveAttemptsV19(map) {
     try {
-      if (typeof saveJson === 'function') saveJson(EX_HISTORY_KEY, map);
-      else localStorage.setItem(EX_HISTORY_KEY, JSON.stringify(map));
+      const flat = [];
+      for (const [examId, list] of Object.entries(map || {})) {
+        if (!Array.isArray(list)) continue;
+        for (const rec of list.slice(0, 8)) {
+          if (rec && typeof rec === 'object') {
+            flat.push(Object.assign({ examId }, rec));
+          }
+        }
+      }
+      if (typeof saveJson === 'function') saveJson(EX_HISTORY_KEY, flat);
+      else localStorage.setItem(EX_HISTORY_KEY, JSON.stringify(flat));
     } catch {}
   }
 
@@ -100,14 +123,21 @@
       try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch {}
     }
     if (_ex.speakingRec) {
-      try { _ex.speakingRec.onend = null; _ex.speakingRec.stop(); } catch {}
+      _ex.speakingManualStop = true;
+      try { _ex.speakingRec.onend = null; _ex.speakingRec.onerror = null; _ex.speakingRec.stop(); } catch {}
       _ex.speakingRec = null;
+      _ex.speakingQNum = 0;
+    } else {
+      _ex.speakingManualStop = true;
       _ex.speakingQNum = 0;
     }
   }
 
   window.cleanupExamRoomV19 = function () {
     stopExamMediaAndTimersV19();
+    if (window.TamnAviation && typeof window.TamnAviation.setFocusMode === 'function') {
+      window.TamnAviation.setFocusMode(false);
+    }
   };
 
   function normAnswerTextV19(s) {
@@ -609,8 +639,11 @@
   };
 
   window.toggleExamSpeakingMicV19 = function (qNum) {
-    if (_ex.speakingRec && _ex.speakingQNum === qNum) {
-      try { _ex.speakingRec.onend = null; _ex.speakingRec.stop(); } catch {}
+    if (_ex.speakingQNum === qNum && (_ex.speakingRec || !_ex.speakingManualStop)) {
+      _ex.speakingManualStop = true;
+      if (_ex.speakingRec) {
+        try { _ex.speakingRec.onend = null; _ex.speakingRec.onerror = null; _ex.speakingRec.stop(); } catch {}
+      }
       _ex.speakingRec = null;
       _ex.speakingQNum = 0;
       const mb = document.getElementById(`ex-mic-btn-${qNum}`);
@@ -622,44 +655,71 @@
       if (typeof notify === 'function') notify('🎙️ Trình duyệt hiện tại chưa hỗ trợ Micro trực tiếp — bạn hãy nhập câu trả lời vào ô văn bản ngay bên dưới!');
       return;
     }
-    try {
-      const rec = new SR();
-      rec.lang = 'en-US';
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.maxAlternatives = 2;
-      _ex.speakingRec = rec;
-      _ex.speakingQNum = qNum;
-      const baseExisting = String((state.exSession && state.exSession.answers[qNum]) || '').trim();
-      rec.onresult = (ev) => {
-        const parts = [];
-        for (let i = 0; i < ev.results.length; i++) {
-          const piece = String(ev.results[i][0]?.transcript || '').trim();
-          if (!piece) continue;
-          const prev = parts[parts.length - 1] || '';
-          if (prev && piece.toLowerCase().startsWith(prev.toLowerCase())) {
-            parts[parts.length - 1] = piece;
-          } else {
-            parts.push(piece);
+    _ex.speakingManualStop = false;
+    _ex.speakingQNum = qNum;
+    const launchExamSr = () => {
+      if (_ex.speakingManualStop || _ex.speakingQNum !== qNum) return;
+      try {
+        const rec = new SR();
+        rec.lang = 'en-US';
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 2;
+        _ex.speakingRec = rec;
+        const baseExisting = String((state.exSession && state.exSession.answers[qNum]) || '').trim();
+        rec.onresult = (ev) => {
+          if (_ex.speakingManualStop || _ex.speakingRec !== rec) return;
+          let turnMerged = '';
+          for (let i = 0; i < ev.results.length; i++) {
+            const resItem = ev.results[i];
+            const piece = String((resItem && resItem[0] && resItem[0].transcript) || '').trim();
+            if (!piece) continue;
+            turnMerged = typeof window.mergeSpeechTranscriptV23 === 'function'
+              ? window.mergeSpeechTranscriptV23(turnMerged, piece, Boolean(resItem && resItem.isFinal))
+              : [turnMerged, piece].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
           }
-        }
-        const merged = (baseExisting + ' ' + parts.join(' ')).replace(/\s+/g, ' ').trim();
-        window.setExamAnswerV19(qNum, merged, false);
-        const ta = document.getElementById(`ex-ta-${qNum}`);
-        if (ta) ta.value = merged;
-      };
-      rec.onend = () => {
-        if (_ex.speakingRec === rec) {
-          _ex.speakingRec = null;
+          const merged = typeof window.mergeSpeechTranscriptV23 === 'function'
+            ? window.mergeSpeechTranscriptV23(baseExisting, turnMerged, true)
+            : [baseExisting, turnMerged].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+          window.setExamAnswerV19(qNum, merged, false);
+          const ta = document.getElementById(`ex-ta-${qNum}`);
+          if (ta) ta.value = merged;
+        };
+        rec.onerror = (ev) => {
+          const code = String((ev && ev.error) || '');
+          if (code === 'no-speech' || code === 'aborted') return;
+          _ex.speakingManualStop = true;
+          if (_ex.speakingRec === rec) _ex.speakingRec = null;
           _ex.speakingQNum = 0;
           const mb = document.getElementById(`ex-mic-btn-${qNum}`);
           if (mb) mb.textContent = '🎙️ Thu âm câu trả lời';
-        }
-      };
-      rec.start();
-      const mb = document.getElementById(`ex-mic-btn-${qNum}`);
-      if (mb) mb.textContent = '⏹️ Đang nghe… Bấm để dừng';
-    } catch {}
+        };
+        rec.onend = () => {
+          if (_ex.speakingRec !== rec) return;
+          _ex.speakingRec = null;
+          if (!_ex.speakingManualStop && state.nav === 'exams' && state.exView === 'room' && _ex.speakingQNum === qNum) {
+            setTimeout(() => {
+              if (!_ex.speakingManualStop && state.nav === 'exams' && state.exView === 'room' && _ex.speakingQNum === qNum) {
+                launchExamSr();
+              }
+            }, 80);
+            return;
+          }
+          _ex.speakingQNum = 0;
+          const mb = document.getElementById(`ex-mic-btn-${qNum}`);
+          if (mb) mb.textContent = '🎙️ Thu âm câu trả lời';
+        };
+        rec.start();
+        const mb = document.getElementById(`ex-mic-btn-${qNum}`);
+        if (mb) mb.textContent = '⏹️ Đang nghe… Bấm để dừng';
+      } catch {
+        _ex.speakingRec = null;
+        _ex.speakingQNum = 0;
+        const mb = document.getElementById(`ex-mic-btn-${qNum}`);
+        if (mb) mb.textContent = '🎙️ Thu âm câu trả lời';
+      }
+    };
+    launchExamSr();
   };
 
   window.submitActiveExamV19 = function (autoTimed = false) {
@@ -772,6 +832,7 @@
   // =========================================================================
   function renderExamsHubV19(v) {
     ensureExamStateV19();
+    if (window.TamnAviation && typeof window.TamnAviation.setFocusMode === 'function') window.TamnAviation.setFocusMode(false);
     const all = getCatalogV19();
     const q = (state.exQuery || '').trim().toLowerCase();
 
@@ -813,15 +874,16 @@
     v.innerHTML = `
       <div class="space-y-5 max-w-6xl mx-auto">
         <!-- Header Trung Tâm Thi Thử Quốc Tế -->
-        <div class="rounded-3xl p-5 sm:p-7 text-white shadow-xl relative overflow-hidden" style="background:linear-gradient(135deg,#064e3b 0%,#0f766e 50%,#0369a1 100%);">
-          <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="rounded-3xl p-5 sm:p-7 text-white shadow-xl relative overflow-hidden" style="background-color:#064e3b;background:linear-gradient(135deg,#064e3b 0%,#0f766e 50%,#0369a1 100%);">
+          ${window.TamnAviation ? `<div class="tamn-sky-header__art pointer-events-none opacity-25" aria-hidden="true">${window.TamnAviation.cloudSvg('cluster', 'tamn-header-cloud')}${window.TamnAviation.planeSvg('cruising', 'tamn-header-plane')}</div>` : ''}
+          <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
             <div class="space-y-1.5 max-w-2xl">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-3 py-1 rounded-full bg-white/15 border border-white/25 text-[11px] font-extrabold">🎓 TRUNG TÂM THI THỬ QUỐC TẾ</span>
+              <div class="tamn-kicker text-[11px] font-extrabold text-amber-200">🎓 TRUNG TÂM THI THỬ QUỐC TẾ • 100% TIẾNG ANH</div>
+              <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Trung Tâm Thi Thử Quốc Tế</h1>
+              <p class="text-xs sm:text-sm text-teal-50/90">Chọn bộ đề <strong>IELTS Academic/General, Digital SAT (Reading &amp; Writing), TOEIC ETS/YBM, THPT Tiếng Anh</strong> — chọn chế độ <strong>Exam</strong> (thi thật) hoặc <strong>Practice</strong> (chọn Part &amp; xem đáp án ngay).</p>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
                 <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black">100% TIẾNG ANH • KHÔNG TRÙNG LẶP</span>
               </div>
-              <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Trung Tâm Thi Thử Quốc Tế</h1>
-              <p class="text-xs sm:text-sm text-teal-50/90">Chọn bộ đề <strong>IELTS Academic/General, Digital SAT (Reading & Writing), TOEIC ETS/YBM, THPT Tiếng Anh</strong> — chọn chế độ <strong>Exam</strong> (thi thật) hoặc <strong>Practice</strong> (chọn Part & xem đáp án ngay).</p>
             </div>
             <div class="grid grid-cols-2 gap-2.5 text-center shrink-0">
               <div class="rounded-2xl bg-slate-950/35 border border-white/20 px-4 py-2.5">
@@ -920,6 +982,7 @@
 
   function renderExamIntroV19(v) {
     ensureExamStateV19();
+    if (window.TamnAviation && typeof window.TamnAviation.setFocusMode === 'function') window.TamnAviation.setFocusMode(false);
     const exam = getExamByIdV19(state.exActiveId);
     if (!exam) { state.exView = 'hub'; return renderExamsHubV19(v); }
     const cfg = state.exIntroCfg;
@@ -1001,7 +1064,7 @@
                 <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">TEST MODE</div>
                 <div class="grid grid-cols-2 gap-2.5">
                   <button type="button" onclick="setExamIntroModeV19('exam')"
-                    class="text-left p-3 rounded-2xl border-2 cursor-pointer transition ${cfg.mode === 'exam' ? 'bg-emerald-50 border-emerald-600' : 'bg-white border-slate-200 hover:border-slate-300'}">
+                    class="text-left p-3 rounded-2xl border cursor-pointer transition ${cfg.mode === 'exam' ? 'bg-emerald-50 border-emerald-600' : 'bg-white border-slate-200 hover:border-slate-300'}">
                     <div class="font-black text-xs text-slate-900 flex items-center justify-between">
                       <span>🎯 Exam</span>
                       ${cfg.mode === 'exam' ? '<span class="text-emerald-600">✓</span>' : ''}
@@ -1009,7 +1072,7 @@
                     <div class="text-[11px] text-slate-600 mt-1">Thi thật, đồng hồ chuẩn & nộp bài mới xem đáp án.</div>
                   </button>
                   <button type="button" onclick="setExamIntroModeV19('practice')"
-                    class="text-left p-3 rounded-2xl border-2 cursor-pointer transition ${cfg.mode === 'practice' ? 'bg-emerald-50 border-emerald-600' : 'bg-white border-slate-200 hover:border-slate-300'}">
+                    class="text-left p-3 rounded-2xl border cursor-pointer transition ${cfg.mode === 'practice' ? 'bg-emerald-50 border-emerald-600' : 'bg-white border-slate-200 hover:border-slate-300'}">
                     <div class="font-black text-xs text-slate-900 flex items-center justify-between">
                       <span>🌱 Practice</span>
                       ${cfg.mode === 'practice' ? '<span class="text-emerald-600">✓</span>' : ''}
@@ -1082,6 +1145,7 @@
     ensureExamStateV19();
     const sess = state.exSession;
     if (!sess || !sess.sections.length) { state.exView = 'hub'; return renderExamsHubV19(v); }
+    if (window.TamnAviation && typeof window.TamnAviation.setFocusMode === 'function') window.TamnAviation.setFocusMode(true);
     const activeSec = sess.sections.find(s => s.id === sess.activeSecId) || sess.sections[0];
     const answeredCount = Object.values(sess.answers).filter(x => x !== undefined && x !== null && String(x).trim() !== '').length;
 
@@ -1305,16 +1369,17 @@
 
   function renderExamResultV19(v) {
     ensureExamStateV19();
+    if (window.TamnAviation && typeof window.TamnAviation.setFocusMode === 'function') window.TamnAviation.setFocusMode(false);
     const res = state.exLastResult;
     if (!res) { state.exView = 'hub'; return renderExamsHubV19(v); }
 
     v.innerHTML = `
       <div class="max-w-5xl mx-auto space-y-5">
         <!-- Result Hero Banner -->
-        <div class="rounded-3xl p-6 sm:p-8 text-white shadow-2xl space-y-4" style="background:linear-gradient(135deg,#0f172a 0%,#064e3b 55%,#0369a1 100%);">
+        <div class="rounded-3xl p-6 sm:p-8 text-white shadow-2xl space-y-4" style="background-color:#0f172a;background:linear-gradient(135deg,#0f172a 0%,#064e3b 55%,#0369a1 100%);">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span class="px-3 py-1 rounded-full bg-white/15 text-[11px] font-extrabold">🏁 KẾT QUẢ BÀI THI THỬ</span>
+              <div class="tamn-kicker text-[11px] font-extrabold text-teal-200">🏁 KẾT QUẢ BÀI THI THỬ</div>
               <h1 class="text-xl sm:text-2xl font-black mt-1.5">${escapeHtml(res.title)}</h1>
             </div>
             <div class="px-5 py-3 rounded-2xl bg-white text-slate-950 text-center shadow-lg">

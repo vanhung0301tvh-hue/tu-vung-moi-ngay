@@ -276,8 +276,14 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     openToolByTurn: {}, // { [turnId]: 'pronunciation' | 'expand' | 'grammar' }
     settingsOpen: false,
     showTextFallback: false,
-    autoSendOnSilence: false
+    autoSendOnSilence: false,
+    resamplePhase: 0,
+    prevSample: 0,
+    preRoll16k: [],
+    srStalled: false,
+    srStallTimer: null
   };
+  window._sp17 = _sp17;
 
   function ensureSp17State() {
     if (!state.sp17Filter) state.sp17Filter = 'ALL';
@@ -328,19 +334,33 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
   // =========================================================================
   function resampleTo16kV17(float32, srcRate) {
     if (!float32 || !float32.length) return new Float32Array(0);
-    if (!srcRate || srcRate === 16000) return new Float32Array(float32);
-    const ratio = srcRate / 16000;
-    const outLen = Math.max(1, Math.round(float32.length / ratio));
-    const out = new Float32Array(outLen);
-    for (let i = 0; i < outLen; i++) {
-      const pos = i * ratio;
-      const idx = Math.floor(pos);
-      const frac = pos - idx;
-      const a = float32[idx] || 0;
-      const b = float32[Math.min(float32.length - 1, idx + 1)] || a;
-      out[i] = a + (b - a) * frac;
+    if (!srcRate || srcRate === 16000) {
+      _sp17.prevSample = float32[float32.length - 1] || 0;
+      _sp17.resamplePhase = 0;
+      return new Float32Array(float32);
     }
-    return out;
+    const ratio = srcRate / 16000;
+    let p = typeof _sp17.resamplePhase === 'number' ? _sp17.resamplePhase : 0;
+    const prev = typeof _sp17.prevSample === 'number' ? _sp17.prevSample : (float32[0] || 0);
+    const limit = float32.length - 1;
+    const samples = [];
+    for (; p < limit; p += ratio) {
+      let val;
+      if (p < 0) {
+        const frac = p + 1;
+        val = prev + ((float32[0] || 0) - prev) * frac;
+      } else {
+        const idx = Math.floor(p);
+        const frac = p - idx;
+        const a = float32[idx] || 0;
+        const b = float32[Math.min(limit, idx + 1)] || a;
+        val = a + (b - a) * frac;
+      }
+      samples.push(val);
+    }
+    _sp17.resamplePhase = p - float32.length;
+    _sp17.prevSample = float32[limit] || 0;
+    return new Float32Array(samples);
   }
 
   function concatFloat32V17(chunks) {
@@ -392,7 +412,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
 
     const sortedRms = Array.from(frameRms).sort((a, b) => a - b);
     const noiseFloor = sortedRms[Math.floor(sortedRms.length * 0.2)] || 0.001;
-    const thresh = Math.max(0.0045, Math.min(maxRms * 0.24, noiseFloor * 2.4 + 0.002));
+    const thresh = Math.max(0.003, Math.min(maxRms * 0.12, noiseFloor * 2.1 + 0.0015));
 
     let firstFrame = 0;
     while (firstFrame < numFrames && frameRms[firstFrame] < thresh) firstFrame++;
@@ -634,7 +654,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     return dp[m];
   }
 
-  function smartPostProcessTranscriptV17(rawText, topic, lastTutorText) {
+  function smartPostProcessTranscriptV17(rawText, topic, lastTutorText, sourceEngine = 'moonshine') {
     let t = String(rawText || '')
       .replace(/\[[^\]]*\]/g, ' ')
       .replace(/\([^)]*\)/g, ' ')
@@ -643,10 +663,15 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
       .replace(/\s+/g, ' ')
       .trim();
 
-    if (/^(\.+|,+|-+|you\.?|thank you\.?)$/i.test(t) && t.length <= 4) {
-      // Nếu câu hỏi đang yêu cầu đánh vần chữ cái (VD "you" -> chữ U!)
-      if (/spell|letter/i.test(lastTutorText || '') && /^you\.?$/i.test(t)) return 'U';
-      if (/^(\.+|,+|-+)$/.test(t)) return '';
+    if (!t) return '';
+
+    if (sourceEngine === 'moonshine') {
+      if (/^(\.+|,+|-+|you\.?|thank you\.?|thanks\.?)$/i.test(t)) {
+        if (/spell|letter/i.test(lastTutorText || '') && /^you\.?$/i.test(t)) return 'U';
+        return '';
+      }
+    } else if (/^(\.+|,+|-+)$/.test(t)) {
+      return '';
     }
 
     // Xử lý thông minh khi đang đánh vần tên (ví dụ nói "es" -> "S", "aitch you en gee" -> "H-U-N-G")
@@ -656,31 +681,16 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         return SPOKEN_LETTER_MAP_V17[cleanLow];
       }
       const words = cleanLow.split(/\s+/);
-      if (words.length >= 2 && words.length <= 8 && words.every(w => w.length === 1 || SPOKEN_LETTER_MAP_V17[w])) {
+      if (
+        words.length >= 2 &&
+        words.length <= 8 &&
+        !/\b(why are you|are you|who are you|how are you|see you|be you)\b/i.test(cleanLow) &&
+        words.every(w => w.length === 1 || SPOKEN_LETTER_MAP_V17[w])
+      ) {
         return words.map(w => (w.length === 1 ? w.toUpperCase() : SPOKEN_LETTER_MAP_V17[w])).join('-');
       }
     }
 
-    // Khớp từ vựng chủ đề thông minh cho người Việt phát âm gần đúng (sai lệch 1 âm cuối)
-    const kws = (topic && Array.isArray(topic.keywords)) ? topic.keywords : [];
-    if (kws.length && t) {
-      t = t.split(/\s+/).map(tok => {
-        const punc = (tok.match(/[.?!,;]+$/) || [''])[0];
-        const bare = tok.slice(0, tok.length - punc.length);
-        const low = bare.toLowerCase();
-        if (low.length >= 5) {
-          for (const kw of kws) {
-            const kLow = String(kw).toLowerCase();
-            if (kLow.length >= 5 && low !== kLow && Math.abs(low.length - kLow.length) <= 1 && low[0] === kLow[0]) {
-              if (editDistV17(low, kLow) === 1) {
-                return (bare[0] === bare[0].toUpperCase() ? kLow[0].toUpperCase() + kLow.slice(1) : kLow) + punc;
-              }
-            }
-          }
-        }
-        return tok;
-      }).join(' ');
-    }
     return t.trim();
   }
 
@@ -741,7 +751,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         }
       }
 
-      ctx.fillStyle = '#7c3aed';
+      ctx.fillStyle = '#0284c7';
       for (let i = 0; i < barsCount; i++) {
         const bh = Math.max(3.5, smoothHeights[i]);
         const x = padX + i * step + (step - barW) / 2;
@@ -784,7 +794,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     const liveWordsEl = document.getElementById('sp17-live-words-text');
 
     if (livePanel && liveWordsEl) {
-      if (_sp17.recording) {
+      if (_sp17.recording || _sp17.processing) {
         livePanel.classList.remove('hidden');
         if (_sp17.partialText) {
           const wordsHtml = _sp17.partialText
@@ -792,9 +802,13 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
             .filter(Boolean)
             .map(w => `<span class="inline-block px-1.5 py-0.5 rounded-lg bg-white border border-emerald-200 text-slate-900 shadow-2xs">${escapeHtml(w)}</span>`)
             .join(' ');
-          liveWordsEl.innerHTML = `${wordsHtml} <span class="inline-block w-1.5 h-4 bg-emerald-600 align-middle animate-pulse rounded-xs ml-0.5"></span>`;
+          liveWordsEl.innerHTML = _sp17.processing
+            ? `${wordsHtml} <span class="inline-block text-xs font-semibold text-emerald-700 ml-1">✓</span>`
+            : `${wordsHtml} <span class="inline-block w-1.5 h-4 bg-emerald-600 align-middle animate-pulse rounded-xs ml-0.5"></span>`;
         } else {
-          liveWordsEl.innerHTML = `<span class="text-slate-400 italic font-medium">Hãy nói từng từ (VD: "Hello" … "Hippo") — nói từ nào chữ sẽ hiện ngay từ nấy…</span>`;
+          liveWordsEl.innerHTML = _sp17.processing
+            ? `<span class="text-emerald-700 italic font-medium">Đang hoàn tất nhận diện giọng nói…</span>`
+            : `<span class="text-slate-400 italic font-medium">Hãy nói từng từ (VD: "Hello" … "Hippo") — nói từ nào chữ sẽ hiện ngay từ nấy…</span>`;
         }
       } else {
         livePanel.classList.add('hidden');
@@ -802,7 +816,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     }
 
     if (partialBox) {
-      if (_sp17.recording && _sp17.partialText) {
+      if ((_sp17.recording || _sp17.processing) && _sp17.partialText) {
         partialBox.innerHTML = `<p class="sp-tutor-line sp-tutor-line--user is-partial">${escapeHtml(_sp17.partialText)} <span class="opacity-80 animate-pulse">▍</span></p>`;
         partialBox.classList.remove('hidden');
       } else {
@@ -849,6 +863,12 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     _sp17.srWatchdogTimer = null;
     clearTimeout(_sp17.srSpeechHangTimer);
     _sp17.srSpeechHangTimer = null;
+    clearTimeout(_sp17.srStallTimer);
+    _sp17.srStallTimer = null;
+    _sp17.srStalled = false;
+    _sp17.resamplePhase = 0;
+    _sp17.prevSample = 0;
+    _sp17.preRoll16k = [];
     if (_sp17.liveSr) {
       const s = _sp17.liveSr;
       _sp17.liveSr = null;
@@ -1044,6 +1064,13 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
           _sp17.activePhraseChunks16k = [];
           _sp17.dirtySpeechSamples = 0;
         }
+        const startingPhrase = _sp17.activePhraseChunks16k.length === 0 || _sp17.speechFrameCount === 0;
+        if (startingPhrase && _sp17.preRoll16k.length) {
+          for (let pr = 0; pr < _sp17.preRoll16k.length; pr++) {
+            _sp17.activePhraseChunks16k.push(_sp17.preRoll16k[pr]);
+          }
+          _sp17.preRoll16k = [];
+        }
         _sp17.speechFrameCount++;
         _sp17.silenceAfterSpeech = 0;
         _sp17.activePhraseChunks16k.push(c16);
@@ -1070,13 +1097,25 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
             _sp17.activePhraseChunks16k = _sp17.activePhraseChunks16k.slice(cutIdx);
           }
         }
-      } else if (_sp17.speechFrameCount > 2) {
-        _sp17.silenceAfterSpeech += c16.length;
-        if (_sp17.silenceAfterSpeech <= 16000 * 0.28) {
-          _sp17.activePhraseChunks16k.push(c16);
+      } else {
+        // Giữ tối đa ~240ms (3840 mẫu 16kHz) làm pre-roll để không mất phụ âm bật hơi đầu câu!
+        _sp17.preRoll16k.push(c16);
+        let preSamples = 0;
+        for (let k = _sp17.preRoll16k.length - 1; k >= 0; k--) {
+          preSamples += _sp17.preRoll16k[k].length;
         }
-        if (_sp17.autoSendOnSilence && _sp17.silenceAfterSpeech > 16000 * 2.1 && !_sp17.processing) {
-          finishSp17RecordingAndSend();
+        while (preSamples > 3840 && _sp17.preRoll16k.length > 1) {
+          const dropped = _sp17.preRoll16k.shift();
+          preSamples -= dropped.length;
+        }
+        if (_sp17.speechFrameCount > 2) {
+          _sp17.silenceAfterSpeech += c16.length;
+          if (_sp17.silenceAfterSpeech <= 16000 * 0.28) {
+            _sp17.activePhraseChunks16k.push(c16);
+          }
+          if (_sp17.autoSendOnSilence && _sp17.silenceAfterSpeech > 16000 * 2.1 && !_sp17.processing) {
+            finishSp17RecordingAndSend();
+          }
         }
       }
     };
@@ -1115,9 +1154,10 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     clearInterval(_sp17.liveStreamTimer);
     _sp17.liveStreamTimer = setInterval(async () => {
       if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) return;
-      if (_sp17.srGotAnyResult && typeof window.__customLiveStreamSttV18 !== 'function') return;
+      if (_sp17.srGotAnyResult && !_sp17.srStalled) return;
 
       if (
+        !_sp17.srStalled &&
         !_sp17.workerBusy &&
         _sp17.dirtySpeechSamples < 960 &&
         _sp17.silenceAfterSpeech >= 16000 * 0.30 &&
@@ -1145,17 +1185,27 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
           const sess = getOrInitSp17Session(topic);
           const lastTutor = [...sess.turns].reverse().find(x => x.role === 'assistant');
           const rawTxt = await runWhisperChunkV18(enh.pcm, false);
-          if (_sp17.recording && _sp17.sessionEpoch === curEpoch && !_sp17.srGotAnyResult) {
-            const cleanPiece = smartPostProcessTranscriptV17(rawTxt, topic, (lastTutor && lastTutor.text) || '');
+          if (_sp17.recording && _sp17.sessionEpoch === curEpoch && (!_sp17.srGotAnyResult || _sp17.srStalled)) {
+            const cleanPiece = smartPostProcessTranscriptV17(rawTxt, topic, (lastTutor && lastTutor.text) || '', 'moonshine');
             if (cleanPiece) {
-              if (_sp17.silenceAfterSpeech >= 16000 * 0.30 && _sp17.dirtySpeechSamples < 640) {
+              if (_sp17.srStalled) {
+                const merged = typeof window.mergeSpeechTranscriptV23 === 'function'
+                  ? window.mergeSpeechTranscriptV23(_sp17.partialText, cleanPiece, false)
+                  : [_sp17.partialText, cleanPiece].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+                setLiveTranscriptWordsV18(merged);
+                if (_sp17.silenceAfterSpeech >= 16000 * 0.30 && _sp17.dirtySpeechSamples < 640) {
+                  _sp17.activePhraseChunks16k = [];
+                }
+              } else if (_sp17.silenceAfterSpeech >= 16000 * 0.30 && _sp17.dirtySpeechSamples < 640) {
                 _sp17.workerCommittedParts.push(cleanPiece);
                 _sp17.workerActiveText = '';
                 _sp17.activePhraseChunks16k = [];
                 setLiveTranscriptWordsV18(_sp17.workerCommittedParts.join(' ').replace(/\s+/g, ' ').trim());
               } else {
                 _sp17.workerActiveText = cleanPiece;
-                const combined = [..._sp17.workerCommittedParts, cleanPiece].join(' ').replace(/\s+/g, ' ').trim();
+                const combined = typeof window.mergeSpeechTranscriptV23 === 'function'
+                  ? window.mergeSpeechTranscriptV23(_sp17.workerCommittedParts.join(' '), cleanPiece, false)
+                  : [..._sp17.workerCommittedParts, cleanPiece].join(' ').replace(/\s+/g, ' ').trim();
                 setLiveTranscriptWordsV18(combined);
               }
             }
@@ -1211,9 +1261,11 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         if (_sp17.sessionEpoch !== curEpoch || (!_sp17.recording && !_sp17.processing)) return;
         _sp17.srStartedOk = true;
         _sp17.srGotAnyResult = true;
+        _sp17.srStalled = false;
         _sp17.lastSrResultAt = Date.now();
         clearTimeout(_sp17.srWatchdogTimer);
         clearTimeout(_sp17.srSpeechHangTimer);
+        clearTimeout(_sp17.srStallTimer);
         _sp17.speechFrameCount = Math.max(_sp17.speechFrameCount, 6);
 
         const topic = getActiveTopicV17();
@@ -1243,32 +1295,70 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
           return first;
         };
 
-        const turnParts = [];
+        let turnMerged = '';
+        let prevTurnPieceLow = '';
         for (let i = 0; i < ev.results.length; i++) {
           const resItem = ev.results[i];
           const piece = pickSmartAlt(resItem);
           if (!piece) continue;
-          if (turnParts.length > 0) {
-            const prev = turnParts[turnParts.length - 1];
-            const pLow = prev.toLowerCase();
-            const cLow = piece.toLowerCase();
-            if (cLow === pLow || cLow.startsWith(pLow + ' ') || cLow.startsWith(pLow)) {
-              turnParts[turnParts.length - 1] = piece;
-              continue;
-            }
-            if (!resItem.isFinal && pLow.startsWith(cLow)) {
-              continue;
-            }
+          const pLow = piece.toLowerCase();
+          if (!resItem.isFinal && prevTurnPieceLow && prevTurnPieceLow.startsWith(pLow)) {
+            continue;
           }
-          turnParts.push(piece);
+          turnMerged = typeof window.mergeSpeechTranscriptV23 === 'function'
+            ? window.mergeSpeechTranscriptV23(turnMerged, piece, Boolean(resItem.isFinal))
+            : [turnMerged, piece].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+          prevTurnPieceLow = pLow;
         }
 
-        _sp17.srCurrentTurnText = turnParts.join(' ').replace(/\s+/g, ' ').trim();
-        let fullLive = [..._sp17.srCommittedParts, _sp17.srCurrentTurnText].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        _sp17.srCurrentTurnText = turnMerged;
+        let fullLive = typeof window.mergeSpeechTranscriptV23 === 'function'
+          ? window.mergeSpeechTranscriptV23(_sp17.srCommittedParts.join(' '), _sp17.srCurrentTurnText, false)
+          : [..._sp17.srCommittedParts, _sp17.srCurrentTurnText].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
         if (isSpellCtx && fullLive) {
-          fullLive = smartPostProcessTranscriptV17(fullLive, topic, lastTutorTxt);
+          fullLive = smartPostProcessTranscriptV17(fullLive, topic, lastTutorTxt, 'sr');
         }
         setLiveTranscriptWordsV18(fullLive);
+
+        // Watchdog 2.5s: nếu SpeechRecognition khựng giữa câu trong khi đang thu -> kích hoạt Moonshine Live nối tiếp!
+        _sp17.srStallTimer = setTimeout(async () => {
+          if (!_sp17.recording || _sp17.sessionEpoch !== curEpoch) return;
+          if (Date.now() - (_sp17.lastSrResultAt || 0) < 2300) return;
+          _sp17.srStalled = true;
+          if (_sp17.workerBusy) return;
+          const canMockStream = typeof window.__customLiveStreamSttV18 === 'function';
+          let pcm = _sp17.activePhraseChunks16k.length ? concatFloat32V17(_sp17.activePhraseChunks16k) : null;
+          if ((!pcm || pcm.length < 1600) && canMockStream) {
+            pcm = new Float32Array(1600);
+          }
+          if (!pcm || pcm.length < 1600) return;
+          _sp17.workerBusy = true;
+          try {
+            const curTopic = getActiveTopicV17();
+            const curSess = getOrInitSp17Session(curTopic);
+            const curLastTutor = [...curSess.turns].reverse().find(x => x.role === 'assistant');
+            const curLastTxt = (curLastTutor && curLastTutor.text) || '';
+            const enh = (canMockStream && !_sp17.activePhraseChunks16k.length)
+              ? { pcm, speechDetected: true }
+              : enhanceAndTrimPcm16kV17(pcm);
+            const inferPcm = (enh && enh.pcm && enh.pcm.length >= 1600) ? enh.pcm : (canMockStream ? pcm : null);
+            if (inferPcm && _sp17.recording && _sp17.sessionEpoch === curEpoch) {
+              const rawTxt = await runWhisperChunkV18(inferPcm, false);
+              if (_sp17.recording && _sp17.sessionEpoch === curEpoch) {
+                const cleanPiece = smartPostProcessTranscriptV17(rawTxt, curTopic, curLastTxt, 'moonshine');
+                if (cleanPiece) {
+                  const baseTxt = _sp17.partialText || fullLive || '';
+                  const merged = typeof window.mergeSpeechTranscriptV23 === 'function'
+                    ? window.mergeSpeechTranscriptV23(baseTxt, cleanPiece, false)
+                    : [baseTxt, cleanPiece].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+                  setLiveTranscriptWordsV18(merged);
+                }
+              }
+            }
+          } catch {} finally {
+            _sp17.workerBusy = false;
+          }
+        }, 2500);
       };
 
       rec.onerror = (ev) => {
@@ -1346,6 +1436,9 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     _sp17.workerBusy = false;
     _sp17.srStartedOk = false;
     _sp17.srGotAnyResult = false;
+    _sp17.srStalled = false;
+    clearTimeout(_sp17.srStallTimer);
+    _sp17.srStallTimer = null;
     _sp17.lastSrResultAt = 0;
     _sp17.srCommittedParts = [];
     _sp17.srCurrentTurnText = '';
@@ -1353,6 +1446,9 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     _sp17.peakRms = 0;
     _sp17.speechFrameCount = 0;
     _sp17.silenceAfterSpeech = 0;
+    _sp17.resamplePhase = 0;
+    _sp17.prevSample = 0;
+    _sp17.preRoll16k = [];
     _sp17.liveSrFinals = [];
     _sp17.liveSrInterim = '';
     _sp17.partialText = '';
@@ -1382,7 +1478,7 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         if (!okStream && !(canTrySr && startNativeRealtimeSpeechV18(curEpoch, true))) {
           throw new Error('mic_unavailable');
         }
-        if (canTrySr && !isMobile && !hasCustomMock) {
+        if (canTrySr && !isMobile) {
           startNativeRealtimeSpeechV18(curEpoch, false);
         }
       }
@@ -1432,7 +1528,9 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
     _sp17.recording = false;
 
     const alreadyLiveText = String(_sp17.partialText || '').trim();
-    const hadUnflushedTail = _sp17.dirtySpeechSamples >= 1600 && !_sp17.srGotAnyResult;
+    const hadSrAny = Boolean(_sp17.srGotAnyResult);
+    const wasSrStalled = Boolean(_sp17.srStalled);
+    const hadUnflushedTail = _sp17.dirtySpeechSamples >= 1600 && (!hadSrAny || wasSrStalled);
     const activeTailRaw = concatFloat32V17(_sp17.activePhraseChunks16k);
     const committedSoFar = [..._sp17.workerCommittedParts];
     const rawAllPcm = concatFloat32V17(_sp17.pcmChunks16k);
@@ -1464,15 +1562,19 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
         : null;
 
       let recognized = alreadyLiveText;
+      let fromGemini = false;
 
       // Nếu người dùng vừa nói thêm 1 từ sát nút bấm Gửi trên Moonshine Worker -> chỉ dịch nhanh phần đuôi đó (timeout 2.5s)!
       if (hadUnflushedTail && activeTailRaw.length >= 1600) {
         const tailEnh = enhanceAndTrimPcm16kV17(activeTailRaw);
         if (tailEnh.speechDetected && tailEnh.pcm.length >= 1600) {
           const tailTxt = await runWhisperChunkV18(tailEnh.pcm, true);
-          const cleanTail = smartPostProcessTranscriptV17(tailTxt, topic, lastQuestion);
+          const cleanTail = smartPostProcessTranscriptV17(tailTxt, topic, lastQuestion, 'moonshine');
           if (cleanTail) {
-            recognized = [...committedSoFar, cleanTail].join(' ').replace(/\s+/g, ' ').trim();
+            const baseSoFar = hadSrAny ? alreadyLiveText : committedSoFar.join(' ');
+            recognized = typeof window.mergeSpeechTranscriptV23 === 'function'
+              ? window.mergeSpeechTranscriptV23(baseSoFar, cleanTail, true)
+              : [baseSoFar, cleanTail].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
           }
         }
       }
@@ -1487,13 +1589,15 @@ registerProcessor('tamn-capture-v17', TamnCaptureV17);
 
       if (!recognized && wavBlob) {
         recognized = await tryGeminiMultimodalSttV17(wavBlob, topic, lastQuestion);
+        if (recognized) fromGemini = true;
       }
 
       if (!recognized && enhanced.pcm.length >= 1600) {
         const rawWhisper = await runWhisperChunkV18(enhanced.pcm, true);
-        recognized = smartPostProcessTranscriptV17(rawWhisper, topic, lastQuestion);
+        recognized = smartPostProcessTranscriptV17(rawWhisper, topic, lastQuestion, 'moonshine');
       } else if (recognized) {
-        recognized = smartPostProcessTranscriptV17(recognized, topic, lastQuestion);
+        const engine = hadSrAny ? 'sr' : (fromGemini ? 'gemini' : 'moonshine');
+        recognized = smartPostProcessTranscriptV17(recognized, topic, lastQuestion, engine);
       }
 
       _sp17.processing = false;
@@ -2168,20 +2272,26 @@ Return JSON ONLY with keys:
 
       v.innerHTML = `
         <div class="sp-lnp-wrap">
+          ${window.TamnAviation && typeof window.TamnAviation.skyHeaderHtml === 'function' ? window.TamnAviation.skyHeaderHtml({
+            kicker: '🐄🦛 GIA SƯ HÀ MÃ BÒ SỮA AI • KHÔNG TRỪ KIM CƯƠNG',
+            title: 'Luyện Nói Phản Xạ 1–1 Cùng Gia Sư AI (A1 → C2)',
+            subtitle: 'Bấm mic nói tiếng Anh hoặc tiếng Việt đều được — Gia sư tự nghe bằng Mic khuếch đại thông minh, nhận xét từng câu & chấm phát âm IPA!',
+            statsHtml: `<span class="astryx-badge" data-variant="info">✓ Đã hoàn thành: ${doneCount}/${allTopics.length} bài</span>`,
+            actionsHtml: `<div class="flex flex-wrap items-center gap-2.5">${hippoTutorAvatarV21(44, 'speaking')}<input type="text" value="${escapeHtml(state.sp17Query)}" oninput="state.sp17Query=this.value;state.speakingPage=1;render()" placeholder="🔍 Tìm nhanh chủ đề luyện nói..." class="w-full sm:w-64 px-3.5 py-2 rounded-full bg-white border border-sky-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-sky-500" /></div>`,
+            planeVariant: 'ascending'
+          }) : `
           <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-xs">
             <div class="flex items-center gap-3 min-w-0">
               <div class="shrink-0">${hippoTutorAvatarV21(48, 'speaking')}</div>
               <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-extrabold">🐄🦛 GIA SƯ HÀ MÃ BÒ SỮA AI • KHÔNG TRỪ KIM CƯƠNG</span>
-                  <span class="px-2.5 py-0.5 rounded-full bg-purple-50 border border-purple-200 text-purple-800 text-[11px] font-extrabold">✓ Đã hoàn thành: ${doneCount}/${allTopics.length} bài</span>
-                </div>
+                <div class="tamn-kicker text-[11px] font-extrabold text-sky-700">🐄🦛 GIA SƯ HÀ MÃ BÒ SỮA AI • KHÔNG TRỪ KIM CƯƠNG</div>
                 <h1 class="text-lg sm:text-2xl font-black text-slate-900 mt-0.5">Luyện Nói Phản Xạ 1–1 Cùng Gia Sư AI (A1 → C2)</h1>
                 <p class="text-xs text-slate-500">Bấm mic nói tiếng Anh hoặc tiếng Việt đều được — Gia sư tự nghe bằng Mic khuếch đại thông minh, nhận xét từng câu & chấm phát âm IPA!</p>
+                <div class="mt-2"><span class="astryx-badge" data-variant="info">✓ Đã hoàn thành: ${doneCount}/${allTopics.length} bài</span></div>
               </div>
             </div>
-            <input type="text" value="${escapeHtml(state.sp17Query)}" oninput="state.sp17Query=this.value;state.speakingPage=1;render()" placeholder="🔍 Tìm nhanh chủ đề luyện nói..." class="w-full sm:w-64 px-3.5 py-2 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:border-emerald-500" />
-          </div>
+            <input type="text" value="${escapeHtml(state.sp17Query)}" oninput="state.sp17Query=this.value;state.speakingPage=1;render()" placeholder="🔍 Tìm nhanh chủ đề luyện nói..." class="w-full sm:w-64 px-3.5 py-2 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:border-sky-500" />
+          </div>`}
 
           <div class="sp-filter-row">
             <div class="sp-filter-levels">
@@ -2305,7 +2415,7 @@ Return JSON ONLY with keys:
                   <span class="sp-mode-toggle-track"><span class="sp-mode-toggle-knob"></span></span>
                   <span>${isEn ? 'Nhận xét: English' : 'Nhận xét: Tiếng Việt'}</span>
                 </button>
-                <button type="button" onclick="toggleSp17SavageMode()" class="sp-mode-toggle ${isSavage ? 'is-on-purple' : ''}">
+                <button type="button" onclick="toggleSp17SavageMode()" class="sp-mode-toggle ${isSavage ? 'is-on-sky' : ''}">
                   <span class="sp-mode-toggle-track"><span class="sp-mode-toggle-knob"></span></span>
                   <span>${isSavage ? 'Chế độ khắt khe' : 'Chế độ nghiêm túc'}</span>
                 </button>
@@ -2368,17 +2478,17 @@ Return JSON ONLY with keys:
               `;
             }).join('')}
 
-            <div id="sp17-partial-bubble" class="hidden sp-chat-row sp-chat-row--user">
+            <div id="sp17-partial-bubble" class="${(_sp17.recording || _sp17.processing) && _sp17.partialText ? '' : 'hidden '}sp-chat-row justify-end">
               <p class="sp-tutor-line sp-tutor-line--user is-partial"></p>
             </div>
           </div>
 
           <!-- Hộp điều khiển Micro dưới đáy (KHÔNG CÓ - KIM CƯƠNG! Nói từ nào hiện ngay từ nấy!) -->
           <div class="sp-chat-composer">
-            <div id="sp17-live-words-panel" class="${_sp17.recording ? '' : 'hidden '}mb-2 p-2.5 sm:p-3 rounded-2xl bg-emerald-50/90 border-2 border-emerald-400/80 shadow-xs space-y-1">
+            <div id="sp17-live-words-panel" class="${(_sp17.recording || _sp17.processing) ? '' : 'hidden '}mb-2 p-2.5 sm:p-3 rounded-2xl bg-emerald-50/90 border border-emerald-400/80 shadow-xs space-y-1">
               <div class="flex items-center justify-between gap-2 text-[11px] font-black text-emerald-800">
                 <span class="flex items-center gap-1.5">
-                  <span class="inline-block w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                  <span class="inline-block w-2 h-2 rounded-full bg-rose-500"></span>
                   <span>VĂN BẢN NHẬN DIỆN TRỰC TIẾP (NÓI TỪ NÀO HIỆN TỪ NẤY):</span>
                 </span>
               </div>

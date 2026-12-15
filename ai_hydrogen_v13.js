@@ -112,7 +112,7 @@ function openHydrogenAiConfigModal() {
   }
   const curKey = getActiveGeminiApiKey();
   modal.innerHTML = `
-    <div class="bg-white rounded-3xl p-6 w-full max-w-lg space-y-4 shadow-2xl border-2 border-teal-500 text-xs">
+    <div class="bg-white rounded-3xl p-6 w-full max-w-lg space-y-4 shadow-2xl border text-xs" style="border:1px solid var(--border-subtle, #cbd5e1);">
       <div class="flex justify-between items-start gap-2">
         <div>
           <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-extrabold text-[10px]">⚡ GOOGLE GEMINI 4 HYDROGEN ENGINE</span>
