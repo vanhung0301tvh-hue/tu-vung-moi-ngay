@@ -1080,6 +1080,102 @@
     }
   }
 
+  /* === 11B. 3D Cockpit Hardcore Survival HUD & 60FPS Juice === */
+  .tamn-arcade-hud {
+    background-color: #0B2542;
+    background-image: linear-gradient(135deg, #0A1A2F 0%, #0E345A 100%);
+    color: #F8FAFC;
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 18px;
+    padding: 10px 14px;
+    box-shadow: 0 12px 26px -14px rgba(10, 22, 40, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .tamn-arcade-timer-track {
+    inline-size: 100%;
+    block-size: 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+  }
+  .tamn-arcade-timer-fill {
+    block-size: 100%;
+    border-radius: 999px;
+    background-color: #10b981;
+    transition: width 100ms linear, background-color 220ms ease;
+  }
+  .tamn-arcade-ll {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 9px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background-color: #132c4a;
+    color: #F8FAFC;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+    transition: transform 120ms ease, opacity 160ms ease, background-color 160ms ease;
+  }
+  .tamn-arcade-ll:hover:not(:disabled) {
+    transform: translateY(-1px);
+    background-color: #0369a1;
+  }
+  .tamn-arcade-ll:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  }
+  .tamn-arcade-ll:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .tamn-arcade-fever {
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.72), 0 14px 32px -10px rgba(245, 158, 11, 0.45) !important;
+  }
+  @keyframes tamnArcadeShake {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    18% { transform: translate3d(-6px, 2px, 0); }
+    36% { transform: translate3d(6px, -2px, 0); }
+    54% { transform: translate3d(-4px, -1px, 0); }
+    72% { transform: translate3d(4px, 1px, 0); }
+  }
+  .tamn-arcade-shake {
+    animation: tamnArcadeShake 320ms cubic-bezier(.36, .07, .19, .97) both;
+  }
+  .tamn-float-pop {
+    position: fixed;
+    inset-inline-start: 50%;
+    inset-block-start: 22%;
+    transform: translateX(-50%);
+    z-index: 98;
+    pointer-events: none;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    color: #FFFFFF;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.55);
+    white-space: nowrap;
+  }
+  .tamn-medal-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+  }
+  .tamn-medal-badge[data-grade="S+"] { background: #f59e0b; color: #0f172a; }
+  .tamn-medal-badge[data-grade="A"] { background: #38bdf8; color: #0f172a; }
+  .tamn-medal-badge[data-grade="B"] { background: #10b981; color: #052e16; }
+  .tamn-medal-badge[data-grade="C"] { background: #e2e8f0; color: #0f172a; }
+
   /* === 12. Reduced Motion Guarantees === */
   @media (prefers-reduced-motion: reduce) {
     .tamn-sky-layer--clouds-far,
@@ -1091,7 +1187,8 @@
     .tamn-spark,
     .tamn-pop,
     .tamn-travel-ribbon__track,
-    .tamn-3d-ico {
+    .tamn-3d-ico,
+    .tamn-arcade-shake {
       animation: none !important;
       transition: none !important;
     }
@@ -1113,7 +1210,8 @@
   body.reduce-motion .tamn-spark,
   body.reduce-motion .tamn-pop,
   body.reduce-motion .tamn-travel-ribbon__track,
-  body.reduce-motion .tamn-3d-ico {
+  body.reduce-motion .tamn-3d-ico,
+  body.reduce-motion .tamn-arcade-shake {
     animation: none !important;
     transition: none !important;
   }

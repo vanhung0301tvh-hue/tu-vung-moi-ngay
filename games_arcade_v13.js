@@ -72,17 +72,50 @@ function arcadeTopBarHtml(icon, title, rightStatsHtml) {
     ? `<span id="gm18-batch-prog" class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-700 font-extrabold">🎯 Đúng ${sess.masteredSet.size}/${sess.total} từ</span>`
     : '';
   const srcTitle = sess ? sess.sourceTitle : (typeof getActiveGameTitle === 'function' ? getActiveGameTitle() : '');
-  return `
-    <div class="travel-card p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2 border border-slate-900/10 bg-white/95">
-      <div class="flex items-center gap-2 min-w-0">
-        <button onclick="if(window._activeBatchSessV18)window._activeBatchSessV18.cleanup();go('games')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer shrink-0">← Luyện Từ &amp; Game</button>
-        <span class="text-lg shrink-0">${icon}</span>
-        <div class="min-w-0">
-          <div class="font-black text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(title)}</div>
-          <div class="text-[10px] text-teal-700 font-bold truncate">Nguồn từ: ${escapeHtml(srcTitle)}</div>
+  const sv = sess && sess.survival;
+  let survivalHudHtml = '';
+  if (sv && sv.enabled) {
+    const hpText = '❤️'.repeat(Math.max(0, sv.hp)) + '🖤'.repeat(Math.max(0, sv.maxHp - sv.hp));
+    const pct = sv.secPerQ > 0 ? Math.max(0, Math.min(100, (sv.timeLeft / sv.secPerQ) * 100)) : 100;
+    const fillCol = sv.freezeLeft > 0 ? '#38bdf8' : (pct > 50 ? '#10b981' : (pct > 25 ? '#f59e0b' : '#ef4444'));
+    const timerTxt = sv.freezeLeft > 0 ? `🧊 ${sv.freezeLeft.toFixed(1)}s` : `${sv.timeLeft.toFixed(1)}s`;
+    survivalHudHtml = `
+      <div id="gm23-hud" class="tamn-arcade-hud mt-2 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2 font-black">
+            <span class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] tracking-wide">${escapeHtml(sv.tierLabel)}</span>
+            <span id="gm23-hp-lbl" aria-label="Mạng sinh tồn">${hpText}</span>
+            <span id="gm23-shield-lbl" class="px-2 py-0.5 rounded-full bg-sky-700 text-white text-[10px] ${sv.shieldActive ? '' : 'hidden'}">🛡️ KHIÊN</span>
+            <span id="gm23-streak-lbl" class="text-amber-300 font-mono">${sv.streak >= 3 ? `🔥 FEVER x${sv.streak}` : `🔥 x${sv.streak}`}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="gm23-ll-fifty" data-left="${sv.lifelines.fifty}" ${sv.lifelines.fifty <= 0 ? 'disabled' : ''} onclick="window.useArcadeLifelineV23('fifty')" class="tamn-arcade-ll" title="Loại 2 đáp án sai (Phím Q)">[Q] 50/50</button>
+            <button type="button" id="gm23-ll-freeze" data-left="${sv.lifelines.freeze}" ${sv.lifelines.freeze <= 0 ? 'disabled' : ''} onclick="window.useArcadeLifelineV23('freeze')" class="tamn-arcade-ll" title="Đóng băng đồng hồ +8s (Phím W)">[W] +8s</button>
+            <button type="button" id="gm23-ll-shield" data-left="${sv.lifelines.shield}" ${sv.lifelines.shield <= 0 ? 'disabled' : ''} onclick="window.useArcadeLifelineV23('shield')" class="tamn-arcade-ll" title="Khiên chắn 1 câu sai (Phím E)">[E] Khiên</button>
+          </div>
         </div>
+        <div class="flex items-center gap-2.5">
+          <div id="gm23-timer-track" class="tamn-arcade-timer-track flex-1">
+            <div id="gm23-timer-fill" class="tamn-arcade-timer-fill" style="width:${pct.toFixed(1)}%;background-color:${fillCol};"></div>
+          </div>
+          <span id="gm23-timer-lbl" class="text-[11px] font-mono font-black text-white w-12 text-right shrink-0">${timerTxt}</span>
+        </div>
+      </div>`;
+  }
+  return `
+    <div class="travel-card p-3 sm:p-3.5 border border-slate-900/10 bg-white/95">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button onclick="if(window._activeBatchSessV18)window._activeBatchSessV18.cleanup();go('games')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer shrink-0">← Luyện Từ &amp; Game</button>
+          <span class="text-lg shrink-0">${icon}</span>
+          <div class="min-w-0">
+            <div class="font-black text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(title)}</div>
+            <div class="text-[10px] text-teal-700 font-bold truncate">Nguồn từ: ${escapeHtml(srcTitle)}</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono font-extrabold">${progBadge}${rightStatsHtml || ''}</div>
       </div>
-      <div class="flex flex-wrap items-center gap-2 text-xs font-mono font-extrabold">${progBadge}${rightStatsHtml || ''}</div>
+      ${survivalHudHtml}
     </div>`;
 }
 

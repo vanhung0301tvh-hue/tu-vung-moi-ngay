@@ -17,6 +17,21 @@
   const LT_SET_DONE_KEY = 'tamn_lt_set_conquered_v18';
   const LT_SRS_KEY = 'tamn_lt_srs_cards_v18';
   const LT_HISTORY_KEY = 'tamn_lt_match_history_v18';
+  const LT_MEDALS_KEY = 'tamn_arcade_medals_v23';
+
+  const SURVIVAL_TIERS_V23 = {
+    rookie: { id: 'rookie', label: '🛡️ Tập Sự', hp: 5, sec: 20, mult: 1.0 },
+    captain: { id: 'captain', label: '✈️ Cơ Trưởng', hp: 3, sec: 15, mult: 1.25 },
+    nightmare: { id: 'nightmare', label: '💀 Ác Mộng', hp: 1, sec: 8, mult: 2.0 }
+  };
+  const MEDAL_RANK_V23 = { C: 1, B: 2, A: 3, 'S+': 4 };
+
+  function computeArcadeMedalV23(acc, hp, maxHp) {
+    if (acc === 100 && hp === maxHp) return 'S+';
+    if (acc >= 90) return 'A';
+    if (acc >= 75) return 'B';
+    return 'C';
+  }
 
   const SRS_INTERVALS_MS = {
     1: 10 * 60 * 1000,           // Hộp 1: 10 phút
@@ -55,6 +70,8 @@
       state.gmLtCount = Number(saved.count) || 10;       // 5 | 10 | 15 | 20 | 25 | 9999
       state.gmLtVoicePct = Number(saved.voicePct) || 90; // 70 | 80 | 90 | 100
       state.ltVoicePct = state.gmLtVoicePct;
+      state.gmSurvivalTier = SURVIVAL_TIERS_V23[saved.survivalTier] ? saved.survivalTier : 'captain';
+      state.gmArcadeMedals = safeLoadV18(LT_MEDALS_KEY, {}) || {};
       state.gmLtTopicSearch = '';
       state.gmSetConquered = safeLoadV18(LT_SET_DONE_KEY, {}) || {};
       state.gmSrsCards = safeLoadV18(LT_SRS_KEY, {}) || {};
@@ -69,9 +86,23 @@
       filter: state.gmLtFilter,
       order: state.gmLtOrder,
       count: state.gmLtCount,
-      voicePct: state.gmLtVoicePct
+      voicePct: state.gmLtVoicePct,
+      survivalTier: state.gmSurvivalTier
     });
   }
+
+  window.SURVIVAL_TIERS_V23 = SURVIVAL_TIERS_V23;
+  window.setSurvivalTierV23 = function (tier) {
+    ensureLtStateV18();
+    if (!SURVIVAL_TIERS_V23[tier]) return;
+    state.gmSurvivalTier = tier;
+    saveLtSettingsV18();
+    if (typeof render === 'function') render();
+  };
+  window.getArcadeMedalsV23 = function () {
+    ensureLtStateV18();
+    return state.gmArcadeMedals || {};
+  };
 
   function saveSetConqueredV18(deletedKey) {
     ensureLtStateV18();
@@ -413,10 +444,14 @@
         batchWords = [{ word: 'champion', ipa: '/ˈtʃæm.pi.ən/', pos: 'n', meaning: 'nhà vô địch', ex: 'She became the world champion.' }];
       }
 
+      const gameId = cfg.gameId || state.nav || 'quiz_lt';
+      const isArcade = Boolean(typeof ALL_ARCADE_GAMES_V13 !== 'undefined' && ALL_ARCADE_GAMES_V13.some(g => g.id === gameId));
+      const tierCfg = SURVIVAL_TIERS_V23[state.gmSurvivalTier] || SURVIVAL_TIERS_V23.captain;
+
       const sess = {
         id: 'gb18-' + Date.now(),
         v,
-        gameId: cfg.gameId || state.nav || 'quiz_lt',
+        gameId,
         gameName: cfg.gameName || 'Luyện Từ Vựng',
         icon: cfg.icon || '🎮',
         rewardCoins: Number(cfg.rewardCoins) || 10,
@@ -434,6 +469,25 @@
         startedAt: Date.now(),
         finished: false,
         intervals: [],
+        survival: {
+          enabled: isArcade,
+          tier: tierCfg.id,
+          tierLabel: tierCfg.label,
+          coinMult: tierCfg.mult,
+          maxHp: tierCfg.hp,
+          hp: tierCfg.hp,
+          secPerQ: tierCfg.sec,
+          timeLeft: tierCfg.sec,
+          freezeLeft: 0,
+          shieldActive: false,
+          lifelines: { fifty: 1, freeze: 1, shield: 1 },
+          streak: 0,
+          maxStreak: 0,
+          crits: 0,
+          qStartedAt: Date.now(),
+          gameOver: false,
+          gameOverReason: ''
+        },
 
         registerInterval(id) {
           this.intervals.push(id);
@@ -447,6 +501,8 @@
             state.rafs.forEach(r => cancelAnimationFrame(r));
             state.rafs = [];
           }
+          const vw = document.getElementById('view');
+          if (vw) vw.classList.remove('tamn-arcade-fever', 'tamn-arcade-shake');
         },
 
         currentWord() {
@@ -464,10 +520,25 @@
           }
         },
 
+        triggerGameOver(reason) {
+          if (this.finished) return;
+          this.finished = true;
+          const msg = reason || 'Đã mất toàn bộ mạng sinh tồn!';
+          if (this.survival) {
+            this.survival.gameOver = true;
+            this.survival.gameOverReason = msg;
+          }
+          this.cleanup();
+          renderArcadeGameOverV23(this.v, this, msg);
+        },
+
         recordResult(wordObj, isCorrect, ptsEarned = 0, explicitSrsQ) {
-          if (this.finished) return { finished: true };
+          if (this.finished || (this.survival && this.survival.gameOver)) {
+            return { finished: true, gameOver: Boolean(this.survival && this.survival.gameOver) };
+          }
           const w = wordObj || this.currentWord();
           const k = normWordKeyV18(w);
+          const sv = this.survival;
           this.attempts++;
 
           window.updateSrsWordV18(w, Boolean(isCorrect), explicitSrsQ);
@@ -475,6 +546,27 @@
           if (isCorrect) {
             this.correctHits++;
             this.extraPts += Number(ptsEarned) || 0;
+            if (sv && sv.enabled) {
+              const dtSec = (Date.now() - sv.qStartedAt) / 1000;
+              if (dtSec <= sv.secPerQ * 0.45) {
+                sv.crits++;
+                this.extraPts += 20;
+                window.spawnArcadeFloatTextV23('⚡ CRIT x2!', 'crit');
+              }
+              sv.streak++;
+              if (sv.streak > sv.maxStreak) sv.maxStreak = sv.streak;
+              if (sv.streak > 0 && sv.streak % 3 === 0) {
+                if (sv.hp < sv.maxHp) {
+                  sv.hp++;
+                  window.spawnArcadeFloatTextV23(`💚 COMBO x${sv.streak} • +1 ❤️`, 'heal');
+                } else {
+                  window.spawnArcadeFloatTextV23(`🔥 FEVER x${sv.streak}!`, 'fever');
+                }
+              }
+              sv.timeLeft = sv.secPerQ;
+              sv.qStartedAt = Date.now();
+              window.syncArcadeHudV23();
+            }
             if (k && !this.masteredSet.has(k)) {
               this.masteredSet.add(k);
               this.conqueredWordsList.push(w);
@@ -493,6 +585,32 @@
             return { finished: false };
           } else {
             this.wrongHits++;
+            if (sv && sv.enabled) {
+              if (sv.shieldActive) {
+                sv.shieldActive = false;
+                sv.timeLeft = sv.secPerQ;
+                sv.qStartedAt = Date.now();
+                window.spawnArcadeFloatTextV23('🛡️ KHIÊN CHẮN SÁT THƯƠNG!', 'shield');
+                window.syncArcadeHudV23();
+              } else {
+                sv.streak = 0;
+                sv.hp = Math.max(0, sv.hp - 1);
+                sv.timeLeft = sv.secPerQ;
+                sv.qStartedAt = Date.now();
+                const vw = document.getElementById('view');
+                if (vw) {
+                  vw.classList.remove('tamn-arcade-shake');
+                  void vw.offsetWidth;
+                  vw.classList.add('tamn-arcade-shake');
+                }
+                window.spawnArcadeFloatTextV23('💔 -1 MẠNG!', 'dmg');
+                window.syncArcadeHudV23();
+                if (sv.hp <= 0) {
+                  this.triggerGameOver('Đã mất toàn bộ mạng sinh tồn!');
+                  return { finished: true, gameOver: true };
+                }
+              }
+            }
             // Đưa từ làm sai xuống cuối hàng đợi của lô hiện tại để học viên làm lại cho tới khi đúng đủ 100% lô!
             const qIdx = this.queue.findIndex(x => normWordKeyV18(x) === k);
             if (qIdx >= 0 && this.queue.length > 1) {
@@ -511,8 +629,20 @@
 
           const elapsedSec = Math.max(1, Math.round((Date.now() - this.startedAt) / 1000));
           const acc = Math.round((this.correctHits / Math.max(1, this.attempts)) * 100);
-          const coinsBonus = this.rewardCoins + Math.round(this.total * 1.2);
+          const sv = this.survival;
+          const baseCoins = this.rewardCoins + Math.round(this.total * 1.2);
+          const coinsBonus = (sv && sv.enabled) ? Math.round(baseCoins * sv.coinMult) : baseCoins;
           const totalPts = Math.max(this.total * 20, this.extraPts);
+          let medal = '';
+
+          if (sv && sv.enabled) {
+            medal = computeArcadeMedalV23(acc, sv.hp, sv.maxHp);
+            const prevBest = state.gmArcadeMedals[this.gameId];
+            if (!prevBest || (MEDAL_RANK_V23[medal] || 0) >= (MEDAL_RANK_V23[prevBest] || 0)) {
+              state.gmArcadeMedals[this.gameId] = medal;
+              safeSaveV18(LT_MEDALS_KEY, state.gmArcadeMedals);
+            }
+          }
 
           if (state.currentUser && typeof isAdmin === 'function' && !isAdmin()) {
             state.currentUser.coins = (state.currentUser.coins || 0) + coinsBonus;
@@ -535,21 +665,219 @@
             elapsedSec,
             pts: totalPts,
             coinsEarned: coinsBonus,
-            coins: coinsBonus
+            coins: coinsBonus,
+            medal
           });
 
           if (typeof triggerStreakFx === 'function') {
             triggerStreakFx(Math.max(3, Math.min(6, Math.ceil(this.total / 3))), `Hoàn thành ${this.total}/${this.total} từ • +${coinsBonus} 🪙!`);
           }
 
-          renderBatchVictoryViewV18(this.v, this, { elapsedSec, acc, coinsBonus, totalPts });
+          renderBatchVictoryViewV18(this.v, this, { elapsedSec, acc, coinsBonus, totalPts, medal });
         }
       };
 
       window._activeBatchSessV18 = sess;
+      if (sess.survival.enabled) {
+        const timerId = setInterval(() => {
+          if (sess.finished || !sess.survival || sess.survival.gameOver) {
+            clearInterval(timerId);
+            return;
+          }
+          if (state.nav !== sess.gameId) {
+            sess.cleanup();
+            return;
+          }
+          if (sess.survival.freezeLeft > 0) {
+            sess.survival.freezeLeft = Math.max(0, sess.survival.freezeLeft - 0.1);
+          } else {
+            sess.survival.timeLeft = Math.max(0, sess.survival.timeLeft - 0.1);
+            if (sess.survival.timeLeft <= 0) {
+              sess.triggerGameOver(`Hết thời gian đếm ngược (${tierCfg.sec}s/câu)!`);
+              return;
+            }
+          }
+          window.syncArcadeHudV23();
+        }, 100);
+        sess.registerInterval(timerId);
+        if (typeof queueMicrotask === 'function') queueMicrotask(() => window.syncArcadeHudV23());
+      }
       return sess;
     }
   };
+
+  window.spawnArcadeFloatTextV23 = function (text, tone) {
+    try {
+      const bgMap = {
+        crit: '#b45309',
+        heal: '#047857',
+        fever: '#c2410c',
+        shield: '#0369a1',
+        dmg: '#be123c'
+      };
+      const el = document.createElement('div');
+      el.className = 'tamn-float-pop';
+      el.textContent = text;
+      el.style.backgroundColor = bgMap[tone] || '#0f172a';
+      document.body.appendChild(el);
+      const reduced = document.body.classList.contains('reduce-motion') ||
+        (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      if (!reduced) {
+        el.animate([
+          { transform: 'translate(-50%, 8px) scale(0.92)', opacity: 0 },
+          { transform: 'translate(-50%, -6px) scale(1.06)', opacity: 1, offset: 0.2 },
+          { transform: 'translate(-50%, -32px) scale(0.96)', opacity: 0 }
+        ], { duration: 920, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+      }
+      setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, reduced ? 700 : 960);
+    } catch {}
+  };
+
+  window.syncArcadeHudV23 = function () {
+    const sess = window._activeBatchSessV18;
+    const sv = sess && sess.survival;
+    if (!sv || !sv.enabled) return;
+    const hpEl = document.getElementById('gm23-hp-lbl');
+    if (hpEl) {
+      hpEl.textContent = '❤️'.repeat(Math.max(0, sv.hp)) + '🖤'.repeat(Math.max(0, sv.maxHp - sv.hp));
+    }
+    const shEl = document.getElementById('gm23-shield-lbl');
+    if (shEl) shEl.classList.toggle('hidden', !sv.shieldActive);
+    const stEl = document.getElementById('gm23-streak-lbl');
+    if (stEl) stEl.textContent = sv.streak >= 3 ? `🔥 FEVER x${sv.streak}` : `🔥 x${sv.streak}`;
+    const vw = document.getElementById('view');
+    if (vw) vw.classList.toggle('tamn-arcade-fever', !sess.finished && sv.streak >= 3);
+    const fillEl = document.getElementById('gm23-timer-fill');
+    const lblEl = document.getElementById('gm23-timer-lbl');
+    const pct = sv.secPerQ > 0 ? Math.max(0, Math.min(100, (sv.timeLeft / sv.secPerQ) * 100)) : 0;
+    if (fillEl) {
+      fillEl.style.width = pct.toFixed(1) + '%';
+      if (sv.freezeLeft > 0) fillEl.style.backgroundColor = '#38bdf8';
+      else if (pct > 50) fillEl.style.backgroundColor = '#10b981';
+      else if (pct > 25) fillEl.style.backgroundColor = '#f59e0b';
+      else fillEl.style.backgroundColor = '#ef4444';
+    }
+    if (lblEl) {
+      lblEl.textContent = sv.freezeLeft > 0 ? `🧊 ${sv.freezeLeft.toFixed(1)}s` : `${sv.timeLeft.toFixed(1)}s`;
+    }
+    ['fifty', 'freeze', 'shield'].forEach(kind => {
+      const b = document.getElementById('gm23-ll-' + kind);
+      if (b) {
+        const left = sv.lifelines[kind] || 0;
+        b.disabled = left <= 0 || Boolean(sess.finished);
+        b.dataset.left = String(left);
+      }
+    });
+  };
+
+  window.useArcadeLifelineV23 = function (kind) {
+    const sess = window._activeBatchSessV18;
+    const sv = sess && sess.survival;
+    if (!sv || !sv.enabled || sess.finished || sv.gameOver) return false;
+    if ((sv.lifelines[kind] || 0) <= 0) return false;
+    if (kind === 'fifty') {
+      const vw = document.getElementById('view');
+      const wrongs = vw
+        ? Array.from(vw.querySelectorAll('button[data-ok="0"]')).filter(b => b.offsetParent !== null && !b.disabled)
+        : [];
+      if (!wrongs.length) {
+        window.spawnArcadeFloatTextV23('ℹ️ Trò này không có nút 50/50', 'default');
+        return false;
+      }
+      for (let i = wrongs.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [wrongs[i], wrongs[j]] = [wrongs[j], wrongs[i]];
+      }
+      const n = Math.min(2, wrongs.length);
+      wrongs.slice(0, n).forEach(b => {
+        b.disabled = true;
+        b.style.opacity = '0.25';
+        b.style.pointerEvents = 'none';
+      });
+      sv.lifelines.fifty--;
+      window.spawnArcadeFloatTextV23(`✂️ 50/50 ĐÃ LOẠI ${n} ĐÁP ÁN!`, 'shield');
+    } else if (kind === 'freeze') {
+      sv.lifelines.freeze--;
+      sv.freezeLeft = Math.max(sv.freezeLeft, 8);
+      window.spawnArcadeFloatTextV23('🧊 ĐÓNG BĂNG +8s!', 'shield');
+    } else if (kind === 'shield') {
+      sv.lifelines.shield--;
+      sv.shieldActive = true;
+      window.spawnArcadeFloatTextV23('🛡️ KHIÊN NĂNG LƯỢNG BẬT!', 'heal');
+    } else {
+      return false;
+    }
+    window.syncArcadeHudV23();
+    return true;
+  };
+
+  if (!window._gm23HotkeyBound) {
+    window._gm23HotkeyBound = true;
+    document.addEventListener('keydown', function (e) {
+      if ((typeof window.isImeKeyEvent === 'function' && window.isImeKeyEvent(e)) || e.isComposing || e.keyCode === 229) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const ae = document.activeElement;
+      if (ae && (['INPUT', 'TEXTAREA', 'SELECT'].includes(ae.tagName) || ae.isContentEditable)) return;
+      const sess = window._activeBatchSessV18;
+      const sv = sess && sess.survival;
+      if (!sv || !sv.enabled || sess.finished || sv.gameOver || state.nav !== sess.gameId) return;
+      const k = String(e.key || '').toLowerCase();
+      if (k === 'q') { e.preventDefault(); window.useArcadeLifelineV23('fifty'); return; }
+      if (k === 'w') { e.preventDefault(); window.useArcadeLifelineV23('freeze'); return; }
+      if (k === 'e') { e.preventDefault(); window.useArcadeLifelineV23('shield'); return; }
+      if (k === '1' || k === '2' || k === '3' || k === '4') {
+        const vw = document.getElementById('view');
+        if (!vw) return;
+        const btns = Array.from(vw.querySelectorAll('button[data-ok]')).filter(b => b.offsetParent !== null && !b.disabled);
+        const idx = Number(k) - 1;
+        if (btns[idx]) {
+          e.preventDefault();
+          btns[idx].click();
+        }
+      }
+    });
+  }
+
+  function renderArcadeGameOverV23(v, sess, reason) {
+    if (!v) return;
+    const sv = sess.survival || { maxStreak: 0, crits: 0, tierLabel: '✈️ Cơ Trưởng' };
+    v.innerHTML = `
+      <div id="gm23-gameover" class="max-w-xl mx-auto py-4">
+        <div class="rounded-3xl p-6 sm:p-8 bg-white border border-rose-300 shadow-2xl text-center space-y-5">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-800 text-xs font-black">
+            <span>💥 GAME OVER • ${escapeHtml(sv.tierLabel || 'Sinh tồn')}</span>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-5xl">💀</div>
+            <h2 class="text-xl sm:text-2xl font-black text-slate-900">Hết mạng — Chuyến bay dừng khẩn cấp!</h2>
+            <p class="text-xs sm:text-sm text-rose-700 font-bold">${escapeHtml(reason || 'Đã mất toàn bộ mạng sinh tồn!')}</p>
+            <p class="text-xs text-slate-500 font-semibold">${escapeHtml(sess.gameName)} • ${escapeHtml(sess.sourceTitle)}</p>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5 text-xs">
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+              <div class="text-slate-500 font-bold">Đã hạ gục</div>
+              <div class="text-lg font-black text-slate-900 mt-0.5">${sess.masteredSet.size}/${sess.total}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+              <div class="text-slate-500 font-bold">Max Combo</div>
+              <div class="text-lg font-black text-amber-800 mt-0.5">🔥 x${sv.maxStreak || 0}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+              <div class="text-slate-500 font-bold">Đòn CRIT</div>
+              <div class="text-lg font-black text-sky-800 mt-0.5">⚡ ${sv.crits || 0}</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2.5 pt-1">
+            <button type="button" onclick="go('${escapeHtml(sess.gameId)}')" class="px-5 py-3 rounded-2xl bg-rose-700 hover:bg-rose-800 text-white text-xs sm:text-sm font-black cursor-pointer shadow-lg">
+              ⚔️ Phục thù ngay (Chơi lại từ đầu)
+            </button>
+            <button type="button" onclick="go('games')" class="px-4 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer">
+              ← Về Kho 24 Game
+            </button>
+          </div>
+        </div>
+      </div>`;
+  }
 
   function getActiveGameTitleV18() {
     if (state.gameSourceKey === 'srs_due') {
@@ -577,8 +905,11 @@
     v.innerHTML = `
       <div class="max-w-2xl mx-auto space-y-4 py-2">
         <div class="rounded-3xl p-6 sm:p-8 bg-white border border-emerald-400 shadow-2xl text-center space-y-5 relative overflow-hidden">
-          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-black">
-            <span>🏆 KẾT THÚC MÀN CHƠI • KHÔNG LẶP LẠI TỪ</span>
+          <div class="inline-flex flex-wrap justify-center items-center gap-2">
+            <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-black">
+              <span>🏆 KẾT THÚC MÀN CHƠI • KHÔNG LẶP LẠI TỪ</span>
+            </span>
+            ${stats.medal ? `<span class="tamn-medal-badge" data-grade="${stats.medal}">🏅 HẠNG ${stats.medal}</span>` : ''}
           </div>
 
           <div class="space-y-1.5">
@@ -1080,6 +1411,19 @@
             <input type="text" value="${escapeHtml(state.gmHubSearch || '')}" oninput="state.gmHubSearch=this.value;render()" placeholder="🔍 Tìm trò chơi..." class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold w-full sm:w-56" />
           </div>
 
+          <div class="rounded-2xl p-3 sm:p-3.5 bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="space-y-0.5 min-w-0">
+              <div class="text-xs font-black text-slate-900">⚔️ Chế độ Sinh Tồn (Hardcore Survival — áp dụng cho 24 game giải trí)</div>
+              <div class="text-[11px] text-slate-600 font-semibold">Mạng + Đếm ngược • Trợ giúp <strong>[Q] 50/50</strong> • <strong>[W] +8s</strong> • <strong>[E] Khiên</strong> • Combo x3 hồi +1 ❤️ • Nhanh ≤45% = CRIT x2</div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              ${Object.values(SURVIVAL_TIERS_V23).map(t => {
+                const active = (state.gmSurvivalTier || 'captain') === t.id;
+                return `<button type="button" id="gm23-tier-${t.id}" onclick="window.setSurvivalTierV23('${t.id}')" class="px-3 py-1.5 rounded-xl font-black cursor-pointer border transition ${active ? 'bg-slate-900 text-white border-transparent shadow' : 'bg-white border-slate-300 text-slate-800 hover:border-sky-500'}">${t.label} <span class="opacity-85">(${t.hp}❤️ • ${t.sec}s • ${t.mult}x🪙)</span></button>`;
+              }).join('')}
+            </div>
+          </div>
+
           <div class="flex flex-wrap gap-1.5 text-xs">
             ${[
               ['all', `🔥 Tất cả (${shownGames.length})`],
@@ -1091,14 +1435,19 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            ${shownGames.map((m, idx) => `
+            ${shownGames.map((m, idx) => {
+              const medal = (state.gmArcadeMedals && state.gmArcadeMedals[m.id]) || '';
+              return `
               <div onclick="go('${m.id}')" class="hover-box travel-card overflow-hidden cursor-pointer flex flex-col justify-between group" style="--tile-c:${m.col};">
                 <div>
-                  <div class="p-4 text-white flex items-start justify-between gap-2 relative overflow-hidden" style="background:linear-gradient(135deg,${m.col},#0f172a);">
+                  <div class="p-4 text-white flex items-start justify-between gap-2 relative overflow-hidden" style="background-color:#0f172a;background-image:linear-gradient(135deg,${m.col},#0f172a);">
                     <span class="text-3xl transform group-hover:scale-115 transition duration-200">${m.icon}</span>
-                    <div class="text-right">
+                    <div class="text-right space-y-1">
                       <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-white/20 text-white">${preview.batch.length} TỪ / VÁN</span>
-                      <div class="text-[10px] font-mono opacity-85 mt-1">${m.diff}</div>
+                      <div class="flex items-center justify-end gap-1">
+                        ${medal ? `<span class="tamn-medal-badge" data-grade="${medal}">🏅 ${medal}</span>` : ''}
+                        <span class="text-[10px] font-mono opacity-85">${m.diff}</span>
+                      </div>
                     </div>
                   </div>
                   <div class="p-4 space-y-1.5">
@@ -1110,7 +1459,8 @@
                   <span>🎮 Chơi ${preview.batch.length} từ ngay</span>
                   <span class="group-hover:translate-x-1 transition">→</span>
                 </div>
-              </div>`).join('')}
+              </div>`;
+            }).join('')}
           </div>
         </div>
 
