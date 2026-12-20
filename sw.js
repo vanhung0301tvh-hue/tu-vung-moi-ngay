@@ -136,7 +136,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  /* External APIs (textdb, ntfy, khophim Supabase, phimapi, wsrv, Gemini) pass through untouched */
+  /* External APIs (media catalog, proxy, sync, AI) pass through untouched */
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(

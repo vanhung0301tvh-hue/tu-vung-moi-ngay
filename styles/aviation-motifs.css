@@ -550,7 +550,7 @@
     opacity: 0.6;
   }
 
-  /* === 11. VuaLocket-Inspired 3D Travel & Flight Effects === */
+  /* === 11. 3D Travel & Flight Effects === */
   :root,
   html[data-travel-skin="sky"] {
     --tamn-vua-a1: #38BDF8;

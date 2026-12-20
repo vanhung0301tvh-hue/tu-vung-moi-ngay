@@ -2293,6 +2293,36 @@ Return JSON ONLY with keys:
             <input type="text" value="${escapeHtml(state.sp17Query)}" oninput="state.sp17Query=this.value;state.speakingPage=1;render()" placeholder="🔍 Tìm nhanh chủ đề luyện nói..." class="w-full sm:w-64 px-3.5 py-2 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:border-sky-500" />
           </div>`}
 
+          ${(() => {
+            const extraMovies = Array.isArray(window.TAMN_MOVIE_SCENES_V14) ? window.TAMN_MOVIE_SCENES_V14 : [];
+            const curatedMovies = Array.isArray(window.KHOPHIM_CURATED_16_V23) ? window.KHOPHIM_CURATED_16_V23 : [];
+            const picks = extraMovies.filter(m => m && m.uploadedPick).slice(0, 8);
+            const shownShadow = picks.length >= 4 ? picks : [...picks, ...curatedMovies].slice(0, 8);
+            if (!shownShadow.length) return '';
+            const totalMv = extraMovies.length + curatedMovies.length;
+            return `
+              <section id="sp23-movie-shadow-strip" class="p-4 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-2.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 class="text-sm sm:text-base font-black text-slate-900">🎬 Luyện Nói Shadowing Theo Phim (Cắt 5–30 phút • Dịch Theo Thời Gian Thực)</h2>
+                    <p class="text-[11px] text-slate-600">Chọn phim để mở thẳng chế độ Shadowing với thanh cắt 5p/10p/15p/20p/30p và phụ đề song ngữ chạy theo video.</p>
+                  </div>
+                  <button type="button" onclick="state.listeningView='browser';state.listeningMode='pronunciation';go('listening')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold cursor-pointer shrink-0">Xem tất cả ${totalMv}+ phim →</button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                  ${shownShadow.map(mv => `
+                    <button type="button" onclick="if(window.openMovieShadowingV23)window.openMovieShadowingV23('${escapeHtml(mv.id)}')" class="text-left p-2.5 rounded-2xl border border-slate-200 hover:border-teal-500 bg-slate-50 cursor-pointer transition flex flex-col justify-between gap-1">
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="px-1.5 py-0.5 rounded bg-teal-700 text-white text-[9px] font-black">${escapeHtml(mv.lv || mv.cefr || 'B1')}</span>
+                        <span class="text-[9px] font-mono text-slate-500">5–30p</span>
+                      </div>
+                      <div class="font-black text-[11px] text-slate-900 line-clamp-2">${escapeHtml(mv.title_en || mv.origin_name || mv.title)}</div>
+                    </button>
+                  `).join('')}
+                </div>
+              </section>`;
+          })()}
+
           <div class="sp-filter-row">
             <div class="sp-filter-levels">
               ${['ALL', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map(lv => `

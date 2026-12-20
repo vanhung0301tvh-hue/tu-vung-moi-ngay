@@ -484,7 +484,7 @@
             '<span class="tamn-fl" role="button" tabindex="0" aria-label="Chặng bay Tokyo TOEIC 990" data-fl-title="🇯🇵 TOKYO • TOEIC 990" data-fl-sub="700+ đề TOEIC Reading & Listening cùng từ vựng doanh nghiệp." data-fl-route="reading" style="left:72%;top:24%;--dp:22;--r:-3deg;">' +
               '<span class="tamn-pop" style="--d:.24s;--bt:3.6s;"><span class="tamn-bub">🇯🇵 TOKYO • TOEIC</span></span>' +
             '</span>' +
-            '<span class="tamn-fl" role="button" tabindex="0" data-m="0" aria-label="Chặng bay Paris KhoPhim C1-C2" data-fl-title="🇫🇷 PARIS • CEFR C2" data-fl-sub="16 bộ phim KhoPhim chuẩn A1 → C2 với phụ đề song ngữ thông minh." data-fl-route="listening" style="left:86%;top:72%;--dp:26;--r:5deg;">' +
+            '<span class="tamn-fl" role="button" tabindex="0" data-m="0" aria-label="Chặng bay Paris Phim CEFR C1-C2" data-fl-title="🇫🇷 PARIS • CEFR C2" data-fl-sub="16 bộ phim kinh điển chuẩn A1 → C2 với phụ đề song ngữ thông minh." data-fl-route="listening" style="left:86%;top:72%;--dp:26;--r:5deg;">' +
               '<span class="tamn-pop" style="--d:.30s;--bt:4.1s;"><span class="tamn-bub">🎬 PARIS • PHIM C2</span></span>' +
             '</span>' +
           '</div>' +
@@ -526,7 +526,7 @@
     var list = Array.isArray(items) && items.length ? items : [
       '✈️ CHUYẾN BAY HỌC TẬP A1 → C2',
       '🛂 PASSPORT 56.816 TỪ VỰNG',
-      '🎬 KHOPHIM 16 PHIM CEFR GỐC',
+      '🎬 16 PHIM ĐIỆN ẢNH CEFR',
       '🎙️ SPEAKING AI SIÊU TỐC',
       '📝 124 ĐỀ IELTS · SAT · TOEIC · THPT',
       '👑 ĐUA TOP NHẬN GÓI ULTRA MIỄN PHÍ'
@@ -668,7 +668,7 @@
     }
   }
 
-  /* === 5. VuaLocket-Inspired Interactive Travel FX Engine === */
+  /* === 5. Interactive Travel FX Engine === */
   var TRAVEL_SKIN_KEY = 'tamn_travel_skin_v23';
   var TRAVEL_SKINS = [
     { id: 'sky', name: 'Bầu Trời Xanh', grad: 'radial-gradient(circle at 30% 30%, #BAE6FD, #0284C7 58%, #075985)' },
@@ -883,7 +883,7 @@
       var hubMain = document.getElementById('tamn-hub-main');
       var shortcuts = [
         { ring: 1, ang: 192, ico: '📝', lbl: 'Thi thử', c: '#0284c7', act: 'go:exams' },
-        { ring: 1, ang: 226, ico: '🎬', lbl: 'KhoPhim', c: '#0d9488', act: 'go:listening' },
+        { ring: 1, ang: 226, ico: '🎬', lbl: 'Rạp Phim', c: '#0d9488', act: 'go:listening' },
         { ring: 1, ang: 260, ico: '🗣️', lbl: 'Nói AI', c: '#0064e0', act: 'go:speaking' },
         { ring: 2, ang: 184, ico: '🛫', lbl: 'Từ vựng', c: '#16a34a', act: 'go:vocab' },
         { ring: 2, ang: 204, ico: '🕹️', lbl: '24 Game', c: '#f59e0b', act: 'go:games' },

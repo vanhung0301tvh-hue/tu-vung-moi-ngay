@@ -1,5 +1,5 @@
 /* ============================================================================
- * TIẾNG ANH MỖI NGÀY v23.0 — KHOPHIM ENGLISH LISTENING STUDIO + 16 CEFR MOVIES
+ * TIẾNG ANH MỖI NGÀY v23.0 — CEFR MOVIE ENGLISH LISTENING STUDIO + 16 CEFR MOVIES
  * - Nguồn metadata hợp lệ: PostgREST Supabase + fallback phimapi.com + offline 16 phim
  * - Tự động proxy img.nguonc.com qua wsrv.nl, bỏ /cdn-cgi/image/, mở rộng ảnh ophim
  * - Ưu tiên server Vietsub (âm thanh gốc tiếng Anh) ở vị trí #0; đánh dấu bản lồng tiếng/TM
@@ -481,8 +481,8 @@
       levels: m.levels,
       type: m.type,
       year: m.year,
-      category: 'KhoPhim CEFR Studio',
-      uploader: `🎬 KhoPhim CEFR ${m.lv}`,
+      category: 'Rạp Phim CEFR',
+      uploader: `🎬 Phim CEFR ${m.lv}`,
       sourceOrigin: 'khophim_v23',
       verifiedByAi: true,
       difficulty: (idx + 1) * 100,
@@ -561,8 +561,8 @@
       level: row.cefr || row.lv || 'B1/B2',
       type: row.type || 'single',
       year: row.year || 2020,
-      category: 'KhoPhim Tìm Kiếm',
-      uploader: '🎬 KhoPhim Live',
+      category: 'Tìm Kiếm Phim',
+      uploader: '🎬 Phim Trực Tuyến',
       sourceOrigin: 'khophim_v23',
       verifiedByAi: true,
       durationSeconds: 900,
@@ -696,6 +696,268 @@
       try { state.lsHlsInstance.destroy(); } catch {}
       state.lsHlsInstance = null;
     }
+    if (typeof state !== 'undefined' && state.lsSubClockTimer) {
+      clearInterval(state.lsSubClockTimer);
+      state.lsSubClockTimer = null;
+    }
+  }
+
+  const SUB_VI_CACHE_KEY = 'tamn_sub_vi_cache_v23';
+
+  function loadSubViCache() {
+    try { return JSON.parse(localStorage.getItem(SUB_VI_CACHE_KEY) || '{}') || {}; } catch { return {}; }
+  }
+
+  function saveSubViCache(cache) {
+    try {
+      const keys = Object.keys(cache);
+      if (keys.length > 600) {
+        keys.slice(0, keys.length - 600).forEach(k => delete cache[k]);
+      }
+      localStorage.setItem(SUB_VI_CACHE_KEY, JSON.stringify(cache));
+    } catch {}
+  }
+
+  function ensureCueTimings(lines, segStart, segEnd) {
+    if (!Array.isArray(lines) || !lines.length) return [];
+    const span = Math.max(30, (Number(segEnd) || 600) - (Number(segStart) || 0));
+    return lines.map((l, idx) => {
+      let s = (l.s !== undefined && l.s !== null && !Number.isNaN(Number(l.s))) ? Number(l.s) : null;
+      if (s === null && l.t) s = parseVttOrSrtTimeToSec(l.t);
+      if (s === null || (idx > 0 && s <= 0)) {
+        s = (Number(segStart) || 0) + Math.floor((span / Math.max(1, lines.length)) * idx);
+      }
+      const e = (l.e && Number(l.e) > s) ? Number(l.e) : (s + 6);
+      return { ...l, s, e, t: l.t || fmtCueClock(s) };
+    });
+  }
+
+  function buildSubOverlayHtml() {
+    return `<div id="ls-live-sub-overlay" class="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-1 text-center transition-opacity"></div>`;
+  }
+
+  function updateLiveSubtitleOverlayV23(currentSec) {
+    const sess = state.khophimSession;
+    const vid = (state.listeningVideos || []).find(x => x.id === state.listeningId);
+    const segStart = Number((sess && sess.segStart) || 0);
+    const segDur = Number((sess && sess.segDur) || 600);
+    const segEnd = Number((sess && sess.segEnd) || (segStart + segDur));
+    const offset = Number((sess && sess.subOffsetSec) || 0);
+    const t = Math.max(0, Number(currentSec || 0) + offset);
+
+    const clockEl = document.getElementById('kp23-seg-clock');
+    if (clockEl) {
+      clockEl.textContent = `${fmtCueClock(currentSec)} / ${fmtCueClock(segEnd)}`;
+    }
+
+    const overlay = document.getElementById('ls-live-sub-overlay');
+    if (!overlay || !vid || !Array.isArray(vid.lines) || !vid.lines.length) return;
+
+    const timed = ensureCueTimings(vid.lines, segStart, segEnd);
+    let activeIdx = timed.findIndex(c => t >= c.s && t <= c.e);
+    if (activeIdx === -1) {
+      for (let i = timed.length - 1; i >= 0; i--) {
+        if (t >= timed[i].s) { activeIdx = i; break; }
+      }
+    }
+    if (activeIdx === -1) activeIdx = 0;
+    const cue = timed[activeIdx];
+    if (!cue || !cue.en) {
+      overlay.innerHTML = '';
+      return;
+    }
+
+    if (sess && sess.lastActiveCueIdx === activeIdx && overlay.dataset.cueText === cue.en && overlay.dataset.cueVi === (cue.vi || '')) {
+      return;
+    }
+    if (sess) sess.lastActiveCueIdx = activeIdx;
+    overlay.dataset.cueText = cue.en;
+    overlay.dataset.cueVi = cue.vi || '';
+
+    const showIpa = Boolean(state.listeningShowIpa && cue.ipa);
+    const showVi = Boolean(state.listeningShowVi !== false && cue.vi);
+    const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || '').replace(/[<>&"]/g, ''));
+    overlay.innerHTML = `
+      <div class="max-w-xl px-3.5 py-2 rounded-xl bg-slate-950/85 text-white shadow-lg border border-white/15 backdrop-blur-xs">
+        <div class="text-xs sm:text-sm font-extrabold leading-snug">${esc(cue.en)}</div>
+        ${showIpa ? `<div class="text-[10px] font-mono text-sky-300 mt-0.5">${esc(cue.ipa)}</div>` : ''}
+        ${showVi ? `<div class="text-[11px] font-semibold text-amber-200 mt-0.5">${esc(cue.vi)}</div>` : ''}
+      </div>`;
+  }
+
+  async function autoTranslateCuesViV23(cues) {
+    if (!Array.isArray(cues) || !cues.length) return cues;
+    const cache = loadSubViCache();
+    let changed = false;
+    const targets = [];
+    for (const c of cues) {
+      if (!c || !c.en || c.vi) continue;
+      const key = c.en.trim().toLowerCase().slice(0, 140);
+      if (cache[key]) {
+        c.vi = cache[key];
+        changed = true;
+      } else if (targets.length < 30) {
+        targets.push({ c, key });
+      }
+    }
+    if (targets.length) {
+      for (const item of targets.slice(0, 12)) {
+        try {
+          const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t&q=${encodeURIComponent(item.c.en)}`;
+          const r = await fetch(url);
+          if (!r.ok) break;
+          const data = await r.json();
+          const vi = Array.isArray(data && data[0]) ? data[0].map(p => (p && p[0]) || '').join('').trim() : '';
+          if (vi) {
+            item.c.vi = vi;
+            cache[item.key] = vi;
+            changed = true;
+          }
+        } catch {
+          break;
+        }
+      }
+      if (changed) saveSubViCache(cache);
+    }
+    return cues;
+  }
+
+  function startIframeSubClockV23() {
+    if (state.lsSubClockTimer) {
+      clearInterval(state.lsSubClockTimer);
+      state.lsSubClockTimer = null;
+    }
+    const sess = state.khophimSession;
+    if (!sess) return;
+    sess.iframeClockRunning = true;
+    state.lsSubClockTimer = setInterval(() => {
+      if (state.nav !== 'listening' || !state.khophimSession || !state.khophimSession.iframeClockRunning) {
+        clearInterval(state.lsSubClockTimer);
+        state.lsSubClockTimer = null;
+        return;
+      }
+      const s = state.khophimSession;
+      const end = Number(s.segEnd || ((s.segStart || 0) + (s.segDur || 600)));
+      s.iframeClockSec = (Number(s.iframeClockSec || s.segStart || 0) + 0.25);
+      if (s.iframeClockSec >= end) {
+        if (s.segLoop) {
+          s.iframeClockSec = Number(s.segStart || 0);
+        } else {
+          s.iframeClockSec = end;
+          s.iframeClockRunning = false;
+          clearInterval(state.lsSubClockTimer);
+          state.lsSubClockTimer = null;
+          if (typeof notify === 'function') notify(`✓ Hoàn thành đoạn ${Math.round((s.segDur || 600) / 60)} phút!`);
+        }
+      }
+      updateLiveSubtitleOverlayV23(s.iframeClockSec);
+    }, 250);
+    updateLiveSubtitleOverlayV23(sess.iframeClockSec || sess.segStart || 0);
+  }
+
+  function toggleIframeSubClockV23() {
+    const sess = state.khophimSession;
+    if (!sess) return;
+    const vEl = document.getElementById('ls-hls-video');
+    if (vEl) {
+      if (vEl.paused) vEl.play().catch(() => {});
+      else vEl.pause();
+      return;
+    }
+    if (sess.iframeClockRunning) {
+      sess.iframeClockRunning = false;
+      if (state.lsSubClockTimer) {
+        clearInterval(state.lsSubClockTimer);
+        state.lsSubClockTimer = null;
+      }
+    } else {
+      startIframeSubClockV23();
+    }
+    const btn = document.getElementById('kp23-clock-btn');
+    if (btn) btn.textContent = sess.iframeClockRunning ? '⏸ Tạm dừng phụ đề' : '▶ Chạy phụ đề';
+  }
+
+  function setMovieSegmentV23(startSec, durSec) {
+    const sess = state.khophimSession;
+    if (!sess) return;
+    const st = Math.max(0, Number(startSec) || 0);
+    const du = Math.max(300, Math.min(1800, Number(durSec) || Number(sess.segDur) || 600));
+    sess.segStart = st;
+    sess.segDur = du;
+    sess.segEnd = st + du;
+    sess.iframeClockSec = st;
+    sess.lastActiveCueIdx = -1;
+
+    const vEl = document.getElementById('ls-hls-video');
+    if (vEl) {
+      try {
+        vEl.currentTime = st;
+        vEl.play().catch(() => {});
+      } catch {}
+    }
+    updateLiveSubtitleOverlayV23(st);
+    const bar = document.getElementById('kp14-controls-bar');
+    if (bar) {
+      bar.querySelectorAll('button').forEach(b => {
+        const oc = b.getAttribute('onclick') || '';
+        const mDur = oc.match(/setMovieSegmentV23\([^,]+,\s*(\d+)\)/);
+        if (mDur && /^\d+p$/.test(b.textContent.trim())) {
+          const isAct = Number(mDur[1]) === du;
+          b.className = `px-2 py-1 rounded-lg border font-extrabold cursor-pointer ${isAct ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-800 border-slate-300 hover:border-sky-500'}`;
+        }
+        if (/^Đoạn \d+$/.test(b.textContent.trim())) {
+          const ci = Number(b.textContent.trim().replace(/\D+/g, '')) - 1;
+          const isAct = st === ci * du;
+          b.className = `px-2 py-1 rounded-lg border font-bold cursor-pointer ${isAct ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300'}`;
+        }
+      });
+    }
+    if (typeof notify === 'function') {
+      notify(`✂️ Đã cắt đoạn ${Math.round(du / 60)} phút (${fmtCueClock(st)} → ${fmtCueClock(st + du)})`);
+    }
+  }
+
+  function toggleSegmentLoopV23() {
+    const sess = state.khophimSession;
+    if (!sess) return;
+    sess.segLoop = !sess.segLoop;
+    const btn = document.getElementById('kp23-loop-btn');
+    if (btn) {
+      btn.textContent = sess.segLoop ? '🔁 Đang lặp đoạn' : '🔁 Lặp đoạn';
+      btn.className = `px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${sess.segLoop ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-800 border-slate-300'}`;
+    }
+  }
+
+  function nudgeSubtitleOffsetV23(deltaSec) {
+    const sess = state.khophimSession;
+    if (!sess) return;
+    sess.subOffsetSec = Math.round(((Number(sess.subOffsetSec) || 0) + (Number(deltaSec) || 0)) * 10) / 10;
+    sess.lastActiveCueIdx = -1;
+    const vEl = document.getElementById('ls-hls-video');
+    const cur = vEl ? vEl.currentTime : (sess.iframeClockSec || sess.segStart || 0);
+    updateLiveSubtitleOverlayV23(cur);
+    if (typeof notify === 'function') notify(`⏱ Đồng bộ phụ đề: ${sess.subOffsetSec >= 0 ? '+' : ''}${sess.subOffsetSec}s`);
+  }
+
+  async function loadLocalSubtitleFileV23(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const text = await file.text();
+    const cues = parseSubtitleCuesV23(text);
+    if (!cues.length) {
+      if (typeof notify === 'function') notify('Không đọc được dòng phụ đề .SRT/.VTT hợp lệ.');
+      return;
+    }
+    const vid = (state.listeningVideos || []).find(x => x.id === state.listeningId);
+    if (vid) {
+      vid.lines = cues;
+      if (typeof render === 'function') render();
+      updateLiveSubtitleOverlayV23((state.khophimSession && state.khophimSession.segStart) || 0);
+      if (typeof notify === 'function') notify(`✓ Đã nạp ${cues.length} câu phụ đề — đang tự dịch tiếng Việt...`);
+      await autoTranslateCuesViV23(cues);
+      if (state.khophimSession) state.khophimSession.lastActiveCueIdx = -1;
+      updateLiveSubtitleOverlayV23((state.khophimSession && state.khophimSession.segStart) || 0);
+    }
   }
 
   function buildSafeIframeSrc(srv) {
@@ -709,7 +971,9 @@
   function renderIframeFallbackInto(slot, srv) {
     destroyHlsInstanceOnly();
     const safeSrc = buildSafeIframeSrc(srv);
-    slot.innerHTML = `<iframe id="ls-khophim-iframe" src="${safeSrc}" class="w-full h-full border-0 rounded-2xl" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>`;
+    slot.innerHTML = `<div class="relative w-full h-full"><iframe id="ls-khophim-iframe" src="${safeSrc}" class="w-full h-full border-0 rounded-2xl" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>${buildSubOverlayHtml()}</div>`;
+    const sess = state.khophimSession;
+    updateLiveSubtitleOverlayV23((sess && (sess.iframeClockSec || sess.segStart)) || 0);
   }
 
   async function mountKhophimPlayerV23(srvOverride) {
@@ -746,9 +1010,37 @@
     }
 
     destroyHlsInstanceOnly();
-    liveSlot.innerHTML = `<video id="ls-hls-video" controls playsinline class="w-full h-full object-contain rounded-2xl bg-slate-950"></video>`;
+    liveSlot.innerHTML = `<div class="relative w-full h-full"><video id="ls-hls-video" controls playsinline class="w-full h-full object-contain rounded-2xl bg-slate-950"></video>${buildSubOverlayHtml()}</div>`;
     const videoEl = document.getElementById('ls-hls-video');
     if (!videoEl) return;
+
+    const segStart = Number((sess && sess.segStart) || 0);
+    const segDur = Number((sess && sess.segDur) || 600);
+    const segEnd = Number((sess && sess.segEnd) || (segStart + segDur));
+    updateLiveSubtitleOverlayV23(segStart);
+
+    videoEl.addEventListener('loadedmetadata', () => {
+      if (segStart > 0 && videoEl.duration > segStart) {
+        try { videoEl.currentTime = segStart; } catch {}
+      }
+      updateLiveSubtitleOverlayV23(videoEl.currentTime || segStart);
+    });
+
+    videoEl.addEventListener('timeupdate', () => {
+      const cur = videoEl.currentTime || 0;
+      const s = state.khophimSession;
+      const end = Number((s && s.segEnd) || segEnd);
+      const start = Number((s && s.segStart) || segStart);
+      if (end > start && cur >= end) {
+        if (s && s.segLoop) {
+          videoEl.currentTime = start;
+        } else {
+          videoEl.pause();
+          if (typeof notify === 'function') notify(`✓ Hoàn thành đoạn ${Math.round((end - start) / 60)} phút!`);
+        }
+      }
+      updateLiveSubtitleOverlayV23(cur);
+    });
 
     videoEl.onerror = () => {
       const s = document.getElementById('ls-khophim-player-slot');
@@ -773,7 +1065,7 @@
       renderIframeFallbackInto(liveSlot, srv);
     }
 
-    // Nạp phụ đề rời VTT/SRT nếu server cung cấp
+    // Nạp phụ đề rời VTT/SRT nếu server cung cấp + tự dịch tiếng Việt & cache
     const subUrl = sanitizeExternalMediaUrl(srv.subtitle_url);
     if (subUrl && state.khophimSession) {
       try {
@@ -781,6 +1073,7 @@
         if (subRes.ok) {
           const cues = parseSubtitleCuesV23(await subRes.text());
           if (cues.length) {
+            await autoTranslateCuesViV23(cues);
             const vidObj = (state.listeningVideos || []).find(x => x.id === state.listeningId);
             if (vidObj) {
               vidObj.lines = cues;
@@ -794,7 +1087,8 @@
 
   function findMovieRecord(idOrSlug) {
     const key = String(idOrSlug || '').trim().toLowerCase();
-    const pool = [...KHOPHIM_CURATED_16_V23, ...(state.khophimSearchResults || []), ...(state.listeningVideos || [])];
+    const extraCatalog = Array.isArray(window.TAMN_MOVIE_SCENES_V14) ? window.TAMN_MOVIE_SCENES_V14 : [];
+    const pool = [...KHOPHIM_CURATED_16_V23, ...extraCatalog, ...(state.khophimSearchResults || []), ...(state.listeningVideos || [])];
     return pool.find(m =>
       m && (
         String(m.id || '').toLowerCase() === key ||
@@ -831,11 +1125,25 @@
       episodes: loaded.episodes,
       servers: loaded.servers,
       activeEpisodeSlug: loaded.activeEpisodeSlug,
-      activeServerIdx: 0
+      activeServerIdx: 0,
+      segStart: 0,
+      segDur: 600,
+      segEnd: 600,
+      segLoop: false,
+      subOffsetSec: 0,
+      iframeClockSec: 0,
+      iframeClockRunning: false,
+      lastActiveCueIdx: -1
     };
 
     if (typeof render === 'function') render();
     await mountKhophimPlayerV23(loaded.activeServer);
+  }
+
+  async function openMovieShadowingV23(idOrSlug) {
+    state.listeningMode = 'pronunciation';
+    state.nav = 'listening';
+    await openKhophimMovieLesson(idOrSlug);
   }
 
   async function selectKhophimEpisode(epSlug) {
@@ -846,6 +1154,10 @@
     sess.activeEpisodeSlug = ep.slug;
     sess.servers = rankServers(ep.servers || []);
     sess.activeServerIdx = 0;
+    sess.segStart = 0;
+    sess.segEnd = sess.segDur || 600;
+    sess.iframeClockSec = 0;
+    sess.lastActiveCueIdx = -1;
     if (typeof render === 'function') render();
     await mountKhophimPlayerV23(sess.servers[0]);
   }
@@ -869,7 +1181,11 @@
         vEl.play().catch(() => {});
       } catch {}
     }
-    if (state.khophimSession) state.khophimSession.skippedIntro = true;
+    if (state.khophimSession) {
+      state.khophimSession.skippedIntro = true;
+      state.khophimSession.iframeClockSec = skipSec;
+    }
+    updateLiveSubtitleOverlayV23(skipSec);
     if (typeof window.selectListeningLine === 'function') {
       window.selectListeningLine(0, false);
     }
@@ -909,11 +1225,19 @@
     loadMoviePlayback: fetchEpisodesAndStreams,
     fetchEpisodes: fetchEpisodesAndStreams,
     openKhophimMovieLesson,
+    openMovieShadowingV23,
     selectKhophimEpisode,
     selectKhophimServer,
     skipKhophimIntro,
     mountKhophimPlayerV23,
-    searchKhophimUiV23
+    searchKhophimUiV23,
+    setMovieSegmentV23,
+    toggleSegmentLoopV23,
+    nudgeSubtitleOffsetV23,
+    toggleIframeSubClockV23,
+    loadLocalSubtitleFileV23,
+    updateLiveSubtitleOverlayV23,
+    autoTranslateCuesViV23
   };
 
   window.KHOPHIM_CURATED_16_V23 = KHOPHIM_CURATED_16_V23;
@@ -921,9 +1245,16 @@
   window.resolveKhophimPosterUrl = resolveKhophimPosterUrl;
   window.parseSubtitleCuesV23 = parseSubtitleCuesV23;
   window.openKhophimMovieLesson = openKhophimMovieLesson;
+  window.openMovieShadowingV23 = openMovieShadowingV23;
   window.selectKhophimEpisode = selectKhophimEpisode;
   window.selectKhophimServer = selectKhophimServer;
   window.skipKhophimIntro = skipKhophimIntro;
   window.mountKhophimPlayerV23 = mountKhophimPlayerV23;
   window.searchKhophimUiV23 = searchKhophimUiV23;
+  window.setMovieSegmentV23 = setMovieSegmentV23;
+  window.toggleSegmentLoopV23 = toggleSegmentLoopV23;
+  window.nudgeSubtitleOffsetV23 = nudgeSubtitleOffsetV23;
+  window.toggleIframeSubClockV23 = toggleIframeSubClockV23;
+  window.loadLocalSubtitleFileV23 = loadLocalSubtitleFileV23;
+  window.updateLiveSubtitleOverlayV23 = updateLiveSubtitleOverlayV23;
 })();

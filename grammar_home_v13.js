@@ -668,7 +668,7 @@
     ];
 
     const coreSkills = [
-      { nav: 'listening', icon: '🎧', name: 'Luyện Nghe Phim & Video', stat: '1.630+ Cảnh Phim & Video', desc: '77 Phim cắt cảnh 5–20p (A1→C2) • Chép chính tả • Shadowing', grad: 'from-teal-500 to-emerald-600', done: Object.keys(state.completedItems.listening || {}).length },
+      { nav: 'listening', icon: '🎧', name: 'Luyện Nghe Phim & Video', stat: '90+ Phim CEFR & Video', desc: '90+ Phim CEFR cắt 5–30p (A1→C2) • Phụ đề dịch trực tiếp • Shadowing', grad: 'from-teal-500 to-emerald-600', done: Object.keys(state.completedItems.listening || {}).length },
       { nav: 'speaking', icon: '🗣️', name: 'Luyện Nói Gia Sư AI', stat: '408+ Phòng hội thoại', desc: 'Mic trực tiếp • Sửa phát âm & ngữ pháp từng lượt', grad: 'from-sky-500 to-indigo-600', done: Object.keys(state.completedItems.speaking || {}).length },
       { nav: 'reading', icon: '📚', name: 'Luyện Đọc Toàn Diện', stat: '5.520+ Báo & Đề thi', desc: 'Song ngữ • THPT • A1-A2 • TOEIC • IELTS Split-Pane', grad: 'from-amber-500 to-orange-600', done: Object.keys(state.completedItems.reading || {}).length },
       { nav: 'writing', icon: '✍️', name: 'Luyện Viết IELTS & Dịch', stat: '540+ Đề + 120 Paraphrase', desc: 'Biểu đồ trực quan • Dịch theo Band • Viết từng đoạn', grad: 'from-sky-500 to-cyan-600', done: Object.keys(state.completedItems.writing || {}).length },
@@ -687,7 +687,7 @@
           callsign: u ? (u.accountCode || 'TAMN-VIP') : 'TAMN-SKY',
           userName: u ? u.name : 'Khách Du Lịch Học Tập',
           greeting: u ? `Chào mừng ${u.name} cất cánh cùng IELTS • SAT • TOEIC • THPT` : 'Chinh Phục IELTS • SAT • TOEIC • THPT Mỗi Ngày',
-          subtitle: 'Kho từ vựng 56.000+ từ chuẩn quốc tế • Phòng Thi Thử IELTS/SAT/TOEIC/THPT • Luyện Nghe KhoPhim & Nói AI siêu tốc • Đua Top nhận ULTRA.',
+          subtitle: 'Kho từ vựng 56.000+ từ chuẩn quốc tế • Phòng Thi Thử IELTS/SAT/TOEIC/THPT • Luyện Nghe Phim CEFR & Nói AI siêu tốc • Đua Top nhận ULTRA.',
           streak: u ? (u.streak || 0) : 0,
           coins: u ? (u.coins || 0) : 0,
           grindPts: u ? (u.grindPts || 0) : 0,
@@ -695,7 +695,7 @@
           avatarHtml: heroAvatarHtml,
           ctaHtml: `
             <button type="button" onclick="go('exams')" class="astryx-button tamn-btn-3d tamn-shine" data-variant="primary" data-size="lg">📝 Thi Thử IELTS • SAT • TOEIC</button>
-            <button type="button" onclick="go('listening')" class="astryx-button" data-variant="secondary" data-size="lg">🎬 Luyện Nghe KhoPhim</button>
+            <button type="button" onclick="go('listening')" class="astryx-button" data-variant="secondary" data-size="lg">🎬 Luyện Nghe Phim</button>
             <button type="button" onclick="go('games')" class="astryx-button" data-variant="secondary" data-size="lg">🎮 Kho Game SRS</button>
             ${u ? `<button type="button" onclick="go('pricing')" class="astryx-button" data-variant="ghost" data-size="sm">👑 Nâng gói</button>` : `<button type="button" onclick="openAuth('login')" class="astryx-button" data-variant="ghost" data-size="sm">🔐 Đăng nhập</button>`}
           `,

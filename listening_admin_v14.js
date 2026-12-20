@@ -65,7 +65,15 @@
     const convertedMovies = [];
     rawMovies.forEach((it, idx) => {
       if (!it || existingIds.has(it.id)) return;
-      const lv = String(it.lv || 'B1').toUpperCase();
+      const lv = String(it.lv || it.cefr || 'B1').toUpperCase();
+      if (it.sourceOrigin === 'khophim_v23' || it.khophimSlug) {
+        const titleEn = it.title_en || it.origin_name || it.title || 'Movie';
+        if (!movieMap.has(titleEn)) {
+          movieMap.set(titleEn, { en: titleEn, vi: it.title_vi || it.name || titleEn, lv, count: (it.episodes || []).length || 1 });
+        }
+        convertedMovies.push({ ...it, difficulty: cefrRank(lv) * 1000 + idx });
+        return;
+      }
       const cs = Number(it.cs || 0);
       const ce = Number(it.ce || (cs + Number(it.dur || 360)));
       const dur = Math.max(60, ce - cs);
@@ -115,7 +123,7 @@
 
     _allMovieTitles = Array.from(movieMap.values()).sort((a, b) => cefrRank(a.lv) - cefrRank(b.lv));
 
-    // Giữ bài do người dùng tự thêm ở đầu nếu có, đưa 16 phim KhoPhim CEFR + toàn bộ kho bài học sắp xếp chuẩn A1 -> C2!
+    // Giữ bài do người dùng tự thêm ở đầu nếu có, đưa 16 phim CEFR kinh điển + toàn bộ kho bài học sắp xếp chuẩn A1 -> C2!
     const userVids = (state.listeningVideos || []).filter(v => v.sourceOrigin === 'user');
     const seenAll = new Set(userVids.map(v => v.id));
     const sysPool = [];
@@ -305,9 +313,14 @@
         const activeSrvIdx = Number((sess && sess.activeServerIdx) || 0);
 
         if (!document.getElementById('kp14-controls-bar')) {
+          const segStart = Number((sess && sess.segStart) || 0);
+          const segDur = Number((sess && sess.segDur) || 600);
+          const segLoop = Boolean(sess && sess.segLoop);
+          const clockRun = Boolean(sess && sess.iframeClockRunning);
+          const fmtSec = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
           const ctrlBar = document.createElement('div');
           ctrlBar.id = 'kp14-controls-bar';
-          ctrlBar.className = 'mt-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs';
+          ctrlBar.className = 'mt-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs';
           ctrlBar.innerHTML = `
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
@@ -319,19 +332,52 @@
                   </button>
                 `).join('')}
               </div>
-              <button type="button" onclick="if(window.skipKhophimIntro)window.skipKhophimIntro()"
-                class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black cursor-pointer">
-                ⏩ Skip Intro / Nhảy tới lời thoại
-              </button>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="font-extrabold text-slate-700">🖥️ Máy chủ (Server):</span>
-              ${servers.map((sv, idx) => `
-                <button type="button" onclick="if(window.selectKhophimServer)window.selectKhophimServer(${idx})"
-                  class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${idx === activeSrvIdx ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-800 border-slate-300'}">
-                  ${escapeHtml(sv.server_name || (sv.isDubbed ? 'Thuyết Minh' : 'Vietsub'))}${sv.isDubbed ? ' (Lồng tiếng/TM)' : ' • Audio Anh'}
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="if(window.skipKhophimIntro)window.skipKhophimIntro()"
+                  class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black cursor-pointer">
+                  ⏩ Skip Intro
                 </button>
-              `).join('')}
+                <button type="button" onclick="state.listeningMode='pronunciation';render()"
+                  class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-black cursor-pointer">
+                  🎙️ Shadowing
+                </button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-extrabold text-slate-800">✂️ Cắt đoạn 5–30p:</span>
+                ${[300, 600, 900, 1200, 1800].map(d => `
+                  <button type="button" onclick="if(window.setMovieSegmentV23)window.setMovieSegmentV23(${segStart},${d})"
+                    class="px-2 py-1 rounded-lg border font-extrabold cursor-pointer ${segDur === d ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-800 border-slate-300 hover:border-sky-500'}">${d / 60}p</button>
+                `).join('')}
+                ${[0, 1, 2, 3].map(ci => `
+                  <button type="button" onclick="if(window.setMovieSegmentV23)window.setMovieSegmentV23(${ci * segDur},${segDur})"
+                    class="px-2 py-1 rounded-lg border font-bold cursor-pointer ${segStart === ci * segDur ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300'}">Đoạn ${ci + 1}</button>
+                `).join('')}
+                <button type="button" id="kp23-loop-btn" onclick="if(window.toggleSegmentLoopV23)window.toggleSegmentLoopV23()"
+                  class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${segLoop ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-800 border-slate-300'}">${segLoop ? '🔁 Đang lặp đoạn' : '🔁 Lặp đoạn'}</button>
+              </div>
+              <span id="kp23-seg-clock" class="font-mono font-black text-slate-900 px-2 py-0.5 rounded bg-white border border-slate-300">${fmtSec(segStart)} / ${fmtSec(segStart + segDur)}</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-extrabold text-slate-700">🖥️ Server:</span>
+                ${servers.map((sv, idx) => `
+                  <button type="button" onclick="if(window.selectKhophimServer)window.selectKhophimServer(${idx})"
+                    class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${idx === activeSrvIdx ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-800 border-slate-300'}">
+                    ${escapeHtml(sv.server_name || (sv.isDubbed ? 'Thuyết Minh' : 'Vietsub'))}${sv.isDubbed ? ' (TM)' : ' • Audio Anh'}
+                  </button>
+                `).join('')}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" id="kp23-clock-btn" onclick="if(window.toggleIframeSubClockV23)window.toggleIframeSubClockV23()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold cursor-pointer">${clockRun ? '⏸ Tạm dừng phụ đề' : '▶ Chạy phụ đề'}</button>
+                <button type="button" onclick="if(window.nudgeSubtitleOffsetV23)window.nudgeSubtitleOffsetV23(-2)" class="px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold cursor-pointer">-2s</button>
+                <button type="button" onclick="if(window.nudgeSubtitleOffsetV23)window.nudgeSubtitleOffsetV23(2)" class="px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold cursor-pointer">+2s</button>
+                <label class="px-2.5 py-1 rounded-lg bg-white border border-sky-300 text-sky-800 font-bold cursor-pointer">
+                  📂 .SRT/.VTT
+                  <input type="file" accept=".srt,.vtt,.txt" class="hidden" onchange="if(window.loadLocalSubtitleFileV23)window.loadLocalSubtitleFileV23(this)" />
+                </label>
+              </div>
             </div>`;
           kpSlot.parentElement.insertAdjacentElement('afterend', ctrlBar);
         }
@@ -424,21 +470,27 @@
     ].filter(m => _allMovieTitles.some(x => x.en === m));
 
     const kpAll = Array.isArray(window.KHOPHIM_CURATED_16_V23) ? window.KHOPHIM_CURATED_16_V23 : [];
+    const kpExtra = Array.isArray(window.TAMN_MOVIE_SCENES_V14) ? window.TAMN_MOVIE_SCENES_V14.filter(m => m && m.sourceOrigin === 'khophim_v23') : [];
+    const kpNewPicks = kpExtra.filter(m => m.uploadedPick);
+    const kpStudioPool = [...kpAll, ...kpNewPicks, ...kpExtra.filter(m => !m.uploadedPick)];
+    const stTab = state.kpStudioTab || 'featured';
     const kpShown = (Array.isArray(state.khophimSearchResults) && state.khophimSearchResults.length)
       ? state.khophimSearchResults
-      : kpAll.filter(m => state.listeningCefr === 'ALL' || String(m.lv || '').toUpperCase().includes(state.listeningCefr));
+      : (stTab === 'new' ? kpNewPicks : stTab === 'all' ? kpStudioPool : [...kpAll, ...kpNewPicks])
+          .filter(m => state.listeningCefr === 'ALL' || String(m.lv || m.cefr || '').toUpperCase().includes(state.listeningCefr));
+    const totalStudioCount = kpAll.length + kpExtra.length;
 
     v.innerHTML = `
       <div class="space-y-4">
         ${window.TamnAviation && typeof window.TamnAviation.skyHeaderHtml === 'function'
           ? window.TamnAviation.skyHeaderHtml({
-              kicker: `KHO NGHE KHỔNG LỒ • ${state.listeningVideos.length.toLocaleString('vi-VN')} VIDEO & PHIM CEFR (A1 → C2) • ${kpAll.length} PHIM KHOPHIM`,
-              title: `Luyện Nghe Qua ${_allMovieTitles.length} Phim Cắt Cảnh & KhoPhim CEFR Studio`,
-              subtitle: 'Sắp xếp tăng dần từ A1 (Finding Nemo) → A2 (Toy Story) → B1/B2 (Friends, Sherlock) → C1–C2 (Inception, Peaky Blinders). ✓ Đã hoàn thành: ' + doneTotal + ' bài.',
+              kicker: `KHO NGHE & SHADOWING • ${totalStudioCount} PHIM CEFR (A1 → C2) • CẮT 5–30 PHÚT`,
+              title: `Rạp Phim CEFR • ${totalStudioCount} Phim Thật & Phụ Đề Dịch Trực Tiếp`,
+              subtitle: 'Đã thay thế toàn bộ phim mẫu cũ bằng thư viện phim thật A1 → C2, cắt đoạn 5–30 phút và đồng bộ phụ đề song ngữ theo thời gian thực. ✓ Đã hoàn thành: ' + doneTotal + ' bài.',
               planeVariant: 'jetliner',
               actionHtml: `<button type="button" onclick="state.listeningUploadOpen=!state.listeningUploadOpen;render()" class="astryx-button" data-variant="secondary" data-size="sm">${state.listeningUploadOpen ? '▲ Đóng khung thêm bài' : '➕ Dán Link / Tải Video'}</button>`
             })
-          : `<div class="space-y-1"><div class="tamn-kicker text-[11px] font-extrabold text-teal-800">KHO NGHE CEFR • ${_allMovieTitles.length} PHIM</div><h1 class="text-xl sm:text-2xl font-black text-slate-900">Luyện Nghe Qua ${_allMovieTitles.length} Phim Cắt Cảnh & KhoPhim</h1></div>`}
+          : `<div class="space-y-1"><div class="tamn-kicker text-[11px] font-extrabold text-teal-800">RẠP PHIM CEFR • ${totalStudioCount} PHIM</div><h1 class="text-xl sm:text-2xl font-black text-slate-900">Rạp Phim CEFR • ${totalStudioCount} Phim Thật</h1></div>`}
 
         ${state.listeningUploadOpen ? `
           <div class="grid md:grid-cols-2 gap-4">
@@ -461,30 +513,39 @@
               <input id="ul-link" type="url" placeholder="Link YouTube (nếu có)..." class="w-full px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)]" />
               <input id="ul-file" type="file" accept="video/*,audio/*" class="w-full text-[11px]" />
               <textarea id="ul-script" rows="2" required placeholder="Lời thoại tiếng Anh..." class="w-full p-2 rounded-xl bg-[var(--content)] border border-[var(--border)]"></textarea>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-sky-600 text-white font-extrabold cursor-pointer">🤖 Duyệt & Tạo Bài Học</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-sky-700 text-white font-extrabold cursor-pointer">🤖 Duyệt & Tạo Bài Học</button>
             </form>
           </div>` : ''}
 
-        <!-- KhoPhim Studio (16 Phim Tinh Tuyển A1->C2 + Tìm Kiếm KhoPhim Trực Tuyến) -->
+        <!-- Rạp Phim CEFR Studio (92 Phim Thật A1->C2 + Cắt 5–30p + Tìm Kiếm Trực Tuyến) -->
         <section class="travel-card p-4 space-y-3 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-sm sm:text-base font-black text-slate-900">🎥 KhoPhim CEFR Studio (${kpAll.length} Bộ Phim Kinh Điển • A1 → C2)</h2>
-              <p class="text-[11px] text-slate-600">Ưu tiên máy chủ Vietsub âm thanh gốc tiếng Anh + chép chính tả & shadowing song ngữ.</p>
+              <h2 class="text-sm sm:text-base font-black text-slate-900">🎥 Rạp Phim CEFR Studio (${totalStudioCount} Bộ Phim Thật • A1 → C2)</h2>
+              <p class="text-[11px] text-slate-600">Ưu tiên máy chủ Vietsub âm thanh gốc tiếng Anh • Cắt đoạn 5–30 phút • Dịch song ngữ trực tiếp theo video.</p>
             </div>
             <form onsubmit="if(window.searchKhophimUiV23)window.searchKhophimUiV23(event);return false;" class="flex items-center gap-1.5">
-              <input id="kp-search-inp" type="text" value="${escapeHtml(state.khophimSearchQuery || '')}" placeholder="🔍 Tìm phim KhoPhim (VD: Inception, Friends)..." class="px-3 py-1.5 rounded-xl bg-[var(--content)] border border-[var(--border)] w-56 font-medium" />
+              <input id="kp-search-inp" type="text" value="${escapeHtml(state.khophimSearchQuery || '')}" placeholder="🔍 Tìm phim tiếng Anh (VD: Inception, Friends)..." class="px-3 py-1.5 rounded-xl bg-[var(--content)] border border-[var(--border)] w-56 font-medium" />
               <button type="submit" class="px-3 py-1.5 rounded-xl bg-sky-700 text-white font-extrabold cursor-pointer">${state.khophimSearching ? 'Đang tìm…' : 'Tìm phim'}</button>
               ${Array.isArray(state.khophimSearchResults) && state.khophimSearchResults.length ? `<button type="button" onclick="state.khophimSearchResults=[];state.khophimSearchQuery='';render()" class="px-2.5 py-1.5 rounded-xl bg-slate-200 text-slate-800 font-bold cursor-pointer">↺</button>` : ''}
             </form>
           </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${[
+              ['featured', `🔥 Tuyển chọn (${kpAll.length + kpNewPicks.length})`],
+              ['new', `⭐ Phim mới thêm (${kpNewPicks.length})`],
+              ['all', `🎬 Toàn bộ (${totalStudioCount})`]
+            ].map(([k, lbl]) => `
+              <button type="button" onclick="state.kpStudioTab='${k}';render()" class="px-3 py-1 rounded-full font-extrabold cursor-pointer border ${stTab === k ? 'bg-slate-900 text-white border-transparent' : 'bg-white border-slate-300 text-slate-800'}">${lbl}</button>
+            `).join('')}
+          </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-            ${kpShown.slice(0, 16).map(km => `
+            ${kpShown.slice(0, stTab === 'all' ? 48 : 32).map(km => `
               <button type="button" onclick="if(window.openKhophimMovieLesson)window.openKhophimMovieLesson('${escapeHtml(km.id)}')"
                 class="text-left p-2.5 rounded-2xl border border-slate-200 hover:border-sky-500 bg-[var(--content)] cursor-pointer transition flex flex-col justify-between gap-1.5">
                 <div class="flex items-center justify-between gap-1">
-                  <span class="px-2 py-0.5 rounded-md bg-sky-700 text-white text-[10px] font-black">${escapeHtml(km.lv || km.cefr)}</span>
-                  <span class="text-[10px] text-slate-600 font-mono">${km.type === 'series' ? 'Series' : 'Movie'}</span>
+                  <span class="px-2 py-0.5 rounded-md ${km.uploadedPick ? 'bg-teal-700' : 'bg-sky-700'} text-white text-[10px] font-black">${escapeHtml(km.lv || km.cefr)}</span>
+                  <span class="text-[10px] text-slate-600 font-mono">${km.uploadedPick ? 'MỚI' : (km.type === 'series' ? 'Series' : 'Movie')}</span>
                 </div>
                 <div class="font-black text-[11px] text-slate-900 line-clamp-2">${escapeHtml(km.title_en || km.origin_name || km.title)}</div>
                 <div class="text-[10px] text-slate-600 line-clamp-1">${escapeHtml(km.title_vi || km.name || '')}</div>

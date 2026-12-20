@@ -2166,6 +2166,10 @@ function cleanup() {
       clearInterval(state.lsSegTimer);
       state.lsSegTimer = null;
     }
+    if (state.lsSubClockTimer) {
+      clearInterval(state.lsSubClockTimer);
+      state.lsSubClockTimer = null;
+    }
     if (state._lsAdShieldTimer) {
       clearInterval(state._lsAdShieldTimer);
       state._lsAdShieldTimer = null;
