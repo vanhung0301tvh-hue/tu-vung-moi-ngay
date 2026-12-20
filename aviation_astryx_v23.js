@@ -1101,6 +1101,151 @@
     }
   } catch (e) {}
 
+  /* === 6. Global Double-Click Instant Word Lookup & 1-Tap Save === */
+  function lookupWordQuickV23(rawWord) {
+    var w = String(rawWord || '').trim().replace(/^[^A-Za-z]+|[^A-Za-z'-]+$/g, '');
+    if (!/^[A-Za-z][A-Za-z'-]{1,28}$/.test(w)) return null;
+    var low = w.toLowerCase();
+    var stems = [low];
+    if (low.endsWith('ies') && low.length > 4) stems.push(low.slice(0, -3) + 'y');
+    if (low.endsWith('es') && low.length > 4) stems.push(low.slice(0, -2));
+    if (low.endsWith('s') && low.length > 3) stems.push(low.slice(0, -1));
+    if (low.endsWith('ed') && low.length > 4) stems.push(low.slice(0, -2), low.slice(0, -1));
+    if (low.endsWith('ing') && low.length > 5) stems.push(low.slice(0, -3), low.slice(0, -3) + 'e');
+
+    if (typeof ALL_CURRICULUM_WORDS !== 'undefined' && Array.isArray(ALL_CURRICULUM_WORDS)) {
+      for (var i = 0; i < stems.length; i++) {
+        var hit = ALL_CURRICULUM_WORDS.find(function (x) {
+          return x && String(x.word || '').toLowerCase() === stems[i];
+        });
+        if (hit) {
+          return { word: hit.word || w, ipa: hit.ipa || '', pos: hit.pos || 'vocab', meaning: hit.meaning || '' };
+        }
+      }
+    }
+    if (typeof ATLAS_TOPICS !== 'undefined' && Array.isArray(ATLAS_TOPICS)) {
+      for (var t = 0; t < ATLAS_TOPICS.length; t++) {
+        var bank = ATLAS_TOPICS[t] && ATLAS_TOPICS[t].bank;
+        if (!Array.isArray(bank)) continue;
+        for (var j = 0; j < bank.length; j++) {
+          var row = bank[j];
+          if (row && stems.indexOf(String(row[0] || '').toLowerCase()) >= 0) {
+            return { word: row[0], ipa: row[1] || '', pos: row[2] || 'vocab', meaning: row[3] || '' };
+          }
+        }
+      }
+    }
+    var fallbackMeaning = (typeof simpleEnToViTranslate === 'function') ? simpleEnToViTranslate(w) : '';
+    return {
+      word: w,
+      ipa: '',
+      pos: 'vocab',
+      meaning: (fallbackMeaning && fallbackMeaning.toLowerCase() !== low) ? fallbackMeaning : 'Bấm Nghe hoặc lưu để ôn tập trong Sổ từ'
+    };
+  }
+
+  function closeQuickDictPopupV23() {
+    var old = document.getElementById('tamn-quick-dict-pop');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
+  function saveQuickDictWordV23(word, meaning, ipa) {
+    var w = String(word || '').trim();
+    if (!w) return false;
+    if (typeof state === 'undefined' || !state.currentUser) {
+      if (typeof notify === 'function') notify('🔐 Đăng nhập để lưu từ vào Sổ từ cá nhân!');
+      if (typeof openAuth === 'function') openAuth('login');
+      return false;
+    }
+    if (!Array.isArray(state.currentUser.personalWords)) state.currentUser.personalWords = [];
+    var exists = state.currentUser.personalWords.some(function (x) {
+      return x && String(x.word || '').toLowerCase() === w.toLowerCase();
+    });
+    if (!exists) {
+      state.currentUser.personalWords.unshift({
+        word: w,
+        ipa: ipa || '',
+        pos: 'vocab',
+        meaning: meaning || 'Từ vựng đã lưu',
+        ex: '',
+        savedAt: Date.now()
+      });
+      if (typeof isAdmin === 'function' && isAdmin() && typeof saveJson === 'function') {
+        saveJson('tamn_admin_pwords_v1', state.currentUser.personalWords);
+      }
+      if (typeof saveUsers === 'function') saveUsers();
+      if (typeof saveLearningProgressNow === 'function') saveLearningProgressNow();
+    }
+    if (typeof notify === 'function') notify('⭐ Đã lưu "' + w + '" vào Sổ từ cá nhân!');
+    var btn = document.getElementById('tamn-qd-save-btn');
+    if (btn) {
+      btn.textContent = '✓ Đã lưu';
+      btn.disabled = true;
+    }
+    return true;
+  }
+
+  function openQuickDictPopupV23(rawWord, x, y) {
+    var info = lookupWordQuickV23(rawWord);
+    if (!info) return null;
+    closeQuickDictPopupV23();
+    var pop = document.createElement('div');
+    pop.id = 'tamn-quick-dict-pop';
+    pop.role = 'dialog';
+    pop.ariaLabel = 'Tra từ nhanh';
+    var px = Math.max(8, Math.min((window.innerWidth || 390) - 280, (Number(x) || 120) - 120));
+    var py = Math.max(12, Math.min((window.innerHeight || 700) - 170, (Number(y) || 120) + 14));
+    pop.style.cssText = 'position:fixed;z-index:65;width:272px;left:' + px + 'px;top:' + py + 'px;padding:12px;border-radius:16px;background:var(--color-background-popover,#ffffff);color:var(--color-text-primary,#0f172a);border:1px solid var(--color-border-emphasized,#cbd5e1);box-shadow:0 16px 36px -12px rgba(0,0,0,0.45);font-size:12px;';
+    var esc = function (s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    pop.innerHTML =
+      '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px;">' +
+        '<div style="min-width:0;">' +
+          '<div style="font-weight:900;font-size:15px;line-height:1.2;">' + esc(info.word) + (info.pos ? ' <span style="font-size:10px;opacity:0.7;font-weight:700;">(' + esc(info.pos) + ')</span>' : '') + '</div>' +
+          (info.ipa ? '<div style="font-family:monospace;font-size:11px;color:var(--color-text-accent,#0284c7);margin-top:2px;">' + esc(info.ipa) + '</div>' : '') +
+        '</div>' +
+        '<button type="button" id="tamn-qd-close-btn" aria-label="Đóng" style="border:0;background:transparent;color:inherit;font-weight:900;cursor:pointer;padding:2px 6px;border-radius:8px;">✕</button>' +
+      '</div>' +
+      '<div style="font-weight:600;line-height:1.45;margin-bottom:10px;opacity:0.92;">' + esc(info.meaning) + '</div>' +
+      '<div style="display:flex;gap:8px;">' +
+        '<button type="button" id="tamn-qd-speak-btn" style="flex:1;padding:7px 10px;border-radius:10px;border:1px solid var(--color-border-emphasized,#cbd5e1);background:var(--content,#f1f5f9);color:var(--color-text-primary,#0f172a);font-weight:800;cursor:pointer;font-size:11px;">🔊 Nghe</button>' +
+        '<button type="button" id="tamn-qd-save-btn" style="flex:1;padding:7px 10px;border-radius:10px;border:0;background:#0f766e;color:#ffffff;font-weight:800;cursor:pointer;font-size:11px;">⭐ Lưu Sổ Từ</button>' +
+      '</div>';
+    document.body.appendChild(pop);
+    document.getElementById('tamn-qd-close-btn').onclick = closeQuickDictPopupV23;
+    document.getElementById('tamn-qd-speak-btn').onclick = function () {
+      if (typeof speak === 'function') speak(info.word, 'en-US', 0.9);
+    };
+    document.getElementById('tamn-qd-save-btn').onclick = function () {
+      saveQuickDictWordV23(info.word, info.meaning, info.ipa);
+    };
+    return info;
+  }
+
+  window.lookupWordQuickV23 = lookupWordQuickV23;
+  window.openQuickDictPopupV23 = openQuickDictPopupV23;
+  window.saveQuickDictWordV23 = saveQuickDictWordV23;
+
+  if (!window._tamnQuickDictBound) {
+    window._tamnQuickDictBound = true;
+    document.addEventListener('dblclick', function (e) {
+      var vw = document.getElementById('view');
+      if (!vw || !vw.contains(e.target)) return;
+      if (typeof state !== 'undefined' && state.nav === 'reading') return;
+      var t = e.target;
+      if (t && (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].indexOf(t.tagName) >= 0 || t.isContentEditable)) return;
+      var sel = (window.getSelection && String(window.getSelection().toString() || '').trim()) || '';
+      if (!sel || /\s/.test(sel)) return;
+      openQuickDictPopupV23(sel, e.clientX, e.clientY);
+    });
+    document.addEventListener('click', function (e) {
+      var pop = document.getElementById('tamn-quick-dict-pop');
+      if (pop && !pop.contains(e.target)) closeQuickDictPopupV23();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeQuickDictPopupV23();
+    });
+  }
+
   /* Bubble-phase Escape closes mobile drawer safely without touching session_integrity_v20.js capture hooks */
   document.addEventListener('keydown', function (e) {
     if (window.isImeKeyEvent(e)) return;

@@ -1405,7 +1405,7 @@
         <div class="space-y-3 pt-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-base sm:text-xl font-black text-slate-900">🕹️ Kho 24 Game Giải Trí Học Từ Vựng HD (${preview.batch.length} từ / ván — đúng hết kết thúc ngay!)</h2>
+              <h1 class="text-base sm:text-xl font-black text-slate-900">🕹️ Kho 24 Game Giải Trí Học Từ Vựng HD (${preview.batch.length} từ / ván — đúng hết kết thúc ngay!)</h1>
               <p class="text-xs text-slate-500">Mọi trò chơi bên dưới đều lấy đúng <strong>${preview.batch.length} từ</strong> theo bộ lọc & thứ tự bạn chọn ở trên và tự kết thúc khi bạn chinh phục đủ!</p>
             </div>
             <input type="text" value="${escapeHtml(state.gmHubSearch || '')}" oninput="state.gmHubSearch=this.value;render()" placeholder="🔍 Tìm trò chơi..." class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold w-full sm:w-56" />

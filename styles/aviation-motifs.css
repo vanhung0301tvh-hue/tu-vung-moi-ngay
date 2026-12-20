@@ -1203,6 +1203,14 @@
     .tamn-shell-main { padding-block-end: 132px; }
   }
 
+  @media (max-width: 767px), (pointer: coarse) {
+    select,
+    textarea,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]) {
+      font-size: 16px !important;
+    }
+  }
+
   /* === 12. Reduced Motion Guarantees === */
   @media (prefers-reduced-motion: reduce) {
     .tamn-sky-layer--clouds-far,

@@ -7760,10 +7760,10 @@ function renderMusic(v) {
           <div class="flex items-center gap-2.5">
             <span class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-base">🎵</span>
             <div>
-              <div class="font-black text-sm sm:text-base tracking-tight flex flex-wrap items-center gap-2">
+              <h1 class="font-black text-sm sm:text-base tracking-tight flex flex-wrap items-center gap-2">
                 <span>Trạm Âm Nhạc Học Tập</span>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black">✓ PHÁT TRỌN BÀI</span>
-              </div>
+              </h1>
               <div class="text-[11px] text-emerald-100">Full MP3 • Radio 24/7 • MV trọn bài • Chạy nền xuyên suốt khi học</div>
             </div>
           </div>
@@ -7812,6 +7812,7 @@ function renderMusic(v) {
             <div class="flex flex-wrap justify-between items-center gap-4">
               <div class="flex items-center gap-4 min-w-0">
                 <img src="${cur.thumb || 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=300&q=80'}" alt=""
+                  onerror="this.onerror=null;this.src='data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%22120%22%3E%3Crect width=%22120%22 height=%22120%22 fill=%22%230b192c%22/%3E%3Ctext x=%2250%25%22 y=%2258%25%22 text-anchor=%22middle%22 font-size=%2244%22%3E%F0%9F%8E%B5%3C/text%3E%3C/svg%3E'"
                   class="w-16 h-16 sm:w-24 sm:h-24 rounded-2xl object-cover border border-emerald-300/60 shadow-xl shrink-0" />
                 <div class="space-y-1 min-w-0">
                   <div class="flex flex-wrap items-center gap-1.5">
@@ -7913,7 +7914,7 @@ function renderMusic(v) {
                 return `
                   <div class="p-2.5 rounded-2xl border flex items-center justify-between gap-2.5 transition ${isPlayingThis ? 'bg-teal-50 border-teal-500 shadow-sm' : 'bg-[var(--content)] border-[var(--border)] hover:border-teal-400'}">
                     <div onclick="musicPlaySearchResult(${ri})" class="cursor-pointer flex items-center gap-3 flex-1 min-w-0">
-                      <img src="${r.thumb || 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=200&q=80'}" alt="" class="w-14 h-11 rounded-xl object-cover bg-slate-200 shrink-0" />
+                      <img src="${r.thumb || 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=200&q=80'}" onerror="this.onerror=null;this.src='data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%22120%22%3E%3Crect width=%22120%22 height=%22120%22 fill=%22%230b192c%22/%3E%3Ctext x=%2250%25%22 y=%2258%25%22 text-anchor=%22middle%22 font-size=%2244%22%3E%F0%9F%8E%B5%3C/text%3E%3C/svg%3E'" alt="" class="w-14 h-11 rounded-xl object-cover bg-slate-200 shrink-0" />
                       <div class="min-w-0 space-y-0.5">
                         <div class="font-extrabold text-xs text-slate-900 truncate">${isPlayingThis ? '🔊 ' : ''}${escapeHtml(r.title)}</div>
                         <div class="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500">
@@ -7946,7 +7947,7 @@ function renderMusic(v) {
               return `
                 <div class="p-2.5 rounded-2xl border flex items-center justify-between gap-2 ${active ? 'bg-emerald-50 border-emerald-500' : 'bg-[var(--content)] border-[var(--border)] hover:border-teal-400'}">
                   <div onclick="musicPlayIndex(${realIdx})" class="cursor-pointer flex items-center gap-2.5 flex-1 min-w-0">
-                    <img src="${thumbUrl}" alt="" class="w-12 h-10 rounded-xl object-cover bg-slate-200 shrink-0" />
+                    <img src="${thumbUrl}" onerror="this.onerror=null;this.src='data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%22120%22%3E%3Crect width=%22120%22 height=%22120%22 fill=%22%230b192c%22/%3E%3Ctext x=%2250%25%22 y=%2258%25%22 text-anchor=%22middle%22 font-size=%2244%22%3E%F0%9F%8E%B5%3C/text%3E%3C/svg%3E'" alt="" class="w-12 h-10 rounded-xl object-cover bg-slate-200 shrink-0" />
                     <div class="min-w-0">
                       <div class="font-bold text-xs truncate ${active ? 'text-emerald-800' : ''}">${active ? '🔊 ' : ''}${escapeHtml(t.title)}</div>
                       <div class="text-[10px] text-[var(--muted-foreground)] truncate">${escapeHtml(t.artist)} • ${escapeHtml(t.duration || 'Audio')}</div>
@@ -9120,7 +9121,7 @@ window.renderAddHomeScreenCardV19 = function (compact = false) {
         <div class="min-w-0 space-y-0.5">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="px-2 py-0.5 rounded-full bg-teal-700 text-white text-[10px] font-black uppercase">📲 Ứng dụng Màn hình chính</span>
-            <span class="text-[10px] font-extrabold text-sky-800">Android • iPhone • Cốc Cốc • Máy tính</span>
+            <span class="text-[10px] font-extrabold text-sky-800">Android • iPhone • Máy tính</span>
           </div>
           <div class="font-black text-sm sm:text-base text-slate-900 truncate">Thêm "Tiếng Anh Mỗi Ngày" vào Màn Hình Chính</div>
           <p class="text-xs text-slate-600 leading-snug">Mở nhanh 1 chạm toàn màn hình như App thật, giữ nguyên tài khoản & đồng bộ ảnh đại diện trên mọi thiết bị.</p>

@@ -651,6 +651,123 @@
   };
 
   // ===========================================================================
+  // DAILY QUESTS ENGINE V23 (3 AUTO-TRACKED QUESTS + COIN REWARDS + STREAK)
+  // ===========================================================================
+  const DQ_STORAGE_KEY_V23 = 'tamn_daily_quests_v23';
+
+  function getTodayLocalKeyV23() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function getStartOfDayMsV23() {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+
+  function getDailyQuestCountsRawV23() {
+    const u = state.currentUser || {};
+    const personalWordsCount = Array.isArray(u.personalWords) ? u.personalWords.length : 0;
+    const exercisesDone = Number(u.exercisesDone || 0);
+    const ci = state.completedItems || {};
+    const skillTotal =
+      Object.keys(ci.listening || {}).length +
+      Object.keys(ci.speaking || {}).length +
+      Object.keys(ci.reading || {}).length +
+      Object.keys(ci.writing || {}).length +
+      Object.keys(state.exAttemptsMap || {}).length;
+    return { personalWordsCount, exercisesDone, skillTotal };
+  }
+
+  function loadDailyQuestStoreV23() {
+    const today = getTodayLocalKeyV23();
+    const raw = getDailyQuestCountsRawV23();
+    let store = null;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(DQ_STORAGE_KEY_V23) || 'null');
+      if (parsed && parsed.date === today) store = parsed;
+    } catch {}
+    if (!store) {
+      store = {
+        date: today,
+        baseWords: raw.personalWordsCount,
+        baseDone: raw.exercisesDone,
+        baseStudy: raw.skillTotal,
+        claimed: {}
+      };
+      try { localStorage.setItem(DQ_STORAGE_KEY_V23, JSON.stringify(store)); } catch {}
+    }
+    if (!store.claimed || typeof store.claimed !== 'object') store.claimed = {};
+    return store;
+  }
+
+  function saveDailyQuestStoreV23(store) {
+    try { localStorage.setItem(DQ_STORAGE_KEY_V23, JSON.stringify(store)); } catch {}
+  }
+
+  window.getDailyQuestsV23 = function () {
+    const store = loadDailyQuestStoreV23();
+    const raw = getDailyQuestCountsRawV23();
+    const startOfDay = getStartOfDayMsV23();
+
+    const srsToday = Object.values(state.gmSrsCards || {}).filter(c => c && Number(c.lastReviewedAt || 0) >= startOfDay).length;
+    const wordsDelta = Math.max(0, raw.personalWordsCount - Number(store.baseWords || 0));
+    const vocabProgress = wordsDelta + srsToday;
+
+    const gamesToday = (Array.isArray(state.gmMatchHistory) ? state.gmMatchHistory : []).filter(h => h && Number(h.ts || 0) >= startOfDay).length;
+    const doneDelta = Math.max(0, raw.exercisesDone - Number(store.baseDone || 0));
+    const gameProgress = gamesToday + doneDelta;
+
+    const skillProgress = Math.max(0, raw.skillTotal - Number(store.baseStudy || 0));
+
+    const defs = [
+      { id: 'q_vocab', icon: '📚', title: 'Học / Lưu 3 từ vựng', desc: 'Lưu từ mới hoặc ôn SRS hôm nay', target: 3, progress: vocabProgress, reward: 25, nav: 'vocab', goLabel: 'Học từ' },
+      { id: 'q_game', icon: '🕹️', title: 'Hoàn thành 1 ván Game / SRS', desc: 'Chơi 1 ván Arcade hoặc bài luyện', target: 1, progress: gameProgress, reward: 30, nav: 'games', goLabel: 'Chơi ngay' },
+      { id: 'q_skill', icon: '🎬', title: 'Nghe phim / Nói AI / Thi thử', desc: 'Hoàn thành 1 bài kỹ năng hoặc đề thi', target: 1, progress: skillProgress, reward: 35, nav: 'listening', goLabel: 'Vào học' }
+    ];
+
+    return defs.map(q => {
+      const clamped = Math.min(q.target, Math.max(0, q.progress));
+      const claimed = !!store.claimed[q.id];
+      const done = q.progress >= q.target;
+      return { ...q, clamped, pct: Math.round((clamped / q.target) * 100), done, claimed };
+    });
+  };
+
+  window.claimDailyQuestV23 = function (qId) {
+    if (!state.currentUser) {
+      if (typeof openAuth === 'function') openAuth('login');
+      if (typeof notify === 'function') notify('🔐 Vui lòng đăng nhập để nhận thưởng nhiệm vụ!');
+      return false;
+    }
+    const quests = window.getDailyQuestsV23();
+    const q = quests.find(x => x.id === qId);
+    if (!q || !q.done || q.claimed) return false;
+
+    const store = loadDailyQuestStoreV23();
+    store.claimed[qId] = true;
+    saveDailyQuestStoreV23(store);
+
+    const u = state.currentUser;
+    if (typeof isAdmin !== 'function' || !isAdmin()) {
+      u.coins = Number(u.coins || 0) + Number(q.reward || 0);
+    }
+    u.streak = Math.max(1, Number(u.streak || 0));
+
+    if (typeof saveUsers === 'function') saveUsers();
+    if (typeof saveLearningProgressNow === 'function') saveLearningProgressNow();
+    if (typeof syncChromeUi === 'function') syncChromeUi();
+    if (typeof triggerStreakFx === 'function') triggerStreakFx();
+    if (typeof notify === 'function') notify(`🎉 Đã nhận +${q.reward} Xu từ "${q.title}"!`);
+    if (typeof render === 'function') render();
+    return true;
+  };
+
+  // ===========================================================================
   // REDESIGNED HOME DASHBOARD V13 (BENTO HERO + 5 READING MASCOTS + 24 GAMES)
   // ===========================================================================
   window.renderHomeV13 = function (v) {
@@ -707,11 +824,50 @@
       ? window.TamnAviation.travelRibbonHtml()
       : '';
 
+    const dailyQuests = window.getDailyQuestsV23();
+    const dqClaimedCount = dailyQuests.filter(q => q.claimed).length;
+    const dailyQuestsHtml = `
+      <section id="home-daily-quests" class="space-y-3" aria-label="Nhiệm vụ mỗi ngày">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base sm:text-lg font-black text-slate-900">🎯 Nhiệm Vụ Mỗi Ngày</h2>
+          <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-extrabold">${dqClaimedCount}/${dailyQuests.length} đã nhận • +90 🪙/ngày</span>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-3">
+          ${dailyQuests.map(q => `
+            <div data-quest-id="${q.id}" class="bg-white rounded-3xl border ${q.claimed ? 'border-emerald-300' : q.done ? 'border-teal-500' : 'border-slate-200'} p-4 shadow-sm flex flex-col justify-between gap-3">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xl" aria-hidden="true">${q.icon}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-extrabold">+${q.reward} 🪙</span>
+                </div>
+                <div class="font-black text-sm text-slate-900 leading-snug">${q.title}</div>
+                <div class="text-xs text-slate-600">${q.desc}</div>
+              </div>
+              <div class="space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                  <span>Tiến độ</span>
+                  <span>${q.clamped}/${q.target}</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full ${q.claimed || q.done ? 'bg-emerald-600' : 'bg-teal-600'} transition-all" style="width:${q.pct}%"></div>
+                </div>
+                ${q.claimed
+                  ? `<div class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-extrabold flex items-center justify-center">✓ Đã nhận</div>`
+                  : q.done
+                    ? `<button type="button" onclick="claimDailyQuestV23('${q.id}')" class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold cursor-pointer transition">🎁 Nhận +${q.reward} 🪙</button>`
+                    : `<button type="button" onclick="go('${q.nav}')" class="w-full min-h-[40px] px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer transition">${q.goLabel} →</button>`}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>`;
+
     v.innerHTML = `
       <div class="space-y-6">
         ${typeof renderAddHomeScreenCardV19 === 'function' ? renderAddHomeScreenCardV19(false) : ''}
         ${heroHtml}
         ${ribbonHtml}
+        ${dailyQuestsHtml}
 
         <!-- 5 READING MASCOT QUICK HUBS -->
         <section class="space-y-3">
