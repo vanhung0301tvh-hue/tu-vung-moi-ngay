@@ -699,22 +699,26 @@ function safeFbKey(key) {
 
 function updateCloudPillUi() {
   const pill = document.getElementById('top-cloud-pill');
-  if (!pill) return;
+  const dPill = document.getElementById('drawer-cloud-pill');
+  let topCls = 'hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-[10px] sm:text-[11px] font-bold cursor-pointer transition';
+  let topHtml = '<span>⚠️</span><span class="sm:hidden">Cục bộ</span><span class="hidden sm:inline">Chưa liên kết Cloud</span>';
+  let dText = '⚠️ Cục bộ';
   if (!isCloudEnabled()) {
-    pill.className = 'inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-[10px] sm:text-[11px] font-bold cursor-pointer transition';
-    pill.innerHTML = '<span>⚠️</span><span class="sm:hidden">Cục bộ</span><span class="hidden sm:inline">Chưa liên kết Cloud</span>';
-    return;
-  }
-  if (state.cloud.status === 'connected') {
-    pill.className = 'inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10px] sm:text-[11px] font-bold cursor-pointer transition';
-    pill.innerHTML = `<span>🟢</span><span class="sm:hidden">Cloud (${state.users.length})</span><span class="hidden sm:inline">Cloud Tự Động (${state.users.length} TK)</span>`;
+    /* default */
+  } else if (state.cloud.status === 'connected') {
+    topCls = 'hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10px] sm:text-[11px] font-bold cursor-pointer transition';
+    topHtml = `<span>🟢</span><span class="sm:hidden">Cloud (${state.users.length})</span><span class="hidden sm:inline">Cloud Tự Động (${state.users.length} TK)</span>`;
+    dText = `🟢 Cloud (${state.users.length})`;
   } else if (state.cloud.status === 'syncing') {
-    pill.className = 'inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-300 text-sky-800 text-[10px] sm:text-[11px] font-bold cursor-pointer transition';
-    pill.innerHTML = '<span>🔄</span><span class="hidden sm:inline">Đang đồng bộ...</span>';
+    topCls = 'hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-300 text-sky-800 text-[10px] sm:text-[11px] font-bold cursor-pointer transition';
+    topHtml = '<span>🔄</span><span class="hidden sm:inline">Đang đồng bộ...</span>';
+    dText = '🔄 Đang đồng bộ...';
   } else {
-    pill.className = 'inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-[10px] sm:text-[11px] font-bold cursor-pointer transition';
-    pill.innerHTML = '<span>☁️</span><span class="sm:hidden">Thử lại</span><span class="hidden sm:inline">Bấm đồng bộ lại</span>';
+    topHtml = '<span>☁️</span><span class="sm:hidden">Thử lại</span><span class="hidden sm:inline">Bấm đồng bộ lại</span>';
+    dText = '☁️ Thử đồng bộ';
   }
+  if (pill) { pill.className = topCls; pill.innerHTML = topHtml; }
+  if (dPill) { dPill.textContent = dText; }
 }
 
 function onCloudPillClick() {
@@ -2060,7 +2064,7 @@ function notify(msg) {
   t.textContent = msg;
   t.classList.remove('hidden');
   clearTimeout(t._tm);
-  t._tm = setTimeout(() => t.classList.add('hidden'), 4200);
+  t._tm = setTimeout(() => t.classList.add('hidden'), 3000);
 }
 function copyText(txt, msg = 'Đã sao chép') {
   if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).catch(() => {});
@@ -2216,6 +2220,8 @@ function syncChromeUi() {
     topPlan.textContent = 'Tạo acc ngay';
     drawerId.textContent = 'Chưa đăng nhập';
   }
+  const dPlan = document.getElementById('drawer-user-plan');
+  if (dPlan && topPlan) dPlan.textContent = topPlan.textContent;
 
   if (admGroup) {
     if (isAdmin()) {

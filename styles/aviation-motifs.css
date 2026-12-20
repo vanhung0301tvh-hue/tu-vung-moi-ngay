@@ -898,18 +898,19 @@
   .tamn-hub {
     position: fixed;
     z-index: 54;
-    inset-inline-end: 16px;
-    inset-block-end: 136px;
-    --hs: 48px;
+    inset-inline-end: 10px;
+    inset-block-end: 114px;
+    --hs: 40px;
     inline-size: var(--hs);
     block-size: var(--hs);
-    --r1: 104px;
-    --r2: 186px;
+    --r1: 88px;
+    --r2: 156px;
   }
   @media (min-width: 768px) {
     .tamn-hub {
       inset-inline-end: 18px;
       inset-block-end: 84px;
+      --hs: 48px;
       --r1: 118px;
       --r2: 206px;
     }
@@ -940,12 +941,15 @@
     color: var(--tamn-vua-on, #FFFFFF);
     display: grid;
     place-items: center;
-    font-size: 20px;
+    font-size: 16px;
     font-weight: 900;
     cursor: pointer;
     border: 0;
-    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 5px 0 var(--tamn-vua-edge, #0369A1), 0 16px 26px -8px rgba(2, 132, 199, .55);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 4px 0 var(--tamn-vua-edge, #0369A1), 0 12px 20px -8px rgba(2, 132, 199, .55);
     transition: transform .25s cubic-bezier(.16, 1, .3, 1), box-shadow .15s;
+  }
+  @media (min-width: 768px) {
+    .tamn-hub-main { font-size: 20px; }
   }
   .tamn-hub-main:hover { transform: translateY(-2px) scale(1.05); }
   .tamn-hub-main:active { transform: translateY(4px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), 0 1px 0 var(--tamn-vua-edge, #0369A1); }
@@ -1004,8 +1008,8 @@
   .tamn-dock {
     position: fixed;
     z-index: 53;
-    inset-inline-start: 12px;
-    inset-block-end: 136px;
+    inset-inline-start: 10px;
+    inset-block-end: 66px;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1175,6 +1179,29 @@
   .tamn-medal-badge[data-grade="A"] { background: #38bdf8; color: #0f172a; }
   .tamn-medal-badge[data-grade="B"] { background: #10b981; color: #052e16; }
   .tamn-medal-badge[data-grade="C"] { background: #e2e8f0; color: #0f172a; }
+
+  /* === 11C. Mobile Polish (360-430px) === */
+  .tamn-no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tamn-no-scrollbar::-webkit-scrollbar { display: none; }
+
+  @media (max-width: 639px) {
+    html, body { overflow-x: clip; }
+    #top-cloud-pill, #top-user-plan { display: none !important; }
+    #top-auth-btn { max-inline-size: 132px; padding-inline: 5px 10px; }
+    #top-user-name {
+      max-inline-size: 78px;
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #top-user-name > span > span:not(:first-child) { display: none !important; }
+    .tamn-shell-main { padding-block-end: 132px; }
+  }
 
   /* === 12. Reduced Motion Guarantees === */
   @media (prefers-reduced-motion: reduce) {

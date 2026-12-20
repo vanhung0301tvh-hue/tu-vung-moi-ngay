@@ -874,43 +874,43 @@
     v.innerHTML = `
       <div class="space-y-5 max-w-6xl mx-auto">
         <!-- Header Trung Tâm Thi Thử Quốc Tế -->
-        <div class="rounded-3xl p-5 sm:p-7 text-white shadow-xl relative overflow-hidden" style="background-color:#064e3b;background:linear-gradient(135deg,#064e3b 0%,#0f766e 50%,#0369a1 100%);">
+        <div class="rounded-3xl p-4 sm:p-7 text-white shadow-xl relative overflow-hidden" style="background-color:#064e3b;background:linear-gradient(135deg,#064e3b 0%,#0f766e 50%,#0369a1 100%);">
           ${window.TamnAviation ? `<div class="tamn-sky-header__art pointer-events-none opacity-25" aria-hidden="true">${window.TamnAviation.cloudSvg('cluster', 'tamn-header-cloud')}${window.TamnAviation.planeSvg('cruising', 'tamn-header-plane')}</div>` : ''}
-          <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
+          <div class="relative z-10 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
             <div class="space-y-1.5 max-w-2xl">
               <div class="tamn-kicker text-[11px] font-extrabold text-amber-200">🎓 TRUNG TÂM THI THỬ QUỐC TẾ • 100% TIẾNG ANH</div>
-              <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Trung Tâm Thi Thử Quốc Tế</h1>
+              <h1 class="text-xl sm:text-3xl font-black tracking-tight">Trung Tâm Thi Thử Quốc Tế</h1>
               <p class="text-xs sm:text-sm text-teal-50/90">Chọn bộ đề <strong>IELTS Academic/General, Digital SAT (Reading &amp; Writing), TOEIC ETS/YBM, THPT Tiếng Anh</strong> — chọn chế độ <strong>Exam</strong> (thi thật) hoặc <strong>Practice</strong> (chọn Part &amp; xem đáp án ngay).</p>
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black">100% TIẾNG ANH • KHÔNG TRÙNG LẶP</span>
               </div>
             </div>
             <div class="grid grid-cols-2 gap-2.5 text-center shrink-0">
-              <div class="rounded-2xl bg-slate-950/35 border border-white/20 px-4 py-2.5">
+              <div class="rounded-2xl bg-slate-950/35 border border-white/20 px-3 py-2 sm:px-4 sm:py-2.5">
                 <div class="text-xl font-black text-amber-300">${all.length}</div>
                 <div class="text-[10px] text-teal-100 font-bold">Đề Tiếng Anh</div>
               </div>
-              <div class="rounded-2xl bg-slate-950/35 border border-white/20 px-4 py-2.5">
+              <div class="rounded-2xl bg-slate-950/35 border border-white/20 px-3 py-2 sm:px-4 sm:py-2.5">
                 <div class="text-xl font-black text-emerald-300">${completedCount}</div>
                 <div class="text-[10px] text-teal-100 font-bold">Đề đã làm</div>
               </div>
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/15">
+          <div class="flex flex-nowrap sm:flex-wrap gap-2 mt-4 pt-4 border-t border-white/15 overflow-x-auto pb-1 tamn-no-scrollbar">
             ${progTabs.map(p => `
               <button type="button" onclick="state.exProgram='${p.id}';render()"
-                class="px-3.5 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition ${state.exProgram === p.id ? 'bg-amber-400 text-slate-950 shadow' : 'bg-white/12 text-white hover:bg-white/22'}">${p.label}</button>
+                class="shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition ${state.exProgram === p.id ? 'bg-amber-400 text-slate-950 shadow' : 'bg-white/15 border border-white/25 text-white hover:bg-white/25'}">${p.label}</button>
             `).join('')}
           </div>
         </div>
 
         <!-- Skill Filter & Search Bar -->
-        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap gap-1.5">
+        <div class="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+          <div class="flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto pb-1 tamn-no-scrollbar max-w-full">
             ${skillTabs.map(sk => `
               <button type="button" onclick="state.exSkill='${sk.id}';render()"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border ${state.exSkill === sk.id ? 'bg-slate-900 text-white border-transparent' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'}">${sk.label}</button>
+                class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border ${state.exSkill === sk.id ? 'bg-slate-900 text-white border-transparent' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'}">${sk.label}</button>
             `).join('')}
           </div>
           <input id="ex-hub-search" type="text" value="${escapeHtml(state.exQuery)}" oninput="state.exQuery=this.value;render()"
@@ -931,7 +931,7 @@
               return `
                 <div class="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
                   <button type="button" onclick="toggleExamColFolderV19(${jsStrAttr(colName)}, ${!isOpen})"
-                    class="w-full px-5 py-3.5 bg-slate-50/90 hover:bg-slate-100/80 border-b border-slate-200/80 flex items-center justify-between gap-2 text-left cursor-pointer">
+                    class="w-full px-5 py-3.5 bg-slate-50 hover:bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2 text-left cursor-pointer">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <span class="w-8 h-8 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center font-black text-sm shrink-0">📁</span>
                       <div class="min-w-0">

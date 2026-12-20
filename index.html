@@ -308,7 +308,7 @@
     <header class="astryx-top-nav sticky top-0 z-30 border-b border-[var(--border)] px-3 sm:px-6 py-2">
       <div class="w-full max-w-[1440px] mx-auto flex items-center justify-between gap-2 sm:gap-3 min-w-0">
         <!-- Left: Mobile Drawer Trigger + Brand + SVG Plane+Cloud Flight Crest -->
-        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
           <button id="menu-toggle-btn" type="button" onclick="toggleDrawer()" aria-label="Mở menu điều hướng"
             class="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[var(--content)] hover:bg-[var(--color-overlay-hover)] border border-[var(--border)] flex flex-col items-center justify-center gap-1.5 cursor-pointer transition shrink-0">
             <span class="w-4 sm:w-5 h-0.5 rounded-full" style="background:var(--color-text-primary);"></span>
@@ -316,11 +316,11 @@
             <span class="w-4 sm:w-5 h-0.5 rounded-full" style="background:var(--color-text-primary);"></span>
           </button>
 
-          <button type="button" onclick="go('home')" class="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer min-w-0">
+          <button type="button" onclick="go('home')" class="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer shrink-0">
             <div id="brand-logo-slot" class="w-8 h-8 sm:w-10 sm:h-10 shrink-0"></div>
             <div class="min-w-0">
               <div class="font-bold text-xs sm:text-base tracking-tight text-primary truncate flex items-center gap-1.5" style="font-family:var(--font-family-heading);">
-                <span class="sm:hidden">TAMN</span>
+                <span class="hidden min-[420px]:inline sm:hidden">TAMN</span>
                 <span class="hidden sm:inline truncate">Tiếng Anh Mỗi Ngày</span>
                 <span class="hidden sm:inline-flex tamn-flight-crest" aria-label="Chuyến bay VN-01">
                   <svg viewBox="0 0 24 20" fill="none" aria-hidden="true">
@@ -346,14 +346,14 @@
         </div>
 
         <!-- Right: Hydrogen AI + Cloud + Cam/Mic + Music + Theme Switcher + Account -->
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
           <button id="top-hydrogen-pill" type="button" onclick="openHydrogenAiConfigModal()" title="Cấu hình Google Gemini 4 Hydrogen AI (tự động dự phòng Offline AI)"
             class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-amber-400/60 text-amber-300 text-[10px] sm:text-[11px] font-bold cursor-pointer transition">
             <span>⚡</span><span>Hydrogen AI</span>
           </button>
 
           <button id="top-cloud-pill" type="button" onclick="onCloudPillClick()" title="Trạng thái đồng bộ đám mây Laptop ↔ Điện thoại"
-            class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border text-[10px] sm:text-[11px] font-bold cursor-pointer transition"
+            class="hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border text-[10px] sm:text-[11px] font-bold cursor-pointer transition"
             style="background:var(--color-success-muted);border-color:var(--color-border-success);color:var(--color-text-success);">
             <span>🟢</span><span>Cloud</span>
           </button>
@@ -378,11 +378,11 @@
           </button>
 
           <button id="top-auth-btn" type="button" onclick="openAccountOrAuth()"
-            class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[var(--content)] border border-[var(--border)] hover:border-[var(--color-accent)] cursor-pointer transition">
+            class="flex items-center gap-1.5 sm:gap-2 pl-1 pr-2.5 sm:pl-1.5 sm:pr-3 py-1 rounded-full bg-[var(--content)] border border-[var(--border)] hover:border-[var(--color-accent)] cursor-pointer transition min-w-0">
             <div id="top-avatar" class="w-7 h-7 rounded-full bg-[var(--primary)] text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0">?</div>
-            <div class="text-left leading-tight">
+            <div class="text-left leading-tight min-w-0">
               <div id="top-user-name" class="text-[11px] sm:text-xs font-bold text-primary max-w-20 sm:max-w-28 truncate">Đăng nhập</div>
-              <div id="top-user-plan" class="text-[10px] text-[var(--muted-foreground)] truncate">Tạo tài khoản</div>
+              <div id="top-user-plan" class="hidden sm:block text-[10px] text-[var(--muted-foreground)] truncate">Tạo tài khoản</div>
             </div>
           </button>
         </div>
@@ -537,6 +537,11 @@
           </div>
         </nav>
 
+        <div id="drawer-mobile-status" class="sm:hidden px-3 py-2 border-t border-[var(--border)] bg-[var(--content)] flex items-center justify-between gap-2 text-[11px]">
+          <button id="drawer-cloud-pill" type="button" onclick="closeDrawer();onCloudPillClick()" class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold cursor-pointer shrink-0">🟢 Cloud</button>
+          <span id="drawer-user-plan" class="font-bold text-[var(--color-text-secondary)] truncate">Tạo acc ngay</span>
+        </div>
+
         <div id="drawer-footer-full" class="p-3 border-t border-[var(--border)] bg-[var(--content)] text-[11px] text-[var(--muted-foreground)] flex items-center justify-between">
           <span>🔊 Âm phím: <strong id="drawer-snd-lbl">Bật</strong></span>
           <button type="button" onclick="closeDrawer();openAuth('register')" class="font-bold cursor-pointer" style="color:var(--color-text-accent);">🔐 Tài khoản</button>
@@ -545,7 +550,7 @@
 
       <!-- Main Content Area -->
       <main class="tamn-shell-main max-w-7xl mx-auto px-4 sm:px-6 py-5 pb-24">
-        <div id="toast" class="hidden fixed top-16 right-4 z-50 max-w-sm px-4 py-3 rounded-container shadow-high border border-[var(--color-border-emphasized)] text-xs font-semibold" style="background:var(--color-background-inverted);color:var(--color-background-surface);"></div>
+        <div id="toast" onclick="this.classList.add('hidden')" class="hidden fixed left-3 right-14 bottom-20 sm:bottom-auto sm:top-16 sm:left-auto sm:right-4 z-50 max-w-sm sm:mx-0 px-3.5 py-2.5 rounded-container shadow-high border border-[var(--color-border-emphasized)] text-xs font-semibold cursor-pointer" style="background:var(--color-background-popover);color:var(--color-text-primary);box-shadow:inset 3px 0 0 var(--color-accent),var(--shadow-high);"></div>
         <div id="view"></div>
       </main>
     </div>
@@ -592,7 +597,7 @@
     class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-[2px]"></div>
 
   <!-- Cute Floating Hippo-in-Cow-Costume AI Mascot Chatbox -->
-  <div class="fixed right-3 sm:right-4 bottom-20 md:bottom-4 z-40 flex flex-col items-end gap-2.5">
+  <div id="tamn-hippo-fab-wrap" class="fixed right-2.5 sm:right-4 bottom-[66px] md:bottom-4 z-40 flex flex-col items-end gap-2">
     <div id="hippo-chat-box" class="hidden chat-pop w-80 sm:w-96 bg-[var(--card)] border border-[var(--color-border-emphasized)] rounded-container shadow-high overflow-hidden flex flex-col" style="max-height:72vh;">
       <div class="px-4 py-3 flex items-center justify-between gap-2" data-astryx-media="dark" style="background:var(--tamn-hero-sky-bg);">
         <div class="flex items-center gap-2.5">
@@ -619,9 +624,9 @@
       </form>
     </div>
 
-    <button type="button" onclick="toggleHippoChat()" title="Chat với Linh vật Hà Mã Bò Sữa AI"
-      class="mascot-bob group flex items-center gap-2 p-1.5 sm:pl-2 sm:pr-3.5 sm:py-1.5 rounded-full bg-[var(--card)] border border-[var(--color-border-emphasized)] shadow-high hover:scale-105 transition cursor-pointer">
-      <div id="floating-mascot-slot" class="w-10 h-10 sm:w-11 sm:h-11 shrink-0"></div>
+    <button id="tamn-hippo-fab-btn" type="button" onclick="toggleHippoChat()" title="Chat với Linh vật Hà Mã Bò Sữa AI"
+      class="mascot-bob group flex items-center gap-2 w-10 h-10 p-0.5 justify-center sm:w-auto sm:h-auto sm:pl-2 sm:pr-3.5 sm:py-1.5 rounded-full bg-[var(--card)] border border-[var(--color-border-emphasized)] shadow-high hover:scale-105 transition cursor-pointer">
+      <div id="floating-mascot-slot" class="w-8 h-8 sm:w-11 sm:h-11 shrink-0"></div>
       <div class="hidden sm:block text-left leading-tight">
         <span class="block text-xs font-bold" style="color:var(--color-text-accent);">Hỏi Hà Mã AI</span>
         <span class="block text-[10px]" style="color:var(--color-text-secondary);">Hỗ trợ học ngay ✨</span>
