@@ -77,6 +77,8 @@ const PRECACHE_ASSETS = [
   './games_vocab_srs_v21.js?v=23.0',
   './games_arcade_v13.js?v=23.0',
   './lounge_video_v21.js?v=23.0',
+  './courses_data_v24.js?v=23.0',
+  './courses_studio_v24.js?v=23.0',
   './session_integrity_v20.js?v=23.0',
   './mascot-hippo-cow.webp?v=18.0',
   './favicon.ico',

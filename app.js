@@ -2299,7 +2299,7 @@ function go(nav) {
   if ((guarded.includes(nav) || isArcadeGame) && !enforceWeeklyTest()) return;
   state.nav = nav;
   if (nav !== 'roadmaps') { state.openAtlasSlug = null; state.openAtlasPart = null; }
-  if (nav !== 'courses') state.openCourseSlug = null;
+  if (nav !== 'courses') { state.openCourseSlug = null; state.openCourseLessonId = null; state.openCourseMediaId = null; }
   scheduleProgressSave();
   render();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2369,7 +2369,7 @@ function render() {
       grammar: typeof renderGrammarV13 === 'function' ? renderGrammarV13 : renderGrammar,
       vocab: renderVocabDaily,
       roadmaps: renderRoadmaps,
-      courses: renderCourses,
+      courses: typeof window.renderCoursesV24 === 'function' ? window.renderCoursesV24 : renderCourses,
       weekly_quiz: renderWeeklyQuiz,
       games: typeof renderGamesHubV13 === 'function' ? renderGamesHubV13 : renderGamesHub,
       silksong: renderSilksong,
