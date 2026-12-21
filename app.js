@@ -1319,6 +1319,9 @@ function startRealtimeCloudSse() {
       try {
         const d = JSON.parse(ev.data);
         const msg = d.message ? JSON.parse(d.message) : d;
+        if (msg && msg.season && typeof window.onCloudSeasonSyncV24 === 'function') {
+          window.onCloudSeasonSyncV24({ id: String(msg.season), updatedAt: Number(msg.ts) || Date.now(), updatedBy: 'admin' });
+        }
         if (msg && msg.sender && msg.sender !== CLIENT_INSTANCE_ID) {
           syncCloudAll(false);
         }
@@ -10475,11 +10478,12 @@ function renderAdmin(v) {
         </div>
       </div>
 
-      <div class="flex flex-wrap gap-2 text-xs">
-        <button onclick="state.adminTab='users';render()" class="px-4 py-2 rounded-full font-bold cursor-pointer border ${state.adminTab==='users'?'bg-rose-600 text-white border-transparent':'bg-white border-[var(--border)]'}">👥 Quản lý Tài khoản (${state.users.length})</button>
-        <button onclick="state.adminTab='orders';render()" class="px-4 py-2 rounded-full font-bold cursor-pointer border ${state.adminTab==='orders'?'bg-rose-600 text-white border-transparent':'bg-white border-[var(--border)]'}">💳 Đơn VietQR (${state.orders.length})</button>
-        <button onclick="state.adminTab='cloud';render()" class="px-4 py-2 rounded-full font-bold cursor-pointer border ${state.adminTab==='cloud'?'bg-emerald-600 text-white border-transparent':'bg-white border-[var(--border)]'}">☁️ Đồng bộ Laptop ↔ Điện thoại ${isCloudEnabled()?'(🟢 Bật)':'(⚠️ Chưa gắn)'}</button>
-        <button onclick="state.adminTab='media';render()" class="px-4 py-2 rounded-full font-bold cursor-pointer border ${state.adminTab==='media'?'bg-rose-600 text-white border-transparent':'bg-white border-[var(--border)]'}">🎬 AI Dịch Video/Audio (${state.adminMediaLessons.length})</button>
+      <div class="flex flex-nowrap sm:flex-wrap overflow-x-auto tamn-no-scrollbar gap-2 text-xs pb-1">
+        <button onclick="state.adminTab='users';render()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-bold cursor-pointer border ${state.adminTab==='users'?'bg-rose-600 text-white border-transparent':'bg-white border-[var(--border)]'}">👥 Quản lý Tài khoản (${state.users.length})</button>
+        <button onclick="state.adminTab='orders';render()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-bold cursor-pointer border ${state.adminTab==='orders'?'bg-rose-600 text-white border-transparent':'bg-white border-[var(--border)]'}">💳 Đơn VietQR (${state.orders.length})</button>
+        <button onclick="state.adminTab='themes';render()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-bold cursor-pointer border ${state.adminTab==='themes'?'bg-[var(--primary)] text-white border-transparent':'bg-white border-[var(--border)]'}">🎨 Mùa & Lễ</button>
+        <button onclick="state.adminTab='cloud';render()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-bold cursor-pointer border ${state.adminTab==='cloud'?'bg-emerald-600 text-white border-transparent':'bg-white border-[var(--border)]'}">☁️ Đồng bộ Laptop ↔ Điện thoại ${isCloudEnabled()?'(🟢 Bật)':'(⚠️ Chưa gắn)'}</button>
+        <button onclick="state.adminTab='media';render()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-bold cursor-pointer border ${state.adminTab==='media'?'bg-rose-600 text-white border-transparent':'bg-white border-[var(--border)]'}">🎬 AI Dịch Video/Audio (${state.adminMediaLessons.length})</button>
       </div>
 
       ${state.adminTab === 'users' ? `
@@ -10574,6 +10578,8 @@ function renderAdmin(v) {
             </div>
           </div>
         </div>
+      ` : state.adminTab === 'themes' ? `
+        ${typeof window.renderAdminSeasonStudioV24 === 'function' ? window.renderAdminSeasonStudioV24() : ''}
       ` : state.adminTab === 'media' ? `
         <form onsubmit="adminRunMediaAi(event)" class="travel-card p-5 space-y-3 text-xs">
           <div class="font-extrabold text-sm text-rose-700">🎬 Tải Video, Link Video hoặc Âm Thanh → AI Dịch Anh–Việt / Nói Tiếng Việt</div>

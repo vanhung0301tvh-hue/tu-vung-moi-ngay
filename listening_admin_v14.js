@@ -1166,11 +1166,12 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap gap-2 text-xs">
-          <button onclick="state.adminTab='users';render()" class="px-4 py-2 rounded-full font-bold cursor-pointer border bg-white border-[var(--border)]">👥 Quản lý Tài khoản (${state.users.length})</button>
-          <button onclick="state.adminTab='orders';render()" class="px-4 py-2 rounded-full font-bold cursor-pointer border bg-rose-600 text-white border-transparent">💳 Đơn VietQR (${state.orders.length})</button>
-          <button onclick="state.adminTab='cloud';render()" class="px-4 py-2 rounded-full font-bold cursor-pointer border bg-white border-[var(--border)]">☁️ Đồng bộ Laptop ↔ Điện thoại ${isCloudEnabled()?'(🟢 Bật)':''}</button>
-          <button onclick="state.adminTab='media';render()" class="px-4 py-2 rounded-full font-bold cursor-pointer border bg-white border-[var(--border)]">🎬 AI Dịch Video/Audio (${state.adminMediaLessons.length})</button>
+        <div class="flex flex-nowrap sm:flex-wrap overflow-x-auto tamn-no-scrollbar gap-2 text-xs pb-1">
+          <button onclick="state.adminTab='users';render()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-bold cursor-pointer border bg-white border-[var(--border)]">👥 Quản lý Tài khoản (${state.users.length})</button>
+          <button onclick="state.adminTab='orders';render()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-bold cursor-pointer border bg-rose-600 text-white border-transparent">💳 Đơn VietQR (${state.orders.length})</button>
+          <button onclick="state.adminTab='themes';render()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-bold cursor-pointer border bg-white border-[var(--border)]">🎨 Mùa & Lễ</button>
+          <button onclick="state.adminTab='cloud';render()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-bold cursor-pointer border bg-white border-[var(--border)]">☁️ Đồng bộ Laptop ↔ Điện thoại ${isCloudEnabled()?'(🟢 Bật)':''}</button>
+          <button onclick="state.adminTab='media';render()" class="shrink-0 whitespace-nowrap px-4 py-2 rounded-full font-bold cursor-pointer border bg-white border-[var(--border)]">🎬 AI Dịch Video/Audio (${state.adminMediaLessons.length})</button>
         </div>
 
         <!-- Thanh tìm kiếm đơn bằng Mã ID (TAMN-...) + Lọc trạng thái -->

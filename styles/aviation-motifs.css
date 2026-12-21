@@ -173,6 +173,7 @@
   .tamn-sky-header {
     position: relative;
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
@@ -1180,6 +1181,79 @@
   .tamn-medal-badge[data-grade="B"] { background: #10b981; color: #052e16; }
   .tamn-medal-badge[data-grade="C"] { background: #e2e8f0; color: #0f172a; }
 
+  /* === 11B-2. 3D Arcade Studio Stage & Tactile Controls === */
+  .tamn-3d-stage {
+    position: relative;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #071324 0%, #0b1e36 100%);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    box-shadow: 0 20px 44px -18px rgba(2, 6, 23, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+  }
+  .tamn-3d-canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    touch-action: manipulation;
+  }
+  .tamn-3d-btn {
+    min-height: 46px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--color-text-primary);
+    box-shadow: 0 3px 0 rgba(2, 6, 23, 0.28);
+    transition: transform 110ms ease, box-shadow 110ms ease, border-color 140ms ease, background-color 140ms ease;
+    cursor: pointer;
+  }
+  .tamn-3d-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: #0ea5e9;
+    box-shadow: 0 4px 0 rgba(2, 6, 23, 0.34);
+  }
+  .tamn-3d-btn:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgba(2, 6, 23, 0.3);
+  }
+  .tamn-3d-btn:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+  }
+  .tamn-3d-btn--primary {
+    background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+    color: #f8fafc;
+    border-color: rgba(125, 211, 252, 0.45);
+    box-shadow: 0 3px 0 #0c4a6e;
+  }
+  .tamn-3d-btn--dark {
+    background: linear-gradient(180deg, #10243d 0%, #0a192c 100%);
+    color: #f8fafc;
+    border-color: rgba(56, 189, 248, 0.32);
+    box-shadow: 0 3px 0 #020617;
+  }
+  .tamn-game-card-3d {
+    background: var(--color-background-card);
+    border: 1px solid var(--color-border);
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 12px 26px -16px rgba(2, 6, 23, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+    min-inline-size: 0;
+  }
+  .tamn-game-card-3d:hover {
+    transform: translateY(-3px);
+    border-color: rgba(56, 189, 248, 0.65);
+    box-shadow: 0 18px 34px -16px rgba(2, 6, 23, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .tamn-game-banner-3d {
+    position: relative;
+    overflow: hidden;
+    background-image:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(2, 6, 23, 0.36) 100%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 22px),
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 18px);
+  }
+
   /* === 11C. Mobile Polish (360-430px) === */
   .tamn-no-scrollbar {
     scrollbar-width: none;
@@ -1201,6 +1275,12 @@
     }
     #top-user-name > span > span:not(:first-child) { display: none !important; }
     .tamn-shell-main { padding-block-end: 132px; }
+    .tamn-sky-header { padding: 14px 16px; gap: 8px; }
+    .tamn-sky-header__body { flex: 1 1 100%; }
+    .tamn-sky-header__art { opacity: 0.45; inline-size: 138px; block-size: 82px; }
+    .tamn-arcade-hud { padding: 8px 10px; border-radius: 14px; }
+    .tamn-arcade-ll { min-height: 36px; padding: 5px 8px; font-size: 11px; }
+    .tamn-3d-stage { border-radius: 16px; }
   }
 
   @media (max-width: 767px), (pointer: coarse) {
@@ -1211,7 +1291,157 @@
     }
   }
 
-  /* === 12. Reduced Motion Guarantees === */
+  /* === 12. Global Seasonal & Holiday Travel FX Layer === */
+  html[data-season="spring"] {
+    --tamn-vua-a1: #FB7185; --tamn-vua-a2: #BE123C; --tamn-vua-a3: #0D9488; --tamn-vua-a4: #F59E0B;
+    --tamn-vua-btn1: #FB7185; --tamn-vua-btn2: #BE123C; --tamn-vua-edge: #881337; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="summer"] {
+    --tamn-vua-a1: #22D3EE; --tamn-vua-a2: #0E7490; --tamn-vua-a3: #F59E0B; --tamn-vua-a4: #10B981;
+    --tamn-vua-btn1: #22D3EE; --tamn-vua-btn2: #0E7490; --tamn-vua-edge: #155E75; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="autumn"] {
+    --tamn-vua-a1: #F59E0B; --tamn-vua-a2: #B45309; --tamn-vua-a3: #EA580C; --tamn-vua-a4: #0D9488;
+    --tamn-vua-btn1: #F59E0B; --tamn-vua-btn2: #B45309; --tamn-vua-edge: #78350F; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="winter"] {
+    --tamn-vua-a1: #7DD3FC; --tamn-vua-a2: #0369A1; --tamn-vua-a3: #0D9488; --tamn-vua-a4: #CBD5E1;
+    --tamn-vua-btn1: #38BDF8; --tamn-vua-btn2: #0369A1; --tamn-vua-edge: #075985; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="tet"] {
+    --tamn-vua-a1: #FACC15; --tamn-vua-a2: #B91C1C; --tamn-vua-a3: #F59E0B; --tamn-vua-a4: #DC2626;
+    --tamn-vua-btn1: #EF4444; --tamn-vua-btn2: #B91C1C; --tamn-vua-edge: #7F1D1D; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="christmas"] {
+    --tamn-vua-a1: #34D399; --tamn-vua-a2: #15803D; --tamn-vua-a3: #DC2626; --tamn-vua-a4: #FBBF24;
+    --tamn-vua-btn1: #22C55E; --tamn-vua-btn2: #15803D; --tamn-vua-edge: #14532D; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="midautumn"] {
+    --tamn-vua-a1: #FBBF24; --tamn-vua-a2: #9A3412; --tamn-vua-a3: #38BDF8; --tamn-vua-a4: #FDE047;
+    --tamn-vua-btn1: #F59E0B; --tamn-vua-btn2: #9A3412; --tamn-vua-edge: #7C2D12; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="national"] {
+    --tamn-vua-a1: #FACC15; --tamn-vua-a2: #B91C1C; --tamn-vua-a3: #F59E0B; --tamn-vua-a4: #DC2626;
+    --tamn-vua-btn1: #EF4444; --tamn-vua-btn2: #B91C1C; --tamn-vua-edge: #7F1D1D; --tamn-vua-on: #FFFFFF;
+  }
+
+  #tamn-season-fx-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 25;
+    overflow: hidden;
+    user-select: none;
+  }
+  html:not([data-season]) #tamn-season-fx-layer,
+  html[data-season="default"] #tamn-season-fx-layer,
+  body.tamn-focus-mode #tamn-season-fx-layer {
+    display: none;
+  }
+
+  .tamn-spx {
+    position: fixed;
+    top: -40px;
+    left: var(--sx, 50%);
+    font-size: var(--ssz, 18px);
+    line-height: 1;
+    opacity: 0;
+    will-change: transform, opacity;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.14));
+    animation: tamnSeasonFall var(--sdur, 11s) linear var(--sdel, 0s) infinite;
+  }
+  .tamn-spx--up {
+    top: auto;
+    bottom: -40px;
+    animation-name: tamnSeasonFloatUp;
+  }
+  .tamn-spx--twinkle {
+    top: var(--sy, 20%);
+    animation: tamnSeasonTwinkle var(--sdur, 4.8s) ease-in-out var(--sdel, 0s) infinite;
+  }
+
+  @keyframes tamnSeasonFall {
+    0% { transform: translate3d(0, -24px, 0) rotate(0deg); opacity: 0; }
+    10% { opacity: 0.78; }
+    50% { transform: translate3d(var(--sdrift, 28px), 52vh, 0) rotate(140deg); opacity: 0.72; }
+    90% { opacity: 0.52; }
+    100% { transform: translate3d(calc(var(--sdrift, 28px) * -0.6), 108vh, 0) rotate(280deg); opacity: 0; }
+  }
+  @keyframes tamnSeasonFloatUp {
+    0% { transform: translate3d(0, 24px, 0) scale(0.88); opacity: 0; }
+    12% { opacity: 0.85; }
+    50% { transform: translate3d(var(--sdrift, 22px), -52vh, 0) scale(1.04) rotate(8deg); opacity: 0.8; }
+    90% { opacity: 0.45; }
+    100% { transform: translate3d(calc(var(--sdrift, 22px) * -0.5), -108vh, 0) scale(0.9) rotate(-8deg); opacity: 0; }
+  }
+  @keyframes tamnSeasonTwinkle {
+    0%, 100% { transform: scale(0.72) rotate(-6deg); opacity: 0.25; }
+    50% { transform: scale(1.15) rotate(8deg); opacity: 0.88; }
+  }
+  @keyframes tamnSeasonSway {
+    0%, 100% { transform: rotate(-6deg) translateY(0); }
+    50% { transform: rotate(6deg) translateY(3px); }
+  }
+
+  .tamn-season-corner {
+    position: fixed;
+    top: 66px;
+    font-size: 28px;
+    line-height: 1;
+    opacity: 0.72;
+    pointer-events: none;
+    transform-origin: top center;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.18));
+    animation: tamnSeasonSway 4.2s ease-in-out infinite;
+  }
+  .tamn-season-corner--start { left: 10px; }
+  .tamn-season-corner--end { right: 12px; animation-delay: -1.8s; }
+
+  .tamn-season-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: var(--tamn-hero-sky-bg);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: var(--shadow-med);
+  }
+  .tamn-season-strip__ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    line-height: 1;
+    animation: tamnSeasonSway 3.6s ease-in-out infinite;
+  }
+
+  .tamn-season-card {
+    border-radius: 14px;
+    background: var(--color-background-card);
+    border: 1.5px solid var(--color-border);
+    box-shadow: var(--shadow-low);
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .tamn-season-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-med);
+  }
+  .tamn-season-card[data-active="true"] {
+    border-color: var(--color-accent);
+    box-shadow: var(--shadow-inset-selected), var(--shadow-med);
+  }
+
+  @media (max-width: 639px) {
+    .tamn-season-corner { top: 58px; font-size: 20px; opacity: 0.55; }
+    .tamn-spx { font-size: calc(var(--ssz, 18px) * 0.85); }
+    .tamn-season-strip { padding: 10px 12px; gap: 8px; }
+  }
+
+  /* === 13. Reduced Motion Guarantees === */
   @media (prefers-reduced-motion: reduce) {
     .tamn-sky-layer--clouds-far,
     .tamn-sky-layer--clouds-near,
@@ -1223,7 +1453,13 @@
     .tamn-pop,
     .tamn-travel-ribbon__track,
     .tamn-3d-ico,
-    .tamn-arcade-shake {
+    .tamn-arcade-shake,
+    .tamn-game-card-3d,
+    .tamn-3d-btn,
+    .tamn-spx,
+    .tamn-season-corner,
+    .tamn-season-strip__ico,
+    .tamn-season-card {
       animation: none !important;
       transition: none !important;
     }
@@ -1246,7 +1482,13 @@
   body.reduce-motion .tamn-pop,
   body.reduce-motion .tamn-travel-ribbon__track,
   body.reduce-motion .tamn-3d-ico,
-  body.reduce-motion .tamn-arcade-shake {
+  body.reduce-motion .tamn-arcade-shake,
+  body.reduce-motion .tamn-game-card-3d,
+  body.reduce-motion .tamn-3d-btn,
+  body.reduce-motion .tamn-spx,
+  body.reduce-motion .tamn-season-corner,
+  body.reduce-motion .tamn-season-strip__ico,
+  body.reduce-motion .tamn-season-card {
     animation: none !important;
     transition: none !important;
   }

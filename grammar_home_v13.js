@@ -866,6 +866,7 @@
       <div class="space-y-6">
         ${typeof renderAddHomeScreenCardV19 === 'function' ? renderAddHomeScreenCardV19(false) : ''}
         ${heroHtml}
+        ${typeof window.renderSeasonHomeStripV24 === 'function' ? window.renderSeasonHomeStripV24() : ''}
         ${ribbonHtml}
         ${dailyQuestsHtml}
 

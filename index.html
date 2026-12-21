@@ -68,6 +68,15 @@
       } catch (e) {}
       if (mode === 'system') d.removeAttribute('data-theme');
       else d.setAttribute('data-theme', mode);
+      try {
+        var sRaw = localStorage.getItem('tamn_global_season_theme_v24');
+        if (sRaw) {
+          var sObj = JSON.parse(sRaw);
+          if (sObj && typeof sObj.id === 'string' && sObj.id && sObj.id !== 'default') {
+            d.setAttribute('data-season', sObj.id);
+          }
+        }
+      } catch (e) {}
     })();
   </script>
 
@@ -831,6 +840,7 @@
   <script src="reading_lnp_v13.js?v=23.0"></script>
   <script src="games_vocab_srs_v21.js?v=23.0"></script>
   <script src="games_arcade_v13.js?v=23.0"></script>
+  <script src="games_3d_engine_v24.js?v=23.0"></script>
   <script src="grammar_home_v13.js?v=23.0"></script>
   <script src="writing_v13.js?v=23.0"></script>
   <script src="listening_admin_v14.js?v=23.0"></script>
@@ -838,6 +848,7 @@
   <script src="lounge_video_v21.js?v=23.0"></script>
   <script src="courses_data_v24.js?v=23.0"></script>
   <script src="courses_studio_v24.js?v=23.0"></script>
+  <script src="seasonal_themes_v24.js?v=23.0"></script>
   <script src="session_integrity_v20.js?v=23.0"></script>
 </body>
 </html>

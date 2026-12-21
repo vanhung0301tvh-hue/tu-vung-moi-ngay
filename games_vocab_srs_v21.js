@@ -1194,15 +1194,14 @@
     const doneMap = state.gmSetConquered[state.gameSourceKey] || {};
 
     v.innerHTML = `
-      <div class="space-y-5 max-w-6xl mx-auto">
+      <div class="space-y-4 sm:space-y-5 max-w-6xl mx-auto min-w-0 overflow-x-clip">
         <!-- KHUNG ĐIỀU KHIỂN 2×2 LUYỆN TẬP THÔNG MINH -->
-        <div class="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/90 shadow-sm space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-            <!-- Ô 1: Bộ từ vựng -->
+        <div class="bg-[var(--card)] rounded-3xl p-4 sm:p-6 border border-[var(--border)] shadow-sm space-y-4 min-w-0">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
             <div class="space-y-1.5 min-w-0">
-              <label class="block text-xs sm:text-[13px] font-bold text-slate-600">Bộ từ vựng</label>
+              <label class="block text-xs sm:text-[13px] font-bold text-[var(--color-text-secondary)]">Bộ từ vựng</label>
               <select onchange="changeLtSourceSelectV18(this.value)"
-                class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 hover:bg-white border border-slate-200 focus:border-teal-500 text-xs sm:text-sm font-extrabold text-slate-900 outline-none transition">
+                class="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-[var(--content)] border border-[var(--border)] focus:border-sky-500 text-base sm:text-sm font-extrabold text-[var(--color-text-primary)] outline-none transition">
                 <option value="roadmap" ${curSourceMode === 'roadmap' ? 'selected' : ''}>📚 Bộ đề Từ vựng (${curTopic ? curTopic.name : 'Từ vựng'})</option>
                 <option value="learned" ${curSourceMode === 'learned' ? 'selected' : ''}>✅ Toàn bộ từ đã học (${getLearnedWordsList().length} từ)</option>
                 <option value="myvocab" ${curSourceMode === 'myvocab' ? 'selected' : ''}>⭐ Sổ từ cá nhân (${getPersonalWordsList().length} từ)</option>
@@ -1210,11 +1209,10 @@
               </select>
             </div>
 
-            <!-- Ô 2: Bộ lọc -->
             <div class="space-y-1.5 min-w-0">
-              <label class="block text-xs sm:text-[13px] font-bold text-slate-600">Bộ lọc</label>
+              <label class="block text-xs sm:text-[13px] font-bold text-[var(--color-text-secondary)]">Bộ lọc</label>
               <select onchange="changeLtFilterV18(this.value)"
-                class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 hover:bg-white border border-slate-200 focus:border-teal-500 text-xs sm:text-sm font-extrabold text-slate-900 outline-none transition">
+                class="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-[var(--content)] border border-[var(--border)] focus:border-sky-500 text-base sm:text-sm font-extrabold text-[var(--color-text-primary)] outline-none transition">
                 <option value="unplayed_set" ${state.gmLtFilter === 'unplayed_set' ? 'selected' : ''}>Chưa thuộc / Chưa chơi trong bộ (Không lặp từ)</option>
                 <option value="unlearned" ${state.gmLtFilter === 'unlearned' ? 'selected' : ''}>Chưa thuộc (SRS)</option>
                 <option value="all" ${state.gmLtFilter === 'all' ? 'selected' : ''}>Tất cả từ trong bộ</option>
@@ -1223,11 +1221,10 @@
               </select>
             </div>
 
-            <!-- Ô 3: Thứ tự -->
             <div class="space-y-1.5 min-w-0">
-              <label class="block text-xs sm:text-[13px] font-bold text-slate-600">Thứ tự</label>
+              <label class="block text-xs sm:text-[13px] font-bold text-[var(--color-text-secondary)]">Thứ tự</label>
               <select onchange="changeLtOrderV18(this.value)"
-                class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 hover:bg-white border border-slate-200 focus:border-teal-500 text-xs sm:text-sm font-extrabold text-slate-900 outline-none transition">
+                class="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-[var(--content)] border border-[var(--border)] focus:border-sky-500 text-base sm:text-sm font-extrabold text-[var(--color-text-primary)] outline-none transition">
                 <option value="random" ${state.gmLtOrder === 'random' ? 'selected' : ''}>Ngẫu nhiên</option>
                 <option value="default" ${state.gmLtOrder === 'default' ? 'selected' : ''}>Mặc định (1 → ${setProg.totalInSet || 25})</option>
                 <option value="az" ${state.gmLtOrder === 'az' ? 'selected' : ''}>Bảng chữ cái (A → Z)</option>
@@ -1236,11 +1233,10 @@
               </select>
             </div>
 
-            <!-- Ô 4: Số lượng từ để chơi -->
             <div class="space-y-1.5 min-w-0">
-              <label class="block text-xs sm:text-[13px] font-bold text-slate-600">Số lượng</label>
+              <label class="block text-xs sm:text-[13px] font-bold text-[var(--color-text-secondary)]">Số lượng</label>
               <select onchange="changeLtCountV18(this.value)"
-                class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 hover:bg-white border border-slate-200 focus:border-teal-500 text-xs sm:text-sm font-extrabold text-slate-900 outline-none transition">
+                class="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-[var(--content)] border border-[var(--border)] focus:border-sky-500 text-base sm:text-sm font-extrabold text-[var(--color-text-primary)] outline-none transition">
                 ${[
                   [5, '5 từ'],
                   [10, '10 từ'],
@@ -1253,39 +1249,38 @@
             </div>
           </div>
 
-          <!-- Bộ chọn chi tiết Chủ đề Từ Vựng (đủ 8 chuyên mục × 25 từ/phần) -->
           ${curSourceMode === 'roadmap' ? `
-            <div class="pt-3 border-t border-slate-100 space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-[11px] font-bold text-slate-500">Level:</span>
-                  ${cefrs.map(lv => `<button type="button" onclick="state.gmCefr='${lv}';syncGmSource();render()" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer border ${state.gmCefr === lv ? 'bg-slate-900 text-white border-transparent' : 'bg-slate-50 border-slate-200 text-slate-700'}">${lv === 'ALL' ? 'Tất cả' : lv}</button>`).join('')}
+            <div class="pt-3 border-t border-[var(--border)] space-y-3 min-w-0">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div class="flex flex-nowrap items-center gap-1.5 overflow-x-auto tamn-no-scrollbar pb-0.5">
+                  <span class="text-[11px] font-bold text-[var(--color-text-secondary)] shrink-0">Level:</span>
+                  ${cefrs.map(lv => `<button type="button" onclick="state.gmCefr='${lv}';syncGmSource();render()" class="min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer border shrink-0 whitespace-nowrap ${state.gmCefr === lv ? 'bg-teal-700 text-white border-transparent' : 'bg-[var(--content)] border-[var(--border)] text-[var(--color-text-primary)]'}">${lv === 'ALL' ? 'Tất cả' : lv}</button>`).join('')}
                 </div>
                 <input type="text" value="${escapeHtml(state.gmLtTopicSearch || '')}"
                   oninput="quickSelectSportOrSearchTopicV18(this.value)"
-                  placeholder="🔍 Tìm trong ${ATLAS_TOPICS.length.toLocaleString('vi-VN')} chủ đề từ vựng (Sports, IELTS, Oxford...)"
-                  class="w-full sm:w-80 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:border-teal-500" />
+                  placeholder="🔍 Tìm trong ${ATLAS_TOPICS.length.toLocaleString('vi-VN')} chủ đề từ vựng..."
+                  class="w-full sm:w-80 min-h-[42px] px-3 py-1.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-base sm:text-xs font-semibold text-[var(--color-text-primary)] focus:outline-none focus:border-teal-500" />
               </div>
 
               <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">1️⃣ Danh mục chủ đề (${trackTabs.length} nhóm)</label>
-                  <select onchange="state.gmTrack=this.value;state.gmCefr='ALL';state.gmLtTopicSearch='';syncGmSource();render()" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold">
+                <div class="min-w-0">
+                  <label class="block text-[11px] font-bold text-[var(--color-text-secondary)] mb-1">1️⃣ Danh mục chủ đề (${trackTabs.length} nhóm)</label>
+                  <select onchange="state.gmTrack=this.value;state.gmCefr='ALL';state.gmLtTopicSearch='';syncGmSource();render()" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)] text-base sm:text-xs font-bold text-[var(--color-text-primary)]">
                     ${trackTabs.map(tb => {
                       const cnt = ATLAS_TOPICS.filter(t => t.track === tb.id).length;
                       return `<option value="${tb.id}" ${state.gmTrack === tb.id ? 'selected' : ''}>${escapeHtml(tb.label)} (${cnt} CĐ)</option>`;
                     }).join('')}
                   </select>
                 </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">2️⃣ Chủ đề (${topicList.length} chủ đề)</label>
-                  <select onchange="state.gmTopicSlug=this.value;state.gmPart=1;syncGmSource();render()" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold">
+                <div class="min-w-0">
+                  <label class="block text-[11px] font-bold text-[var(--color-text-secondary)] mb-1">2️⃣ Chủ đề (${topicList.length} chủ đề)</label>
+                  <select onchange="state.gmTopicSlug=this.value;state.gmPart=1;syncGmSource();render()" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)] text-base sm:text-xs font-bold text-[var(--color-text-primary)]">
                     ${topicList.map(t => `<option value="${t.slug}" ${t.slug === state.gmTopicSlug ? 'selected' : ''}>${escapeHtml(t.name)} (${t.words} từ)</option>`).join('')}
                   </select>
                 </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-500 mb-1">3️⃣ Phần bài học (tối đa 25 từ/phần)</label>
-                  <select onchange="state.gmPart=Number(this.value)||1;syncGmSource();render()" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono font-bold">
+                <div class="min-w-0">
+                  <label class="block text-[11px] font-bold text-[var(--color-text-secondary)] mb-1">3️⃣ Phần bài học (tối đa 25 từ/phần)</label>
+                  <select onchange="state.gmPart=Number(this.value)||1;syncGmSource();render()" class="w-full min-h-[42px] px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)] text-base sm:text-xs font-mono font-bold text-[var(--color-text-primary)]">
                     ${Array.from({ length: Math.min((curTopic && curTopic.parts) || 1, 60) }, (_, i) => {
                       const p = i + 1;
                       const cntInP = curTopic ? Math.max(0, Math.min(25, (curTopic.words || 0) - i * 25)) : 25;
@@ -1297,37 +1292,36 @@
             </div>
           ` : ''}
 
-          <!-- Thanh trạng thái tiến độ không lặp lại trong bộ 25 từ -->
-          <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 font-extrabold">
-                📦 Đã chơi xong: ${setProg.conqueredInSet}/${setProg.totalInSet} từ • Còn ${setProg.remainingInSet} từ chưa chơi
+              <span class="px-3 py-1 rounded-full bg-teal-500/15 border border-teal-500/35 text-teal-600 font-extrabold">
+                📦 Đã xong: ${setProg.conqueredInSet}/${setProg.totalInSet} • Còn ${setProg.remainingInSet} từ
               </span>
               ${setProg.conqueredInSet > 0 ? `
-                <button type="button" onclick="resetCurrentSetProgressV18(false)" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold cursor-pointer">
+                <button type="button" onclick="resetCurrentSetProgressV18(false)" class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-600 font-bold cursor-pointer">
                   ↺ Đặt lại bộ ${setProg.totalInSet} từ
                 </button>
               ` : ''}
             </div>
-            <button type="button" onclick="state.gmChecklistOpen=!state.gmChecklistOpen;render()" class="text-slate-600 hover:text-teal-700 font-bold cursor-pointer">
-              ${state.gmChecklistOpen ? '▲ Ẩn danh sách từ trong bộ' : `📋 Xem ${rawWords.length} từ trong bộ`}
+            <button type="button" onclick="state.gmChecklistOpen=!state.gmChecklistOpen;render()" class="text-[var(--color-text-secondary)] hover:text-teal-600 font-bold cursor-pointer">
+              ${state.gmChecklistOpen ? '▲ Ẩn danh sách từ' : `📋 Xem ${rawWords.length} từ trong bộ`}
             </button>
           </div>
 
           ${state.gmChecklistOpen ? `
-            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto p-2.5 rounded-2xl bg-[var(--content)] border border-[var(--border)]">
               ${rawWords.map((w, wi) => {
                 const wk = normWordKeyV18(w);
                 const isDone = Boolean(doneMap[wk]);
                 const ex = Boolean(state.excludedWords && state.excludedWords[wk]);
                 return `
-                  <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border ${isDone ? 'border-emerald-300 bg-emerald-50/40' : 'border-slate-200'} text-xs ${ex ? 'opacity-50 line-through' : ''}">
-                    <div class="truncate">
-                      <span class="text-slate-400 font-mono mr-1">${wi + 1}.</span>
+                  <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-[var(--card)] border ${isDone ? 'border-emerald-500/50' : 'border-[var(--border)]'} text-xs ${ex ? 'opacity-50 line-through' : ''}">
+                    <div class="truncate text-[var(--color-text-primary)]">
+                      <span class="text-[var(--color-text-secondary)] font-mono mr-1">${wi + 1}.</span>
                       <strong>${escapeHtml(w.word)}</strong> — ${escapeHtml(w.meaning)}
-                      ${isDone ? '<span class="ml-1 text-[10px] font-black text-emerald-700">✓ ĐÃ XONG</span>' : ''}
+                      ${isDone ? '<span class="ml-1 text-[10px] font-black text-emerald-600">✓</span>' : ''}
                     </div>
-                    <button type="button" onclick="toggleExcludeWord(${jsStrAttr(w.word)})" class="px-2 py-0.5 rounded-lg bg-slate-100 font-bold text-[11px] shrink-0 cursor-pointer">${ex ? '↩ Học' : 'Bỏ'}</button>
+                    <button type="button" onclick="toggleExcludeWord(${jsStrAttr(w.word)})" class="px-2 py-0.5 rounded-lg bg-[var(--content)] text-[var(--color-text-primary)] font-bold text-[11px] shrink-0 cursor-pointer">${ex ? '↩ Học' : 'Bỏ'}</button>
                   </div>`;
               }).join('')}
             </div>
@@ -1336,43 +1330,43 @@
 
         <!-- THANH CHỌN DẠNG BÀI + ÂM LƯỢNG + X TỪ SẴN SÀNG -->
         <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-          <h2 class="text-base sm:text-lg font-black text-slate-900">Chọn dạng bài:</h2>
+          <h2 class="text-base sm:text-lg font-black text-[var(--color-text-primary)]">Chọn dạng bài:</h2>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="state.gmChecklistOpen=!state.gmChecklistOpen;render()" title="Quản lý danh sách từ"
-              class="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:border-teal-500 cursor-pointer shadow-2xs">
+              class="w-10 h-10 rounded-full bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[var(--color-text-primary)] hover:border-teal-500 cursor-pointer">
               ⚙️
             </button>
             <button type="button" onclick="cycleLtVoicePctV18()" title="Đổi tốc độ / âm lượng giọng đọc"
-              class="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-extrabold text-slate-700 hover:border-teal-500 cursor-pointer shadow-2xs">
+              class="min-h-[40px] px-3 py-1.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-xs font-extrabold text-[var(--color-text-primary)] hover:border-teal-500 cursor-pointer">
               🔊 ${state.gmLtVoicePct}%
             </button>
-            <span class="px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-700 text-xs font-black tracking-wide">
+            <span class="px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 text-xs font-black tracking-wide">
               ${preview.batch.length} TỪ SẴN SÀNG
             </span>
           </div>
         </div>
 
-        <!-- 6 THẺ LUYỆN TẬP NHANH (FLASHCARD • TRẮC NGHIỆM • NỐI TỪ • GÕ TỪ • NGHE VIẾT • ĐẶC BIỆT) -->
+        <!-- 6 THẺ LUYỆN TẬP NHANH -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           ${FEATURED_VOCAB_MODE_CARDS_V18.map(card => `
             <div onclick="go('${card.id}')"
-              class="bg-white hover:bg-slate-50/60 rounded-3xl p-4 sm:p-5 border border-slate-200/90 hover:border-teal-400 shadow-xs hover:shadow-md transition cursor-pointer flex items-center gap-4 group">
+              class="tamn-game-card-3d p-4 sm:p-5 cursor-pointer flex items-center gap-4 group">
               <div class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-md transform group-hover:scale-105 transition" style="background:${card.bgIcon};">
                 ${card.svg}
               </div>
               <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="font-black text-base text-slate-900 truncate">${escapeHtml(card.name)}</span>
-                  <span class="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-black shrink-0">${card.coins}</span>
+                  <span class="font-black text-base text-[var(--color-text-primary)] truncate">${escapeHtml(card.name)}</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-600 text-[11px] font-black shrink-0">${card.coins}</span>
                 </div>
-                <p class="text-xs text-slate-500 leading-snug line-clamp-2">${escapeHtml(card.desc)}</p>
+                <p class="text-xs text-[var(--color-text-secondary)] leading-snug line-clamp-2">${escapeHtml(card.desc)}</p>
               </div>
             </div>
           `).join('')}
         </div>
 
         <!-- THẺ SKY-TEAL ÔN TẬP NGẮT QUÃNG (SRS) -->
-        <div class="rounded-3xl p-5 sm:p-7 text-white shadow-xl relative overflow-hidden"
+        <div class="rounded-3xl p-5 sm:p-7 text-white shadow-xl relative overflow-hidden" data-astryx-media="dark"
           style="background-color:#0369a1;background:linear-gradient(130deg,#0284c7 0%,#0d9488 52%,#0369a1 100%);">
           <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="space-y-2 max-w-2xl">
@@ -1386,76 +1380,77 @@
                 Hệ thống tự động nhắc lại các từ vựng bạn sắp quên theo đường cong trí nhớ Ebbinghaus (5 Hộp: 10p → 1 ngày → 3 ngày → 7 ngày → 14 ngày). Học ít, nhớ lâu!
               </p>
               <div class="flex flex-wrap gap-1.5 pt-0.5 text-[11px] font-bold">
-                <span class="px-2.5 py-0.5 rounded-full bg-black/15">Hộp 1 (Mới/Hay quên): ${srsStats.boxes[1]}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-black/15">Hộp 2 (1 ngày): ${srsStats.boxes[2]}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-black/15">Hộp 3 (3 ngày): ${srsStats.boxes[3]}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-black/15">Hộp 4–5 (Nhớ sâu): ${srsStats.boxes[4] + srsStats.boxes[5]}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 1: ${srsStats.boxes[1]}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 2 (1d): ${srsStats.boxes[2]}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 3 (3d): ${srsStats.boxes[3]}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 4–5: ${srsStats.boxes[4] + srsStats.boxes[5]}</span>
               </div>
             </div>
 
             <button type="button" onclick="go('srs_review')"
-              class="self-start sm:self-center px-6 py-3 rounded-2xl bg-white hover:bg-sky-50 text-sky-700 font-black text-sm cursor-pointer shadow-lg shrink-0 flex items-center gap-2 transition transform hover:scale-103">
+              class="min-h-[44px] self-start sm:self-center px-6 py-3 rounded-2xl bg-white hover:bg-sky-50 text-sky-800 font-black text-sm cursor-pointer shadow-lg shrink-0 flex items-center gap-2 transition">
               <span>▷</span>
               <span>Bắt đầu ôn tập${srsStats.dueCount > 0 ? ` (${srsStats.dueCount})` : ''}</span>
             </button>
           </div>
         </div>
 
-        <!-- KHO 24 TRÒ CHƠI ĐỒ HỌA HD CANVAS (ĐỒNG BỘ CÙNG SỐ LƯỢNG TỪ & KẾT THÚC DỨT ĐIỂM!) -->
-        <div class="space-y-3 pt-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h1 class="text-base sm:text-xl font-black text-slate-900">🕹️ Kho 24 Game Giải Trí Học Từ Vựng HD (${preview.batch.length} từ / ván — đúng hết kết thúc ngay!)</h1>
-              <p class="text-xs text-slate-500">Mọi trò chơi bên dưới đều lấy đúng <strong>${preview.batch.length} từ</strong> theo bộ lọc & thứ tự bạn chọn ở trên và tự kết thúc khi bạn chinh phục đủ!</p>
+        <!-- KHO 24 TRÒ CHƠI ĐỒ HỌA 3D STUDIO -->
+        <div class="space-y-3 pt-1 min-w-0">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+            <div class="min-w-0">
+              <h1 class="text-lg sm:text-2xl font-black text-[var(--color-text-primary)] leading-tight">🕹️ Đấu Trường 24 Game Học Từ Vựng 3D</h1>
+              <p class="text-xs text-[var(--color-text-secondary)]">Đồ họa phối cảnh 3D • 60FPS • ${preview.batch.length} từ / ván — đúng hết kết thúc ngay!</p>
             </div>
-            <input type="text" value="${escapeHtml(state.gmHubSearch || '')}" oninput="state.gmHubSearch=this.value;render()" placeholder="🔍 Tìm trò chơi..." class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold w-full sm:w-56" />
+            <input type="search" value="${escapeHtml(state.gmHubSearch || '')}" oninput="state.gmHubSearch=this.value;render()" placeholder="🔍 Tìm trò chơi..." class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-base sm:text-xs font-semibold text-[var(--color-text-primary)] w-full sm:w-56" />
           </div>
 
-          <div class="rounded-2xl p-3 sm:p-3.5 bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="rounded-2xl p-3 sm:p-3.5 bg-[var(--card)] border border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0">
             <div class="space-y-0.5 min-w-0">
-              <div class="text-xs font-black text-slate-900">⚔️ Chế độ Sinh Tồn (Hardcore Survival — áp dụng cho 24 game giải trí)</div>
-              <div class="text-[11px] text-slate-600 font-semibold">Mạng + Đếm ngược • Trợ giúp <strong>[Q] 50/50</strong> • <strong>[W] +8s</strong> • <strong>[E] Khiên</strong> • Combo x3 hồi +1 ❤️ • Nhanh ≤45% = CRIT x2</div>
+              <div class="text-xs font-black text-[var(--color-text-primary)]">⚔️ Chế độ Sinh Tồn (Hardcore Survival — 24 game giải trí)</div>
+              <div class="text-[11px] text-[var(--color-text-secondary)] font-semibold">Mạng + Đếm ngược • <strong>[Q] 50/50</strong> • <strong>[W] +8s</strong> • <strong>[E] Khiên</strong> • Combo x3 hồi +1 ❤️</div>
             </div>
-            <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <div class="flex flex-nowrap gap-1.5 text-[11px] overflow-x-auto tamn-no-scrollbar pb-0.5">
               ${Object.values(SURVIVAL_TIERS_V23).map(t => {
                 const active = (state.gmSurvivalTier || 'captain') === t.id;
-                return `<button type="button" id="gm23-tier-${t.id}" onclick="window.setSurvivalTierV23('${t.id}')" class="px-3 py-1.5 rounded-xl font-black cursor-pointer border transition ${active ? 'bg-slate-900 text-white border-transparent shadow' : 'bg-white border-slate-300 text-slate-800 hover:border-sky-500'}">${t.label} <span class="opacity-85">(${t.hp}❤️ • ${t.sec}s • ${t.mult}x🪙)</span></button>`;
+                return `<button type="button" id="gm23-tier-${t.id}" onclick="window.setSurvivalTierV23('${t.id}')" class="min-h-[40px] px-3 py-1.5 rounded-xl font-black cursor-pointer border shrink-0 whitespace-nowrap transition ${active ? 'bg-teal-700 text-white border-transparent shadow' : 'bg-[var(--content)] border-[var(--border)] text-[var(--color-text-primary)] hover:border-sky-500'}">${t.label} <span class="opacity-85">(${t.hp}❤️•${t.sec}s•${t.mult}x)</span></button>`;
               }).join('')}
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-1.5 text-xs">
+          <div class="flex flex-nowrap gap-1.5 text-xs overflow-x-auto tamn-no-scrollbar pb-0.5">
             ${[
               ['all', `🔥 Tất cả (${shownGames.length})`],
-              ['action', '⚔️ Hành Động 60FPS'],
+              ['action', '⚔️ 3D Hành Động 60FPS'],
               ['puzzle', '🧠 Giải Đố Trí Tuệ'],
               ['reflex', '⚡ Phản Xạ Tốc Độ']
             ].map(([k, lbl]) => `
-              <button type="button" onclick="state.gmHubCat='${k}';render()" class="px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer border ${curCat === k ? 'bg-slate-900 text-white border-transparent shadow' : 'bg-white border-slate-200 text-slate-700 hover:border-teal-500'}">${lbl}</button>`).join('')}
+              <button type="button" onclick="state.gmHubCat='${k}';render()" class="min-h-[40px] px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer border shrink-0 whitespace-nowrap ${curCat === k ? 'bg-teal-700 text-white border-transparent shadow' : 'bg-[var(--card)] border-[var(--border)] text-[var(--color-text-primary)] hover:border-teal-500'}">${lbl}</button>`).join('')}
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             ${shownGames.map((m, idx) => {
               const medal = (state.gmArcadeMedals && state.gmArcadeMedals[m.id]) || '';
+              const is3D = m.cat === 'action';
               return `
-              <div onclick="go('${m.id}')" class="hover-box travel-card overflow-hidden cursor-pointer flex flex-col justify-between group" style="--tile-c:${m.col};">
+              <div onclick="go('${m.id}')" class="tamn-game-card-3d cursor-pointer flex flex-col justify-between group">
                 <div>
-                  <div class="p-4 text-white flex items-start justify-between gap-2 relative overflow-hidden" style="background-color:#0f172a;background-image:linear-gradient(135deg,${m.col},#0f172a);">
-                    <span class="text-3xl transform group-hover:scale-115 transition duration-200">${m.icon}</span>
+                  <div class="tamn-game-banner-3d p-4 text-white flex items-start justify-between gap-2" data-astryx-media="dark" style="background-color:#0b1e36;background-image:linear-gradient(135deg,${m.col} 0%,#0b1e36 82%),repeating-linear-gradient(90deg,rgba(255,255,255,0.09) 0 1px,transparent 1px 22px),repeating-linear-gradient(0deg,rgba(255,255,255,0.08) 0 1px,transparent 1px 18px);">
+                    <span class="text-3xl drop-shadow transform group-hover:scale-110 transition duration-200">${m.icon}</span>
                     <div class="text-right space-y-1">
-                      <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-white/20 text-white">${preview.batch.length} TỪ / VÁN</span>
+                      <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${is3D ? 'bg-amber-400 text-slate-950' : 'bg-white/20 text-white'}">${is3D ? '3D 60FPS' : `${preview.batch.length} TỪ / VÁN`}</span>
                       <div class="flex items-center justify-end gap-1">
                         ${medal ? `<span class="tamn-medal-badge" data-grade="${medal}">🏅 ${medal}</span>` : ''}
-                        <span class="text-[10px] font-mono opacity-85">${m.diff}</span>
+                        <span class="text-[10px] font-mono opacity-90">${m.diff}</span>
                       </div>
                     </div>
                   </div>
                   <div class="p-4 space-y-1.5">
-                    <div class="font-extrabold text-sm text-slate-900 group-hover:text-teal-700 transition">${idx + 1}. ${escapeHtml(m.name)}</div>
-                    <p class="text-xs text-slate-500 leading-relaxed">${escapeHtml(m.desc)}</p>
+                    <div class="font-extrabold text-sm text-[var(--color-text-primary)] group-hover:text-teal-600 transition">${idx + 1}. ${escapeHtml(m.name)}</div>
+                    <p class="text-xs text-[var(--color-text-secondary)] leading-relaxed">${escapeHtml(m.desc)}</p>
                   </div>
                 </div>
-                <div class="px-4 pb-3.5 pt-2 border-t border-slate-100 flex justify-between items-center text-xs font-extrabold" style="color:${m.col};">
+                <div class="px-4 pb-3.5 pt-2 border-t border-[var(--border)] flex justify-between items-center text-xs font-extrabold text-teal-600">
                   <span>🎮 Chơi ${preview.batch.length} từ ngay</span>
                   <span class="group-hover:translate-x-1 transition">→</span>
                 </div>
@@ -1465,37 +1460,37 @@
         </div>
 
         <!-- THẺ LỊCH SỬ ĐẤU -->
-        <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-xs space-y-3">
+        <div class="bg-[var(--card)] rounded-3xl p-4 sm:p-6 border border-[var(--border)] shadow-sm space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h3 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
+            <h3 class="text-base sm:text-lg font-black text-[var(--color-text-primary)] flex items-center gap-2">
               <span>📅</span><span>Lịch sử đấu</span>
             </h3>
             ${state.gmMatchHistory.length > 0 ? `
-              <button type="button" onclick="clearMatchHistoryV18()" class="text-xs font-bold text-slate-400 hover:text-rose-600 cursor-pointer">Xóa lịch sử</button>
+              <button type="button" onclick="clearMatchHistoryV18()" class="text-xs font-bold text-[var(--color-text-secondary)] hover:text-rose-500 cursor-pointer">Xóa lịch sử</button>
             ` : ''}
           </div>
 
           ${state.gmMatchHistory.length === 0 ? `
-            <div class="py-6 text-center text-xs sm:text-sm text-slate-400 font-semibold">
+            <div class="py-6 text-center text-xs sm:text-sm text-[var(--color-text-secondary)] font-semibold">
               Chưa có ván đấu nào được ghi nhận. Hãy chọn số lượng từ (VD: 10 từ) và bắt đầu 1 trò chơi bất kỳ ở trên nhé!
             </div>
           ` : `
-            <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+            <div class="divide-y divide-[var(--border)] max-h-72 overflow-y-auto">
               ${state.gmMatchHistory.slice(0, 15).map(h => {
                 const dt = new Date(h.ts || Date.now());
                 const timeStr = dt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' • ' + dt.toLocaleDateString('vi-VN');
                 return `
                   <div class="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div class="flex items-center gap-3 min-w-0">
-                      <span class="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center text-lg shrink-0">${h.icon || '🎮'}</span>
+                      <span class="w-10 h-10 rounded-2xl bg-[var(--content)] flex items-center justify-center text-lg shrink-0">${h.icon || '🎮'}</span>
                       <div class="min-w-0">
-                        <div class="font-extrabold text-slate-900 truncate">${escapeHtml(h.gameName)}</div>
-                        <div class="text-[11px] text-slate-500 truncate">${escapeHtml(h.sourceTitle)} • ${timeStr}</div>
+                        <div class="font-extrabold text-[var(--color-text-primary)] truncate">${escapeHtml(h.gameName)}</div>
+                        <div class="text-[11px] text-[var(--color-text-secondary)] truncate">${escapeHtml(h.sourceTitle)} • ${timeStr}</div>
                       </div>
                     </div>
                     <div class="flex items-center gap-2 shrink-0 font-extrabold">
-                      <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">✓ ${h.batchCount}/${h.batchCount} từ (${h.accuracy}%)</span>
-                      <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">+${Number(h.coinsEarned ?? h.coins ?? 0)} 🪙</span>
+                      <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/35">✓ ${h.batchCount}/${h.batchCount} từ (${h.accuracy}%)</span>
+                      <span class="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-600 border border-amber-500/35">+${Number(h.coinsEarned ?? h.coins ?? 0)} 🪙</span>
                     </div>
                   </div>`;
               }).join('')}

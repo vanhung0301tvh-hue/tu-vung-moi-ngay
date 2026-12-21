@@ -156,6 +156,159 @@
     --color-border: rgba(10, 22, 40, 0.12);
     color: var(--color-text-primary);
   }
+
+  /* === Global Admin-Controlled Seasonal & Holiday Travel Themes (WCAG AA >= 4.5:1) === */
+  [data-astryx-theme="aviation"][data-season="spring"] {
+    --color-background-body: light-dark(#FDF2F4, #130E12);
+    --color-background-muted: light-dark(#F9E4E8, #241820);
+    --color-background-subtle: light-dark(#FEF7F8, #1A1217);
+    --color-accent: light-dark(#BE123C, #FB7185);
+    --color-on-accent: light-dark(#FFFFFF, #1C050D);
+    --color-accent-muted: light-dark(#BE123C1C, #FB718526);
+    --color-text-accent: light-dark(#9F1239, #FDA4AF);
+    --color-icon-accent: light-dark(#BE123C, #FB7185);
+    --primary: light-dark(#BE123C, #BE123C);
+    --primary-dark: light-dark(#9F1239, #9F1239);
+    --tamn-sky-wash: light-dark(
+      radial-gradient(120% 65% at 15% 0%, #FDE2E8 0%, #FDF2F4 52%, #FFF9FA 100%),
+      radial-gradient(110% 60% at 50% 0%, #331320 0%, #130E12 64%, #0C090C 100%)
+    );
+    --tamn-hero-sky-bg: linear-gradient(135deg, #2A0F1A 0%, #5E1B35 56%, #881337 100%);
+    --tamn-contrail: light-dark(rgba(190, 18, 60, 0.30), rgba(251, 113, 133, 0.45));
+  }
+
+  [data-astryx-theme="aviation"][data-season="summer"] {
+    --color-background-body: light-dark(#ECFAFD, #07161B);
+    --color-background-muted: light-dark(#D6F1F7, #112A33);
+    --color-background-subtle: light-dark(#F3FCFE, #0B1E25);
+    --color-accent: light-dark(#0E7490, #22D3EE);
+    --color-on-accent: light-dark(#FFFFFF, #042029);
+    --color-accent-muted: light-dark(#0E74901C, #22D3EE26);
+    --color-text-accent: light-dark(#155E75, #67E8F9);
+    --color-icon-accent: light-dark(#0E7490, #22D3EE);
+    --primary: light-dark(#0E7490, #0E7490);
+    --primary-dark: light-dark(#155E75, #155E75);
+    --tamn-sky-wash: light-dark(
+      radial-gradient(120% 65% at 15% 0%, #CCF3FB 0%, #ECFAFD 52%, #FFFDF2 100%),
+      radial-gradient(110% 60% at 50% 0%, #0D3542 0%, #07161B 64%, #050F13 100%)
+    );
+    --tamn-hero-sky-bg: linear-gradient(135deg, #082433 0%, #0C4A6E 56%, #0E7490 100%);
+    --tamn-contrail: light-dark(rgba(14, 116, 144, 0.32), rgba(34, 211, 238, 0.45));
+  }
+
+  [data-astryx-theme="aviation"][data-season="autumn"] {
+    --color-background-body: light-dark(#FEF6EC, #161009);
+    --color-background-muted: light-dark(#F9E8D2, #291D10);
+    --color-background-subtle: light-dark(#FFFBF5, #1D150D);
+    --color-accent: light-dark(#B45309, #F59E0B);
+    --color-on-accent: light-dark(#FFFFFF, #1C0F02);
+    --color-accent-muted: light-dark(#B453091C, #F59E0B26);
+    --color-text-accent: light-dark(#92400E, #FCD34D);
+    --color-icon-accent: light-dark(#B45309, #F59E0B);
+    --primary: light-dark(#B45309, #B45309);
+    --primary-dark: light-dark(#92400E, #92400E);
+    --tamn-sky-wash: light-dark(
+      radial-gradient(120% 65% at 15% 0%, #FDE3BF 0%, #FEF6EC 54%, #FFFBF5 100%),
+      radial-gradient(110% 60% at 50% 0%, #3A220D 0%, #161009 64%, #0E0A06 100%)
+    );
+    --tamn-hero-sky-bg: linear-gradient(135deg, #2B1406 0%, #5C280B 56%, #9A3412 100%);
+    --tamn-contrail: light-dark(rgba(180, 83, 9, 0.30), rgba(245, 158, 11, 0.45));
+  }
+
+  [data-astryx-theme="aviation"][data-season="winter"] {
+    --color-background-body: light-dark(#EEF6FC, #07111C);
+    --color-background-muted: light-dark(#DCEBF8, #122436);
+    --color-background-subtle: light-dark(#F6FAFE, #0B1927);
+    --color-accent: light-dark(#0369A1, #7DD3FC);
+    --color-on-accent: light-dark(#FFFFFF, #061A2B);
+    --color-accent-muted: light-dark(#0369A11C, #7DD3FC26);
+    --color-text-accent: light-dark(#075985, #BAE6FD);
+    --color-icon-accent: light-dark(#0369A1, #7DD3FC);
+    --primary: light-dark(#0369A1, #0369A1);
+    --primary-dark: light-dark(#075985, #075985);
+    --tamn-sky-wash: light-dark(
+      radial-gradient(120% 65% at 15% 0%, #D4E8FA 0%, #EEF6FC 54%, #FFFFFF 100%),
+      radial-gradient(110% 60% at 50% 0%, #102B47 0%, #07111C 64%, #040B13 100%)
+    );
+    --tamn-hero-sky-bg: linear-gradient(135deg, #081C30 0%, #0E3A5E 56%, #165B8A 100%);
+    --tamn-contrail: light-dark(rgba(3, 105, 161, 0.30), rgba(125, 211, 252, 0.48));
+  }
+
+  [data-astryx-theme="aviation"][data-season="tet"] {
+    --color-background-body: light-dark(#FEF3F0, #160B0B);
+    --color-background-muted: light-dark(#FBE0DA, #2B1515);
+    --color-background-subtle: light-dark(#FFF8F6, #1E0F0F);
+    --color-accent: light-dark(#B91C1C, #F87171);
+    --color-on-accent: light-dark(#FFFFFF, #240707);
+    --color-accent-muted: light-dark(#B91C1C1C, #F8717126);
+    --color-text-accent: light-dark(#991B1B, #FCA5A5);
+    --color-icon-accent: light-dark(#B91C1C, #F87171);
+    --primary: light-dark(#B91C1C, #B91C1C);
+    --primary-dark: light-dark(#991B1B, #991B1B);
+    --tamn-sky-wash: light-dark(
+      radial-gradient(120% 65% at 15% 0%, #FDE2CC 0%, #FEF3F0 52%, #FFF9F0 100%),
+      radial-gradient(110% 60% at 50% 0%, #421212 0%, #160B0B 64%, #0F0707 100%)
+    );
+    --tamn-hero-sky-bg: linear-gradient(135deg, #3B0707 0%, #7F1D1D 56%, #991B1B 100%);
+    --tamn-contrail: light-dark(rgba(185, 28, 28, 0.30), rgba(250, 204, 21, 0.45));
+  }
+
+  [data-astryx-theme="aviation"][data-season="christmas"] {
+    --color-background-body: light-dark(#EFFAF4, #071510);
+    --color-background-muted: light-dark(#D8F1E4, #102B21);
+    --color-background-subtle: light-dark(#F6FDF9, #0B1E17);
+    --color-accent: light-dark(#15803D, #34D399);
+    --color-on-accent: light-dark(#FFFFFF, #042116);
+    --color-accent-muted: light-dark(#15803D1C, #34D39926);
+    --color-text-accent: light-dark(#166534, #6EE7B7);
+    --color-icon-accent: light-dark(#15803D, #34D399);
+    --primary: light-dark(#15803D, #15803D);
+    --primary-dark: light-dark(#166534, #166534);
+    --tamn-sky-wash: light-dark(
+      radial-gradient(120% 65% at 15% 0%, #CFEFE0 0%, #EFFAF4 52%, #FFF9F6 100%),
+      radial-gradient(110% 60% at 50% 0%, #0D3829 0%, #071510 64%, #040E0A 100%)
+    );
+    --tamn-hero-sky-bg: linear-gradient(135deg, #06241B 0%, #0F4C36 56%, #166534 100%);
+    --tamn-contrail: light-dark(rgba(21, 128, 61, 0.30), rgba(251, 191, 36, 0.42));
+  }
+
+  [data-astryx-theme="aviation"][data-season="midautumn"] {
+    --color-background-body: light-dark(#FEF8EC, #09111F);
+    --color-background-muted: light-dark(#FAEBCC, #15233B);
+    --color-background-subtle: light-dark(#FFFDF7, #0D1729);
+    --color-accent: light-dark(#B45309, #FBBF24);
+    --color-on-accent: light-dark(#FFFFFF, #1C1202);
+    --color-accent-muted: light-dark(#B453091C, #FBBF2426);
+    --color-text-accent: light-dark(#92400E, #FCD34D);
+    --color-icon-accent: light-dark(#B45309, #FBBF24);
+    --primary: light-dark(#9A3412, #9A3412);
+    --primary-dark: light-dark(#7C2D12, #7C2D12);
+    --tamn-sky-wash: light-dark(
+      radial-gradient(120% 65% at 15% 0%, #FBE6B5 0%, #FEF8EC 52%, #FFFDF8 100%),
+      radial-gradient(110% 60% at 50% 0%, #162B4E 0%, #09111F 64%, #050A14 100%)
+    );
+    --tamn-hero-sky-bg: linear-gradient(135deg, #0B1A33 0%, #152C52 56%, #1E3A5F 100%);
+    --tamn-contrail: light-dark(rgba(180, 83, 9, 0.30), rgba(251, 191, 36, 0.50));
+  }
+
+  [data-astryx-theme="aviation"][data-season="national"] {
+    --color-background-body: light-dark(#FEF2F2, #160B0B);
+    --color-background-muted: light-dark(#FCDDDD, #2A1414);
+    --color-background-subtle: light-dark(#FFF7F7, #1E0E0E);
+    --color-accent: light-dark(#B91C1C, #F87171);
+    --color-on-accent: light-dark(#FFFFFF, #240707);
+    --color-accent-muted: light-dark(#B91C1C1C, #F8717126);
+    --color-text-accent: light-dark(#991B1B, #FCA5A5);
+    --color-icon-accent: light-dark(#B91C1C, #F87171);
+    --primary: light-dark(#B91C1C, #B91C1C);
+    --primary-dark: light-dark(#991B1B, #991B1B);
+    --tamn-sky-wash: light-dark(
+      radial-gradient(120% 65% at 15% 0%, #FCD9D9 0%, #FEF2F2 54%, #FFFBEB 100%),
+      radial-gradient(110% 60% at 50% 0%, #470F0F 0%, #160B0B 64%, #0E0707 100%)
+    );
+    --tamn-hero-sky-bg: linear-gradient(135deg, #450A0A 0%, #881313 56%, #991B1B 100%);
+    --tamn-contrail: light-dark(rgba(185, 28, 28, 0.32), rgba(250, 204, 21, 0.48));
+  }
 }
 
 /* shortcut: unlayered legacy Tailwind v3 dark bridge until M2-M5 migrate off hardcoded light utility classes, remove after M5 */

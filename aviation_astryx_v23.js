@@ -732,7 +732,7 @@
       { duration: 500, easing: 'cubic-bezier(.16,1,.3,1)' }
     ).onfinish = function () { ring.remove(); };
 
-    var glyphs = ['✈️', '☁️', '🛂', '🧳', '🌍', '🎫', '🧭', '⭐'];
+    var glyphs = (typeof window.getSeasonBurstGlyphsV24 === 'function' && window.getSeasonBurstGlyphsV24()) || ['✈️', '☁️', '🛂', '🧳', '🌍', '🎫', '🧭', '⭐'];
     var count = 6;
     for (var i = 0; i < count; i += 1) {
       (function () {

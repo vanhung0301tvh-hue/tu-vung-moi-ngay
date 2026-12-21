@@ -8,9 +8,9 @@
 
 const ALL_ARCADE_GAMES_V13 = [
   // 8 REMASTERED CLASSICS
-  { id: 'silksong', cat: 'action', badge: 'HD REMASTER', icon: '🕷️', name: 'Hollow Knight: Silksong HD', desc: 'Đồ họa Pharloom đa lớp, hiệu ứng chém tơ lụa phát sáng & giải ấn điền từ', col: '#e11d48', diff: '★★★★☆' },
-  { id: 'archery', cat: 'action', badge: 'HD REMASTER', icon: '🎯', name: 'Cung Thủ Hồng Tâm 3D', desc: 'Cung tên vật lý quỹ đạo cong, gió rừng hoàng hôn & nổ hạt Hồng Tâm', col: '#0284c7', diff: '★★★☆☆' },
-  { id: 'shadow', cat: 'action', badge: 'HD REMASTER', icon: '🥷', name: 'Võ Đài Shadow Fight Dojo HD', desc: 'Võ đường hoa anh đào rơi, kiếm khí Katana & Bí kỹ Lôi Ảnh hạ Boss', col: '#d97706', diff: '★★★★☆' },
+  { id: 'silksong', cat: 'action', badge: '3D 60FPS', icon: '🕷️', name: 'Hollow Knight: Silksong 3D', desc: 'Đấu trường Pharloom 3D sâu hút, cột nhà thờ đổ bóng & chém tơ lụa ánh kim', col: '#e11d48', diff: '★★★★☆' },
+  { id: 'archery', cat: 'action', badge: '3D 60FPS', icon: '🎯', name: 'Cung Thủ Hồng Tâm 3D', desc: 'Trường bắn 3D hoàng hôn, tên bay xuyên chiều sâu Z & nổ hạt Hồng Tâm', col: '#0284c7', diff: '★★★☆☆' },
+  { id: 'shadow', cat: 'action', badge: '3D 60FPS', icon: '🥷', name: 'Võ Đài Shadow Fight 3D', desc: 'Võ đường tatami 3D phản chiếu, hoa anh đào bay & kiếm khí Katana rực lửa', col: '#d97706', diff: '★★★★☆' },
   { id: 'offline', cat: 'reflex', badge: 'HD REMASTER', icon: '📡', name: 'Tam Đấu Offline: Nghe • Điền • Nói', desc: 'Vượt liên hoàn 3 ải Nghe sóng âm, Điền chữ & Xác nhận phát âm chuẩn', col: '#0d9488', diff: '★★★☆☆' },
   { id: 'match', cat: 'puzzle', badge: 'HD REMASTER', icon: '🔗', name: 'Ma Trận Nối Từ Điện Quang', desc: 'Ghép cặp thẻ từ Anh – Việt phát tia năng lượng hoàn thành trọn lô từ', col: '#059669', diff: '★★☆☆☆' },
   { id: 'listen_choose_vi', cat: 'reflex', badge: 'HD REMASTER', icon: '🎧', name: 'Sóng Âm Phản Xạ (Audio Radar)', desc: 'Nghe giọng chuẩn 1.0x / chậm 0.7x và chọn nhanh nghĩa tiếng Việt', col: '#2563eb', diff: '★★☆☆☆' },
@@ -18,13 +18,13 @@ const ALL_ARCADE_GAMES_V13 = [
   { id: 'typing', cat: 'reflex', badge: 'HD REMASTER', icon: '⌨️', name: 'Bàn Phím Cầu Vồng (Neon WPM)', desc: 'Phím cơ phát sáng từng ký tự & pháo hoa cầu vồng khi gõ đúng từ', col: '#0891b2', diff: '★★☆☆☆' },
 
   // 16 BRAND NEW GAMES (#9 -> #24)
-  { id: 'galaxy_shooter', cat: 'action', badge: 'HD 60FPS', icon: '🚀', name: 'Phi Thuyền Ngân Hà Bắn Từ', desc: 'Điều khiển chiến hạm không gian bắn tia Plasma nổ tung thiên thạch đúng nghĩa', col: '#0284c7', diff: '★★★★☆' },
-  { id: 'f1_racer', cat: 'action', badge: 'HD 60FPS', icon: '🏎️', name: 'Đua Xe F1 Nitro Từ Vựng', desc: 'Đường đua tốc độ cao giả lập 3D, trả lời đúng kích hoạt bình Nitro vượt đối thủ', col: '#dc2626', diff: '★★★☆☆' },
-  { id: 'deep_fishing', cat: 'action', badge: 'HD 60FPS', icon: '🎣', name: 'Câu Cá Đại Dương Săn Từ', desc: 'Bấm thả lưỡi câu bắt đúng chú cá nhiệt đới mang từ vựng mục tiêu dưới rạn san hô', col: '#0891b2', diff: '★★☆☆☆' },
-  { id: 'wizard_td', cat: 'action', badge: 'HD 60FPS', icon: '🏰', name: 'Thủ Thành Pháp Sư Chữ', desc: 'Niệm chú cầu lửa phép thuật tiêu diệt quái vật trước khi chạm pha lê thành trì', col: '#0d9488', diff: '★★★★☆' },
-  { id: 'bubble_pop', cat: 'action', badge: 'HD 60FPS', icon: '🫧', name: 'Bắn Bong Bóng Xà Phòng', desc: 'Chạm nổ ngay trên màn hình Canvas các bong bóng ánh kim mang từ đúng', col: '#06b6d4', diff: '★★☆☆☆' },
-  { id: 'brick_breaker', cat: 'action', badge: 'HD 60FPS', icon: '🧱', name: 'Phá Gạch Năng Lượng Từ Vựng', desc: 'Di chuyển thanh đỡ hứng bóng phá vỡ tường gạch Neon và giải rương câu hỏi', col: '#f59e0b', diff: '★★★☆☆' },
-  { id: 'dino_runner', cat: 'action', badge: 'HD 60FPS', icon: '🦖', name: 'Khủng Long Cyber Vượt Rào', desc: 'Nhảy qua xương rồng Neon tốc độ tăng dần & nạp khiên bất tử bằng từ vựng', col: '#10b981', diff: '★★★☆☆' },
+  { id: 'galaxy_shooter', cat: 'action', badge: '3D 60FPS', icon: '🚀', name: 'Phi Thuyền Ngân Hà 3D', desc: 'Trường sao warp 3D, tinh vân cyan & bắn plasma nổ tung thiên thạch đa diện', col: '#0284c7', diff: '★★★★☆' },
+  { id: 'f1_racer', cat: 'action', badge: '3D 60FPS', icon: '🏎️', name: 'Đua Xe F1 Nitro 3D', desc: 'Cao tốc phối cảnh 3D thực thụ, cổng tốc độ neon & phun lửa Nitro vượt đối thủ', col: '#dc2626', diff: '★★★☆☆' },
+  { id: 'deep_fishing', cat: 'action', badge: '3D 60FPS', icon: '🎣', name: 'Câu Cá Đại Dương 3D', desc: 'Tia nắng đáy biển, cá nhiệt đới phân lớp 3D & móc câu phát sáng dưới san hô', col: '#0891b2', diff: '★★☆☆☆' },
+  { id: 'wizard_td', cat: 'action', badge: '3D 60FPS', icon: '🏰', name: 'Thủ Thành Pháp Sư 3D', desc: 'Pháo đài đá khối 3D, tinh thể xoay & cầu lửa parabol quét sạch quái vật', col: '#0d9488', diff: '★★★★☆' },
+  { id: 'bubble_pop', cat: 'action', badge: '3D 60FPS', icon: '🫧', name: 'Bắn Bong Bóng Pha Lê 3D', desc: 'Cầu thủy tinh 3D phản quang đa lớp nổi bật trên sàn phối cảnh xanh thẳm', col: '#06b6d4', diff: '★★☆☆☆' },
+  { id: 'brick_breaker', cat: 'action', badge: '3D 60FPS', icon: '🧱', name: 'Phá Gạch Năng Lượng 3D', desc: 'Khối gạch nổi 3D phát sáng, thanh đỡ vuốt cảm ứng mượt trên điện thoại', col: '#f59e0b', diff: '★★★☆☆' },
+  { id: 'dino_runner', cat: 'action', badge: '3D 60FPS', icon: '🦖', name: 'Khủng Long Cyber 3D', desc: 'Đường chân trời 3D, Mecha-Dino giáp nổi & khiên năng lượng cầu xoay', col: '#10b981', diff: '★★★☆☆' },
   { id: 'word_snake', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🐍', name: 'Rắn Săn Chữ Cái Neon', desc: 'Điều khiển rắn ánh sáng ăn lần lượt từng chữ cái theo đúng thứ tự từ tiếng Anh', col: '#22c55e', diff: '★★★★☆' },
   { id: 'vocab_wordle', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🟩', name: 'Wordle Giải Mã Ô Chữ', desc: 'Đoán từ tiếng Anh trong 6 lượt với ô màu Xanh (đúng vị trí) & Vàng (sai vị trí)', col: '#15803d', diff: '★★★★☆' },
   { id: 'memory_flip', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🃏', name: 'Lật Thẻ Ký Ức Hoàng Gia', desc: 'Ghi nhớ vị trí các lá bài mạ vàng để lật khớp cặp Từ tiếng Anh & Nghĩa tiếng Việt', col: '#b45309', diff: '★★★☆☆' },
@@ -69,7 +69,7 @@ function getGameDistractors(targetWord, count = 3) {
 function arcadeTopBarHtml(icon, title, rightStatsHtml) {
   const sess = window._activeBatchSessV18;
   const progBadge = sess
-    ? `<span id="gm18-batch-prog" class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-700 font-extrabold">🎯 Đúng ${sess.masteredSet.size}/${sess.total} từ</span>`
+    ? `<span id="gm18-batch-prog" class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 font-extrabold whitespace-nowrap">🎯 ${sess.masteredSet.size}/${sess.total} từ</span>`
     : '';
   const srcTitle = sess ? sess.sourceTitle : (typeof getActiveGameTitle === 'function' ? getActiveGameTitle() : '');
   const sv = sess && sess.survival;
@@ -81,20 +81,20 @@ function arcadeTopBarHtml(icon, title, rightStatsHtml) {
     const timerTxt = sv.freezeLeft > 0 ? `🧊 ${sv.freezeLeft.toFixed(1)}s` : `${sv.timeLeft.toFixed(1)}s`;
     survivalHudHtml = `
       <div id="gm23-hud" class="tamn-arcade-hud mt-2 space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-2 font-black">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5 font-black">
             <span class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] tracking-wide">${escapeHtml(sv.tierLabel)}</span>
             <span id="gm23-hp-lbl" aria-label="Mạng sinh tồn">${hpText}</span>
             <span id="gm23-shield-lbl" class="px-2 py-0.5 rounded-full bg-sky-700 text-white text-[10px] ${sv.shieldActive ? '' : 'hidden'}">🛡️ KHIÊN</span>
             <span id="gm23-streak-lbl" class="text-amber-300 font-mono">${sv.streak >= 3 ? `🔥 FEVER x${sv.streak}` : `🔥 x${sv.streak}`}</span>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" id="gm23-ll-fifty" data-left="${sv.lifelines.fifty}" ${sv.lifelines.fifty <= 0 ? 'disabled' : ''} onclick="window.useArcadeLifelineV23('fifty')" class="tamn-arcade-ll" title="Loại 2 đáp án sai (Phím Q)">[Q] 50/50</button>
-            <button type="button" id="gm23-ll-freeze" data-left="${sv.lifelines.freeze}" ${sv.lifelines.freeze <= 0 ? 'disabled' : ''} onclick="window.useArcadeLifelineV23('freeze')" class="tamn-arcade-ll" title="Đóng băng đồng hồ +8s (Phím W)">[W] +8s</button>
-            <button type="button" id="gm23-ll-shield" data-left="${sv.lifelines.shield}" ${sv.lifelines.shield <= 0 ? 'disabled' : ''} onclick="window.useArcadeLifelineV23('shield')" class="tamn-arcade-ll" title="Khiên chắn 1 câu sai (Phím E)">[E] Khiên</button>
+          <div class="flex flex-nowrap items-center gap-1.5 overflow-x-auto tamn-no-scrollbar">
+            <button type="button" id="gm23-ll-fifty" data-left="${sv.lifelines.fifty}" ${sv.lifelines.fifty <= 0 ? 'disabled' : ''} onclick="window.useArcadeLifelineV23('fifty')" class="tamn-arcade-ll shrink-0 whitespace-nowrap" title="Loại 2 đáp án sai (Phím Q)">[Q] 50/50</button>
+            <button type="button" id="gm23-ll-freeze" data-left="${sv.lifelines.freeze}" ${sv.lifelines.freeze <= 0 ? 'disabled' : ''} onclick="window.useArcadeLifelineV23('freeze')" class="tamn-arcade-ll shrink-0 whitespace-nowrap" title="Đóng băng đồng hồ +8s (Phím W)">[W] +8s</button>
+            <button type="button" id="gm23-ll-shield" data-left="${sv.lifelines.shield}" ${sv.lifelines.shield <= 0 ? 'disabled' : ''} onclick="window.useArcadeLifelineV23('shield')" class="tamn-arcade-ll shrink-0 whitespace-nowrap" title="Khiên chắn 1 câu sai (Phím E)">[E] Khiên</button>
           </div>
         </div>
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2">
           <div id="gm23-timer-track" class="tamn-arcade-timer-track flex-1">
             <div id="gm23-timer-fill" class="tamn-arcade-timer-fill" style="width:${pct.toFixed(1)}%;background-color:${fillCol};"></div>
           </div>
@@ -103,17 +103,17 @@ function arcadeTopBarHtml(icon, title, rightStatsHtml) {
       </div>`;
   }
   return `
-    <div class="travel-card p-3 sm:p-3.5 border border-slate-900/10 bg-white/95">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <button onclick="if(window._activeBatchSessV18)window._activeBatchSessV18.cleanup();go('games')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer shrink-0">← Luyện Từ &amp; Game</button>
+    <div class="rounded-2xl p-3 sm:p-3.5 border border-[var(--border)] bg-[var(--card)] shadow-sm min-w-0">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0">
+        <div class="flex items-center gap-2 min-w-0 flex-1">
+          <button type="button" onclick="if(window._activeBatchSessV18)window._activeBatchSessV18.cleanup();go('games')" class="min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--content)] hover:border-sky-500 border border-[var(--border)] text-[var(--color-text-primary)] text-xs font-extrabold cursor-pointer shrink-0">← Game</button>
           <span class="text-lg shrink-0">${icon}</span>
-          <div class="min-w-0">
-            <div class="font-black text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(title)}</div>
-            <div class="text-[10px] text-teal-700 font-bold truncate">Nguồn từ: ${escapeHtml(srcTitle)}</div>
+          <div class="min-w-0 flex-1">
+            <div class="font-black text-xs sm:text-sm text-[var(--color-text-primary)] truncate">${escapeHtml(title)}</div>
+            <div class="text-[10px] text-teal-600 font-bold truncate">Nguồn từ: ${escapeHtml(srcTitle)}</div>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs font-mono font-extrabold">${progBadge}${rightStatsHtml || ''}</div>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono font-extrabold">${progBadge}${rightStatsHtml || ''}</div>
       </div>
       ${survivalHudHtml}
     </div>`;

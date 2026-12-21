@@ -564,13 +564,26 @@
       const cfg = getCfg();
       const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
 
-      // Đọc song song từ TextDB Vault + Ntfy Stream (+ Cold Backup chỉ đọc 1 lần đầu phiên để không bao giờ dính giới hạn 100 lượt/ngày!)
-      const [vaultData, streamUsers, coldData] = await Promise.all([
+      // Đọc song song từ TextDB Vault + Ntfy Stream + Chủ đề Mùa/Lễ toàn cục (+ Cold Backup chỉ đọc 1 lần đầu phiên!)
+      const [vaultData, streamUsers, remoteThemeDoc, coldData] = await Promise.all([
         textDbGet(vaultKey, 6500),
         ntfyReadUserStream(),
+        textDbGet('tamn-theme-v24', 5000),
         !_coldBackupFetchedOnce ? fetchAutoCloudDataset().catch(() => null) : Promise.resolve(null)
       ]);
       if (coldData) _coldBackupFetchedOnce = true;
+
+      // Đồng bộ chủ đề Mùa & Lễ do Admin đặt (ưu tiên bản cập nhật mới nhất)
+      let latestSeasonRec = null;
+      const candSeasons = [remoteThemeDoc, vaultData && vaultData.seasonalTheme].filter(x => x && typeof x === 'object' && x.id);
+      candSeasons.forEach(s => {
+        if (!latestSeasonRec || Number(s.updatedAt || 0) >= Number(latestSeasonRec.updatedAt || 0)) {
+          latestSeasonRec = { id: String(s.id), updatedAt: Number(s.updatedAt || 0), updatedBy: String(s.updatedBy || 'admin') };
+        }
+      });
+      if (latestSeasonRec && typeof window.onCloudSeasonSyncV24 === 'function') {
+        window.onCloudSeasonSyncV24(latestSeasonRec);
+      }
 
       const delSet = getDeletedUserCodes();
       REVOKED_BOT_CODES.forEach(c => delSet.add(c));
@@ -685,13 +698,15 @@
         state.orders.slice(0, 60).forEach(o => {
           if (o && o.code && !delOrdSet.has(String(o.code).toUpperCase())) nextOrdersObj[o.code] = o;
         });
+        const preservedSeason = latestSeasonRec || (vaultData && vaultData.seasonalTheme) || (typeof window.getGlobalSeasonRecordV24 === 'function' ? window.getGlobalSeasonRecordV24() : null);
         await textDbPut(vaultKey, {
           v: 13,
           updatedAt: Date.now(),
           users: nextVaultUsers,
           del: Array.from(delSet),
           delOrders: Array.from(delOrdSet).slice(-500),
-          orders: nextOrdersObj
+          orders: nextOrdersObj,
+          seasonalTheme: preservedSeason && preservedSeason.id ? preservedSeason : null
         });
         await Promise.allSettled(localNeedPush.map(u => Promise.allSettled([
           textDbPut(`tamn-u13-${cloudUserSlug(u.username)}`, compactUserForAutoCloud(u)),
@@ -861,6 +876,46 @@
         fetch(`https://ntfy.sh/${getCfg().realtimePushTopic}`, {
           method: 'POST',
           body: JSON.stringify({ sender: CLIENT_INSTANCE_ID, ts: Date.now(), ord: ord.code })
+        }).catch(() => {});
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  window.pushGlobalSeasonToCloudV24 = async function (rec) {
+    if (!rec || !rec.id) return false;
+    if (typeof isAdmin === 'function' && !isAdmin()) return false;
+    if (isLocalSandboxHost() || !isCloudEnabled()) return false;
+    const cfg = getCfg();
+    const payload = {
+      id: String(rec.id),
+      updatedAt: Number(rec.updatedAt) || Date.now(),
+      updatedBy: 'admin'
+    };
+    const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
+    try {
+      await textDbPut('tamn-theme-v24', payload, 5000);
+      const curVault = await textDbGet(vaultKey, 4500);
+      if (curVault && typeof curVault === 'object') {
+        curVault.seasonalTheme = payload;
+        curVault.updatedAt = Date.now();
+        await textDbPut(vaultKey, curVault, 5000);
+      }
+      if (typeof getActiveCloudDbUrl === 'function' && getActiveCloudDbUrl()) {
+        await fbRequest('siteConfig/seasonalTheme', 'PUT', payload).catch(() => {});
+      }
+      if (cfg.realtimePushTopic) {
+        fetch(`https://ntfy.sh/${cfg.realtimePushTopic}`, {
+          method: 'POST',
+          body: JSON.stringify({ sender: CLIENT_INSTANCE_ID, ts: payload.updatedAt, season: payload.id })
+        }).catch(() => {});
+      }
+      if (cfg.ntfyUserStreamTopic) {
+        fetch(`https://ntfy.sh/${cfg.ntfyUserStreamTopic}`, {
+          method: 'POST',
+          body: JSON.stringify({ tp: 'season_v24', id: payload.id, ts: payload.updatedAt })
         }).catch(() => {});
       }
       return true;
