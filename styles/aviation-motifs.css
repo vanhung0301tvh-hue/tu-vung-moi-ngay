@@ -1364,6 +1364,26 @@
     --tamn-vua-a1: #FACC15; --tamn-vua-a2: #B91C1C; --tamn-vua-a3: #F59E0B; --tamn-vua-a4: #DC2626;
     --tamn-vua-btn1: #EF4444; --tamn-vua-btn2: #B91C1C; --tamn-vua-edge: #7F1D1D; --tamn-vua-on: #FFFFFF;
   }
+  html[data-season="hungkings"] {
+    --tamn-vua-a1: #FB923C; --tamn-vua-a2: #9A3412; --tamn-vua-a3: #FACC15; --tamn-vua-a4: #B45309;
+    --tamn-vua-btn1: #EA580C; --tamn-vua-btn2: #9A3412; --tamn-vua-edge: #7C2D12; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="teachersday"] {
+    --tamn-vua-a1: #2DD4BF; --tamn-vua-a2: #0F766E; --tamn-vua-a3: #FBBF24; --tamn-vua-a4: #0284C7;
+    --tamn-vua-btn1: #14B8A6; --tamn-vua-btn2: #0F766E; --tamn-vua-edge: #115E59; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="halloween"] {
+    --tamn-vua-a1: #FB923C; --tamn-vua-a2: #C2410C; --tamn-vua-a3: #FACC15; --tamn-vua-a4: #0E7490;
+    --tamn-vua-btn1: #F97316; --tamn-vua-btn2: #C2410C; --tamn-vua-edge: #7C2D12; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="valentine"] {
+    --tamn-vua-a1: #FB7185; --tamn-vua-a2: #9F1239; --tamn-vua-a3: #F59E0B; --tamn-vua-a4: #BE123C;
+    --tamn-vua-btn1: #E11D48; --tamn-vua-btn2: #9F1239; --tamn-vua-edge: #881337; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="newyear"] {
+    --tamn-vua-a1: #FBBF24; --tamn-vua-a2: #0369A1; --tamn-vua-a3: #38BDF8; --tamn-vua-a4: #F59E0B;
+    --tamn-vua-btn1: #0EA5E9; --tamn-vua-btn2: #0369A1; --tamn-vua-edge: #075985; --tamn-vua-on: #FFFFFF;
+  }
 
   #tamn-season-fx-layer {
     position: fixed;
@@ -1475,10 +1495,162 @@
     box-shadow: var(--shadow-inset-selected), var(--shadow-med);
   }
 
+  /* === 12B. Dressed Hippo Costume & Interactive Home Mascot Stage === */
+  .tamn-hippo-dressed {
+    position: relative;
+    display: inline-block;
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    overflow: visible;
+    line-height: 0;
+  }
+  .tamn-hippo-dressed__img {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    object-fit: cover;
+    display: block;
+    user-select: none;
+  }
+  .tamn-hippo-costume-svg {
+    position: absolute;
+    inset: -14% -10% -6% -10%;
+    width: 120%;
+    height: 120%;
+    pointer-events: none;
+    overflow: visible;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.28));
+  }
+
+  .tamn-mascot-stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: 20px;
+    padding: 16px 18px;
+    background: var(--tamn-hero-sky-bg);
+    background-color: #0b223d;
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: var(--shadow-med);
+  }
+  .tamn-stage-track {
+    position: relative;
+    height: 30px;
+    margin: 4px 0 12px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px dashed rgba(255, 255, 255, 0.28);
+  }
+  .tamn-stage-jet {
+    position: absolute;
+    top: 50%;
+    left: -12%;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 16px;
+    font-weight: 800;
+    white-space: nowrap;
+    transform: translateY(-50%);
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+    animation: tamnStageJetFly 11s linear infinite;
+  }
+  .tamn-stage-jet::before {
+    content: "";
+    width: 68px;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.78) 100%);
+  }
+  @keyframes tamnStageJetFly {
+    0% { transform: translate(-10%, -50%) scale(0.95); opacity: 0; }
+    8% { opacity: 1; }
+    92% { opacity: 1; }
+    100% { transform: translate(calc(100vw), -50%) scale(1.02); opacity: 0; }
+  }
+
+  .tamn-mascot-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .tamn-mascot-actor {
+    position: relative;
+    min-height: 92px;
+    min-width: 0;
+    padding: 10px 8px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.11);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    text-align: center;
+    transition: transform 180ms cubic-bezier(.2,.9,.25,1.2), background-color 180ms ease, border-color 180ms ease;
+    animation: tamnMascotIdle 3.4s ease-in-out infinite;
+  }
+  .tamn-mascot-actor:nth-child(2) { animation-delay: -1.1s; }
+  .tamn-mascot-actor:nth-child(3) { animation-delay: -2.2s; }
+  .tamn-mascot-actor:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.55);
+  }
+  .tamn-mascot-actor[data-active="true"] {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: #FDE047;
+    box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.55), 0 8px 18px -6px rgba(0, 0, 0, 0.45);
+  }
+  .tamn-mascot-actor.is-cheering {
+    animation: tamnMascotCheer 520ms cubic-bezier(.2,.9,.25,1.3);
+  }
+  .tamn-mascot-actor__avatar {
+    width: 48px;
+    height: 48px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 34px;
+    line-height: 1;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.32));
+  }
+  @keyframes tamnMascotIdle {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+  @keyframes tamnMascotCheer {
+    0% { transform: scale(1) rotate(0deg); }
+    28% { transform: scale(1.12) translateY(-8px) rotate(-6deg); }
+    58% { transform: scale(1.08) translateY(-4px) rotate(6deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+
+  .tamn-mascot-bubble {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(6, 16, 32, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+  }
+
   @media (max-width: 639px) {
     .tamn-season-corner { top: 58px; font-size: 20px; opacity: 0.55; }
     .tamn-spx { font-size: calc(var(--ssz, 18px) * 0.85); }
     .tamn-season-strip { padding: 10px 12px; gap: 8px; }
+    .tamn-mascot-stage { padding: 12px; }
+    .tamn-mascot-row { gap: 6px; }
+    .tamn-mascot-actor { min-height: 82px; padding: 8px 4px; }
+    .tamn-mascot-actor__avatar { width: 40px; height: 40px; font-size: 28px; }
   }
 
   /* === 13. Reduced Motion Guarantees === */
@@ -1501,10 +1673,15 @@
     .tamn-season-strip__ico,
     .tamn-season-card,
     .tamn-turntable-ico__glyph,
-    .tamn-turntable-ico__ao {
+    .tamn-turntable-ico__ao,
+    .tamn-stage-jet,
+    .tamn-mascot-actor,
+    .tamn-mascot-actor.is-cheering,
+    .tamn-hippo-costume-svg {
       animation: none !important;
       transition: none !important;
     }
+    .tamn-stage-jet { left: 42%; opacity: 0.95; }
     .tamn-sky-cruise-jet {
       offset-distance: 62%;
       opacity: 0.72;
@@ -1532,10 +1709,15 @@
   body.reduce-motion .tamn-season-strip__ico,
   body.reduce-motion .tamn-season-card,
   body.reduce-motion .tamn-turntable-ico__glyph,
-  body.reduce-motion .tamn-turntable-ico__ao {
+  body.reduce-motion .tamn-turntable-ico__ao,
+  body.reduce-motion .tamn-stage-jet,
+  body.reduce-motion .tamn-mascot-actor,
+  body.reduce-motion .tamn-mascot-actor.is-cheering,
+  body.reduce-motion .tamn-hippo-costume-svg {
     animation: none !important;
     transition: none !important;
   }
+  body.reduce-motion .tamn-stage-jet { left: 42%; opacity: 0.95; }
   body.reduce-motion .tamn-sky-cruise-jet {
     offset-distance: 62%;
     opacity: 0.72;

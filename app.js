@@ -65,6 +65,9 @@ function getAtlasPartWords(topic, partNo) {
 // LOGO & LINH VẬT HÀ MÃ MẶC ĐỒ BÒ SỮA (SVG)
 // =========================================================================
 function hippoCowSvg(cls = 'w-full h-full') {
+  if (typeof window.renderDressedHippoV24 === 'function') {
+    return window.renderDressedHippoV24(cls);
+  }
   return `<img src="mascot-hippo-cow.webp?v=18.0" alt="Linh vật Bé Hà Mã Bò Sữa" class="${cls} rounded-full object-cover select-none" style="display:block;" draggable="false" />`;
 }
 
@@ -9116,25 +9119,25 @@ window.renderAddHomeScreenCardV19 = function (compact = false) {
   }
   const hasPrompt = Boolean(window._deferredPwaPrompt);
   return `
-    <div id="tamn-add-home-card" class="rounded-3xl p-4 sm:p-5 border border-[var(--border)] shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3.5" style="background:linear-gradient(135deg,#f0fdfa 0%,#e0f2fe 100%);">
+    <div id="tamn-add-home-card" class="rounded-3xl p-4 sm:p-5 bg-[var(--card)] border border-[var(--color-border-emphasized)] shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
       <div class="flex items-center gap-3.5 min-w-0">
-        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-teal-700 text-white p-1.5 shadow-lg shrink-0 flex items-center justify-center">
+        <div id="tamn-pwa-mascot-slot" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl p-1 shadow-lg shrink-0 flex items-center justify-center" style="background:var(--primary);">
           ${typeof hippoCowSvg === 'function' ? hippoCowSvg('w-full h-full') : '📲'}
         </div>
         <div class="min-w-0 space-y-0.5">
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="px-2 py-0.5 rounded-full bg-teal-700 text-white text-[10px] font-black uppercase">📲 Ứng dụng Màn hình chính</span>
-            <span class="text-[10px] font-extrabold text-sky-800">Android • iPhone • Máy tính</span>
+            <span class="px-2 py-0.5 rounded-full text-white text-[10px] font-black uppercase" style="background:var(--primary);">📲 Ứng dụng Màn hình chính</span>
+            <span class="text-[10px] font-extrabold text-[var(--color-text-accent)]">Android • iPhone • Máy tính</span>
           </div>
-          <div class="font-black text-sm sm:text-base text-slate-900 truncate">Thêm "Tiếng Anh Mỗi Ngày" vào Màn Hình Chính</div>
-          <p class="text-xs text-slate-600 leading-snug">Mở nhanh 1 chạm toàn màn hình như App thật, giữ nguyên tài khoản & đồng bộ ảnh đại diện trên mọi thiết bị.</p>
+          <div class="font-black text-sm sm:text-base text-[var(--color-text-primary)] truncate">Thêm "Tiếng Anh Mỗi Ngày" vào Màn Hình Chính</div>
+          <p class="text-xs text-[var(--color-text-secondary)] leading-snug">Mở nhanh 1 chạm toàn màn hình như App thật, giữ nguyên tài khoản &amp; đồng bộ ảnh đại diện trên mọi thiết bị.</p>
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <button id="pwa-primary-install-btn" type="button" onclick="triggerAddToHomeScreenV19()" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-black cursor-pointer shadow-md transition">
-          ${hasPrompt ? '📲 Thêm vào Màn hình chính (1 chạm)' : '➕ Thêm vào Màn hình chính'}
+        <button id="pwa-primary-install-btn" type="button" onclick="triggerAddToHomeScreenV19()" class="flex-1 sm:flex-initial min-h-[42px] px-4 py-2.5 rounded-2xl text-white text-xs font-black cursor-pointer shadow-md transition" style="background:var(--primary);">
+          ${hasPrompt ? '📲 Thêm vào Màn hình chính' : '➕ Thêm vào Màn hình chính'}
         </button>
-        ${!compact ? `<button type="button" onclick="dismissHomePwaCardTempV19()" title="Ẩn tạm" class="px-2.5 py-2.5 rounded-xl bg-white/80 hover:bg-white text-slate-500 text-xs font-bold border border-slate-200 cursor-pointer">✕</button>` : ''}
+        ${!compact ? `<button type="button" onclick="dismissHomePwaCardTempV19()" title="Ẩn tạm" aria-label="Ẩn thông báo cài app" class="min-h-[42px] px-3 py-2.5 rounded-xl bg-[var(--content)] hover:bg-[var(--color-overlay-hover)] text-[var(--color-text-secondary)] text-xs font-bold border border-[var(--border)] cursor-pointer">✕</button>` : ''}
       </div>
     </div>`;
 };
