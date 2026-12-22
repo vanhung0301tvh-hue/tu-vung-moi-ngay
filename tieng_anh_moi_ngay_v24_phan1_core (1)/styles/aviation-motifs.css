@@ -1,0 +1,1547 @@
+/* ============================================================================
+ * TIẾNG ANH MỖI NGÀY v23.0 — AIRPLANES & CLOUDS VISUAL MOTIFS (@layer components)
+ * GPU-composited 3-layer cloudscape backdrop, cruising jetliner, flight crest,
+ * cloud-backed hub headers, 2-zone boarding pass hero, JetProgress,
+ * FlightRouteStepper, Radar visualizer, and paper-plane empty states.
+ * ========================================================================== */
+
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@layer components {
+  .tamn-svg-inline {
+    display: inline-block;
+    vertical-align: -0.125em;
+  }
+
+  /* === 1. Layered Atmospheric Cloudscape Backdrop (#tamn-sky-backdrop) === */
+  .tamn-sky-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    max-inline-size: 100vw;
+    background: var(--tamn-sky-wash);
+    transition: opacity var(--duration-exit) var(--ease-exit),
+      visibility var(--duration-exit) var(--ease-exit);
+  }
+
+  .tamn-sky-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .tamn-sky-layer--cirrus {
+    opacity: 0.45;
+  }
+  .tamn-sky-cirrus-a {
+    position: absolute;
+    inset-block-start: 4%;
+    inset-inline-start: 6%;
+    inline-size: clamp(200px, 28vw, 380px);
+    height: auto;
+  }
+  .tamn-sky-cirrus-b {
+    position: absolute;
+    inset-block-start: 14%;
+    inset-inline-end: 8%;
+    inline-size: clamp(180px, 24vw, 340px);
+    height: auto;
+  }
+
+  .tamn-sky-layer--clouds-far {
+    opacity: 0.72;
+    will-change: transform;
+    animation: tamnCloudDriftFar 68s linear infinite alternate;
+  }
+  .tamn-sky-cloud-far-1 {
+    position: absolute;
+    inset-block-start: 10%;
+    inset-inline-start: -2%;
+    inline-size: clamp(210px, 26vw, 360px);
+    height: auto;
+  }
+  .tamn-sky-cloud-far-2 {
+    position: absolute;
+    inset-block-start: 22%;
+    inset-inline-end: 4%;
+    inline-size: clamp(230px, 28vw, 390px);
+    height: auto;
+  }
+
+  .tamn-sky-layer--clouds-near {
+    opacity: 0.88;
+    will-change: transform;
+    animation: tamnCloudDriftNear 48s linear infinite alternate;
+  }
+  .tamn-sky-cloud-near-1 {
+    position: absolute;
+    inset-block-end: 8%;
+    inset-inline-start: 4%;
+    inline-size: clamp(240px, 30vw, 420px);
+    height: auto;
+  }
+  .tamn-sky-cloud-near-2 {
+    position: absolute;
+    inset-block-end: 14%;
+    inset-inline-end: -3%;
+    inline-size: clamp(260px, 32vw, 450px);
+    height: auto;
+  }
+
+  .tamn-sky-layer--plane {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    block-size: min(44vh, 340px);
+    overflow: hidden;
+  }
+  .tamn-sky-contrail-svg {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    opacity: 0.8;
+  }
+  .tamn-sky-cruise-jet {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 46px;
+    block-size: 30px;
+    color: var(--color-accent);
+    will-change: transform, offset-distance;
+    offset-path: path('M -40 165 Q 340 42 740 112 T 1500 54');
+    offset-rotate: auto;
+    offset-distance: 0%;
+    animation: tamnJetCruise 28s linear infinite;
+  }
+
+  @keyframes tamnCloudDriftFar {
+    0% { transform: translate3d(-24px, 0, 0); }
+    100% { transform: translate3d(28px, -6px, 0); }
+  }
+  @keyframes tamnCloudDriftNear {
+    0% { transform: translate3d(22px, 0, 0); }
+    100% { transform: translate3d(-30px, 6px, 0); }
+  }
+  @keyframes tamnJetCruise {
+    0% { offset-distance: 0%; opacity: 0; }
+    6% { opacity: 0.85; }
+    92% { opacity: 0.85; }
+    100% { offset-distance: 100%; opacity: 0; }
+  }
+
+  /* Focus Mode (Exam Room & Video Lounge): zero distraction & zero GPU cost */
+  body.tamn-focus-mode #tamn-sky-backdrop {
+    display: none;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: none;
+  }
+  body.tamn-focus-mode #tamn-sky-backdrop * {
+    animation-play-state: paused !important;
+  }
+
+  /* === 2. TopNav Flight Crest (replaces raw emoji TRAVEL pill) === */
+  .tamn-flight-crest {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-block: 2px;
+    padding-inline: 8px;
+    border-radius: var(--radius-full);
+    background: var(--color-accent-muted);
+    color: var(--color-text-accent);
+    border: var(--border-width) solid var(--color-border);
+    font-family: var(--font-family-code);
+    font-size: 10px;
+    font-weight: var(--font-weight-bold);
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .tamn-flight-crest svg {
+    inline-size: 15px;
+    block-size: 15px;
+    flex-shrink: 0;
+  }
+
+  /* === 3. Unified Cloud-Backed Hub Header (TamnAviation.skyHeaderHtml) === */
+  .tamn-sky-header {
+    position: relative;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    padding: var(--spacing-5);
+    border-radius: var(--radius-container);
+    background: var(--color-background-card);
+    border: var(--border-width) solid var(--color-border);
+    box-shadow: var(--shadow-low);
+    overflow: clip;
+  }
+  .tamn-sky-header__body {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-1-5);
+    min-inline-size: 0;
+    flex: 1 1 280px;
+  }
+  .tamn-kicker {
+    font-family: var(--font-family-code);
+    font-size: var(--text-supporting-size);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-accent);
+  }
+  .tamn-sky-header__title {
+    font-family: var(--font-family-heading);
+    font-size: clamp(1.25rem, 2.2vw, 1.625rem);
+    font-weight: var(--font-weight-bold);
+    line-height: 1.28;
+    letter-spacing: -0.02em;
+    color: var(--color-text-primary);
+  }
+  .tamn-sky-header__subtitle {
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
+    color: var(--color-text-secondary);
+    max-inline-size: 62ch;
+  }
+  .tamn-sky-header__meta {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+  .tamn-sky-header__art {
+    position: absolute;
+    inset-block-start: -8px;
+    inset-inline-end: 8px;
+    inline-size: 196px;
+    block-size: 112px;
+    pointer-events: none;
+    opacity: 0.72;
+    z-index: 0;
+  }
+  .tamn-sky-header__art .tamn-header-cloud {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    inline-size: 170px;
+    height: auto;
+  }
+  .tamn-sky-header__art .tamn-header-plane {
+    position: absolute;
+    inset-block-start: 14px;
+    inset-inline-end: 26px;
+    inline-size: 56px;
+    height: auto;
+    color: var(--color-accent);
+  }
+
+  /* === 4. Home 2-Zone Boarding-Pass Hero (<= 2 nesting levels) === */
+  .tamn-boarding-pass {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr);
+    border-radius: var(--radius-page);
+    border: var(--border-width) solid var(--color-border);
+    box-shadow: var(--shadow-med);
+    overflow: clip;
+    background: var(--color-background-card);
+  }
+  .tamn-bp-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    padding: clamp(1.25rem, 3vw, 2rem);
+    background-color: #0B2542;
+    background-image: var(--tamn-hero-sky-bg);
+    overflow: hidden;
+    min-inline-size: 0;
+  }
+  .tamn-bp-arc-stage {
+    position: relative;
+    inline-size: 100%;
+    block-size: 96px;
+    margin-block-start: var(--spacing-1);
+    overflow: hidden;
+  }
+  .tamn-bp-arc-svg {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+  .tamn-arc-jet {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    inline-size: 32px;
+    block-size: 22px;
+    color: #FFFFFF;
+    offset-path: path('M 20 76 Q 170 10 330 48');
+    offset-rotate: auto;
+    offset-distance: 68%;
+    animation: tamnArcGlide 11s var(--ease-standard) infinite;
+    will-change: offset-distance, transform;
+  }
+  @keyframes tamnArcGlide {
+    0% { offset-distance: 6%; opacity: 0.25; }
+    12% { opacity: 1; }
+    88% { opacity: 1; }
+    100% { offset-distance: 94%; opacity: 0.25; }
+  }
+
+  .tamn-bp-stub {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    padding: clamp(1.25rem, 2.5vw, 1.75rem);
+    background: var(--color-background-card);
+    border-inline-start: 1px dashed var(--color-border-emphasized);
+    min-inline-size: 0;
+  }
+  .tamn-bp-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-block: var(--border-width) solid var(--color-border);
+    padding-block: var(--spacing-3);
+    gap: var(--spacing-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .tamn-bp-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+  .tamn-bp-stat + .tamn-bp-stat {
+    border-inline-start: var(--border-width) solid var(--color-border);
+    padding-inline-start: var(--spacing-2);
+  }
+
+  @media (max-width: 899px) {
+    .tamn-boarding-pass {
+      grid-template-columns: minmax(0, 1fr);
+      border-radius: var(--radius-container);
+    }
+    .tamn-bp-stub {
+      border-inline-start: 0;
+      border-block-start: 1px dashed var(--color-border-emphasized);
+    }
+  }
+
+  /* === 5. JetProgress (20x20 Swept-Wing Plane Tip + Cloud Waypoints) === */
+  .tamn-jet-progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-1-5);
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .tamn-jet-progress__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    font-size: var(--text-supporting-size);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+  .tamn-jet-track-wrap {
+    position: relative;
+    padding-block: 8px;
+  }
+  .tamn-jet-track-wrap .astryx-progress-bar-track {
+    block-size: 8px;
+  }
+  .tamn-jet-tip {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: clamp(10px, var(--tamn-progress, 0%), calc(100% - 10px));
+    transform: translate(-50%, -50%);
+    inline-size: 20px;
+    block-size: 20px;
+    color: var(--color-accent);
+    background: var(--color-background-surface);
+    border-radius: var(--radius-full);
+    padding: 2px;
+    box-shadow: var(--shadow-low);
+    transition: inset-inline-start var(--duration-medium) var(--ease-standard);
+    pointer-events: none;
+  }
+  .tamn-jet-marks {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    font-size: 11px;
+    color: var(--color-text-secondary);
+  }
+  .tamn-jet-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  /* === 6. FlightRouteStepper (Runway + Cloud Milestones + Active Plane) === */
+  .tamn-flight-stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    overflow-x: auto;
+    max-inline-size: 100%;
+    padding-block: var(--spacing-1-5);
+    scrollbar-width: thin;
+  }
+  .tamn-step-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    flex-shrink: 0;
+  }
+  .tamn-step-node {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1-5);
+    padding-block: 6px;
+    padding-inline: 10px;
+    border-radius: var(--radius-full);
+    border: var(--border-width) solid var(--color-border);
+    background: var(--color-background-surface);
+    color: var(--color-text-secondary);
+    font-size: var(--text-supporting-size);
+    font-weight: var(--font-weight-semibold);
+    transition: border-color var(--duration-fast) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+  .tamn-step-item[data-step-state="done"] .tamn-step-node {
+    border-color: var(--color-border-success);
+    background: var(--color-success-muted);
+    color: var(--color-on-success-muted);
+  }
+  .tamn-step-item[aria-current="step"] .tamn-step-node {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    box-shadow: var(--shadow-low);
+  }
+  .tamn-step-runway {
+    inline-size: 24px;
+    block-size: 2px;
+    border-block-start: 2px dashed var(--color-border-emphasized);
+    flex-shrink: 0;
+  }
+
+  /* === 7. Speaking Radar Visualizer (Aviation Sapphire/Cyan, Zero Purple) === */
+  .tamn-radar-box {
+    position: relative;
+    border-radius: var(--radius-container);
+    border: var(--border-width) solid var(--color-border);
+    background: var(--color-background-surface);
+    padding: var(--spacing-2);
+    overflow: hidden;
+  }
+  .tamn-radar-rings {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.25;
+  }
+  .tamn-radar-canvas {
+    position: relative;
+    z-index: 1;
+    inline-size: 100%;
+    block-size: 44px;
+    border-radius: var(--radius-element);
+    display: block;
+    background: transparent;
+  }
+  .tamn-radar-status {
+    margin-block-start: var(--spacing-1);
+    font-size: var(--text-supporting-size);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-secondary);
+  }
+
+  /* === 8. Empty State Flight Illustration === */
+  .tamn-empty-flight {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: var(--spacing-2);
+    padding-block: var(--spacing-8);
+    padding-inline: var(--spacing-4);
+    border-radius: var(--radius-container);
+    border: var(--border-width) dashed var(--color-border-emphasized);
+    background: var(--color-background-surface);
+  }
+  .tamn-empty-flight__art {
+    position: relative;
+    inline-size: 140px;
+    block-size: 104px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tamn-empty-flight__art .tamn-empty-cloud {
+    position: absolute;
+    inset-block-end: 0;
+    inline-size: 136px;
+    height: auto;
+  }
+  .tamn-empty-flight__art .tamn-empty-plane {
+    position: relative;
+    z-index: 1;
+    inline-size: 62px;
+    height: auto;
+    color: var(--color-accent);
+    transform: translateY(-10px);
+  }
+
+  /* === 9. Certificate Flyby Ribbon === */
+  .tamn-cert-flyby {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-2);
+    inline-size: 100%;
+    color: #0064E0;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+  .tamn-cert-flyby__line {
+    flex: 1;
+    max-inline-size: 110px;
+    block-size: 0;
+    border-block-start: 1.5px dashed rgba(0, 100, 224, 0.38);
+  }
+
+  /* === 10. Drawer Sky Crest === */
+  .tamn-drawer-sky-hdr {
+    position: relative;
+    overflow: hidden;
+    background-color: #0B2542;
+    background-image: var(--tamn-hero-sky-bg);
+  }
+  .tamn-drawer-sky-art {
+    position: absolute;
+    inset-block-end: -10px;
+    inset-inline-end: -10px;
+    inline-size: 148px;
+    block-size: 68px;
+    pointer-events: none;
+    opacity: 0.6;
+  }
+
+  /* === 11. 3D Travel & Flight Effects === */
+  :root,
+  html[data-travel-skin="sky"] {
+    --tamn-vua-a1: #38BDF8;
+    --tamn-vua-a2: #0064E0;
+    --tamn-vua-a3: #0D9488;
+    --tamn-vua-a4: #F59E0B;
+    --tamn-vua-btn1: #38BDF8;
+    --tamn-vua-btn2: #0284C7;
+    --tamn-vua-edge: #0369A1;
+    --tamn-vua-on: #FFFFFF;
+    --tamn-glare: 0.26;
+  }
+  html[data-travel-skin="sun"] {
+    --tamn-vua-a1: #FFC132;
+    --tamn-vua-a2: #FF8A00;
+    --tamn-vua-a3: #0284C7;
+    --tamn-vua-a4: #10B981;
+    --tamn-vua-btn1: #FFDF6E;
+    --tamn-vua-btn2: #F59E0B;
+    --tamn-vua-edge: #B45309;
+    --tamn-vua-on: #1C1302;
+    --tamn-glare: 0.34;
+  }
+  html[data-travel-skin="ocean"] {
+    --tamn-vua-a1: #00B8D9;
+    --tamn-vua-a2: #0284C7;
+    --tamn-vua-a3: #10B981;
+    --tamn-vua-a4: #F59E0B;
+    --tamn-vua-btn1: #38D6F2;
+    --tamn-vua-btn2: #0284C7;
+    --tamn-vua-edge: #0369A1;
+    --tamn-vua-on: #FFFFFF;
+    --tamn-glare: 0.28;
+  }
+  html[data-travel-skin="sunset"] {
+    --tamn-vua-a1: #FF5A3C;
+    --tamn-vua-a2: #F59E0B;
+    --tamn-vua-a3: #E11D48;
+    --tamn-vua-a4: #0284C7;
+    --tamn-vua-btn1: #FF9150;
+    --tamn-vua-btn2: #E11D48;
+    --tamn-vua-edge: #9F1239;
+    --tamn-vua-on: #FFFFFF;
+    --tamn-glare: 0.28;
+  }
+  html[data-travel-skin="mint"] {
+    --tamn-vua-a1: #22D38A;
+    --tamn-vua-a2: #0D9488;
+    --tamn-vua-a3: #0284C7;
+    --tamn-vua-a4: #F59E0B;
+    --tamn-vua-btn1: #5CF0B0;
+    --tamn-vua-btn2: #0D9488;
+    --tamn-vua-edge: #065F46;
+    --tamn-vua-on: #042F2E;
+    --tamn-glare: 0.30;
+  }
+
+  /* Top flight scroll progress bar */
+  .tamn-scroll-prog {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    block-size: 4px;
+    z-index: 75;
+    pointer-events: none;
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    background: linear-gradient(90deg, var(--tamn-vua-a1), var(--tamn-vua-a2), var(--tamn-vua-a3), var(--tamn-vua-a4));
+  }
+
+  /* Ambient travel aurora mesh inside sky backdrop */
+  .tamn-vua-mesh {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .tamn-vua-mesh i {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(85px);
+    opacity: 0.24;
+    animation: tamnMeshDrift 24s ease-in-out infinite alternate;
+  }
+  .tamn-vua-mesh i:nth-child(1) {
+    inline-size: 42vmax;
+    block-size: 42vmax;
+    inset-inline-start: -12vmax;
+    inset-block-start: 22vh;
+    background: var(--tamn-vua-a1);
+  }
+  .tamn-vua-mesh i:nth-child(2) {
+    inline-size: 36vmax;
+    block-size: 36vmax;
+    inset-inline-end: -10vmax;
+    inset-block-start: 56vh;
+    background: var(--tamn-vua-a4);
+    animation-duration: 30s;
+  }
+  .tamn-vua-mesh i:nth-child(3) {
+    inline-size: 30vmax;
+    block-size: 30vmax;
+    inset-inline-start: 28vw;
+    inset-block-start: 70vh;
+    background: var(--tamn-vua-a3);
+    animation-duration: 27s;
+  }
+  @keyframes tamnMeshDrift {
+    to { transform: translate(7vmax, -5vmax) scale(1.16); }
+  }
+
+  /* 3D Perspective Card Tilt + Specular Glare */
+  .tamn-t3 {
+    position: relative;
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transform-style: preserve-3d;
+    transition: transform .18s ease-out, box-shadow .35s;
+  }
+  .tamn-t3::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .3s;
+    background: radial-gradient(280px circle at var(--gx, 50%) var(--gy, 0%), rgba(255, 255, 255, var(--tamn-glare, 0.26)), transparent 62%);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tamn-t3:hover::after { opacity: 1; }
+  }
+
+  /* 3D Tactile Push Buttons + Diagonal Shine Sweep */
+  .tamn-btn-3d {
+    position: relative;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), inset 0 -2px 0 rgba(0, 0, 0, .14), 0 5px 0 var(--tamn-vua-edge, #0369A1), 0 12px 20px -6px rgba(2, 132, 199, .45);
+    transition: transform .15s cubic-bezier(.16, 1, .3, 1), box-shadow .15s;
+  }
+  .tamn-btn-3d:hover {
+    transform: translateY(-2px);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), inset 0 -2px 0 rgba(0, 0, 0, .14), 0 7px 0 var(--tamn-vua-edge, #0369A1), 0 18px 26px -6px rgba(2, 132, 199, .5);
+  }
+  .tamn-btn-3d:active {
+    transform: translateY(4px);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), 0 1px 0 var(--tamn-vua-edge, #0369A1);
+  }
+  .tamn-shine {
+    position: relative;
+    overflow: hidden;
+  }
+  .tamn-shine::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: -120%;
+    inline-size: 55%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .65), transparent);
+    transform: skewX(-18deg);
+    animation: tamnShineSweep 3.4s infinite;
+    pointer-events: none;
+  }
+  @keyframes tamnShineSweep {
+    0% { inset-inline-start: -120%; }
+    45%, 100% { inset-inline-start: 170%; }
+  }
+
+  /* Hero 3D Travel Parallax, Twinkle Sparks & Floating Postcard Stamps */
+  .tamn-bp-stage {
+    --mx: 0;
+    --my: 0;
+    --sy: 0;
+    --p: 0;
+    perspective: 1100px;
+  }
+  .tamn-bp-arc-stage {
+    block-size: 116px;
+    overflow: visible;
+    transform-style: preserve-3d;
+    transform: translateY(calc(var(--sy, 0) * -0.06px)) rotateY(calc(var(--mx, 0) * 6deg)) rotateX(calc(var(--my, 0) * -4.5deg));
+    transition: transform .3s ease-out;
+  }
+  .tamn-spark {
+    position: absolute;
+    pointer-events: none;
+    inline-size: var(--sp-size, 11px);
+    block-size: var(--sp-size, 11px);
+    background: var(--sp-c, var(--tamn-vua-a1));
+    clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+    animation: tamnSparkTwinkle var(--sp-dur, 2.8s) var(--sp-del, 0s) ease-in-out infinite;
+    opacity: 0;
+  }
+  @keyframes tamnSparkTwinkle {
+    0%, 100% { opacity: 0.15; transform: scale(.45) rotate(0deg); }
+    50% { opacity: 0.95; transform: scale(1.05) rotate(90deg); }
+  }
+  .tamn-fl {
+    position: absolute;
+    z-index: 4;
+    cursor: pointer;
+    user-select: none;
+    transform: translate3d(-50%, -50%, calc(var(--dp, 18) * 1.4px)) rotate(var(--r, -4deg));
+    transition: transform .25s cubic-bezier(.16, 1, .3, 1);
+  }
+  .tamn-fl:hover,
+  .tamn-fl:focus-visible {
+    z-index: 8;
+    transform: translate3d(-50%, -54%, 36px) rotate(0deg) scale(1.08);
+    outline: none;
+  }
+  .tamn-pop {
+    display: inline-block;
+    animation: tamnFlyIn .75s var(--d, .1s) cubic-bezier(.16, 1, .3, 1) both, tamnBob var(--bt, 3.6s) calc(var(--d, .1s) + .75s) ease-in-out infinite alternate;
+  }
+  .tamn-bub {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.88);
+    color: #F8FAFC;
+    border: 1px solid rgba(125, 211, 252, 0.45);
+    box-shadow: 0 10px 20px -8px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .25);
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  @keyframes tamnFlyIn {
+    0% { opacity: 0; transform: scale(.25) rotate(-35deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  @keyframes tamnBob {
+    from { transform: translateY(0); }
+    to { transform: translateY(-7px); }
+  }
+
+  /* Postcard FLIP Zoom Lightbox */
+  .tamn-flbx {
+    position: fixed;
+    inset: 0;
+    z-index: 96;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+  }
+  .tamn-flbx[hidden] { display: none; }
+  .tamn-flbx-bg {
+    position: absolute;
+    inset: 0;
+    background: rgba(7, 17, 32, .68);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .tamn-flbx-card {
+    position: relative;
+    z-index: 1;
+    width: min(380px, 92vw);
+    border-radius: 24px;
+    padding: 24px 22px 20px;
+    background: var(--color-background-card, #ffffff);
+    color: var(--color-text-primary, #0A1628);
+    border: 1px solid var(--color-border-emphasized, #38BDF8);
+    box-shadow: 0 28px 60px -18px rgba(0, 0, 0, .65);
+    text-align: center;
+  }
+  .tamn-flbx-x {
+    position: absolute;
+    inset-block-start: 12px;
+    inset-inline-end: 12px;
+    inline-size: 32px;
+    block-size: 32px;
+    border-radius: 50%;
+    background: var(--color-background-muted, #E3EDF7);
+    color: var(--color-text-primary, #0A1628);
+    font-weight: 800;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+
+  /* Tilted Infinite Flight-Board Marquee Ribbon */
+  .tamn-travel-ribbon-wrap {
+    overflow: hidden;
+    max-inline-size: 100%;
+    border-radius: var(--radius-container, 12px);
+    padding-block: 4px;
+  }
+  .tamn-travel-ribbon {
+    overflow: hidden;
+    background-color: #0B2542;
+    background-image: linear-gradient(90deg, #0A1A2F 0%, #0E345A 50%, #0369A1 100%);
+    color: #F8FAFC;
+    border-radius: var(--radius-container, 12px);
+    box-shadow: var(--shadow-low);
+    transform: rotate(-0.8deg) scale(1.015);
+  }
+  .tamn-travel-ribbon__track {
+    display: flex;
+    align-items: center;
+    inline-size: max-content;
+    padding-block: 10px;
+    animation: tamnRibbonMarquee 36s linear infinite;
+  }
+  .tamn-travel-ribbon:hover .tamn-travel-ribbon__track {
+    animation-play-state: paused;
+  }
+  .tamn-travel-ribbon__track span {
+    padding-inline: 22px;
+    font-weight: 800;
+    font-size: 12.5px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  @keyframes tamnRibbonMarquee {
+    to { transform: translateX(-50%); }
+  }
+
+  /* Floating 3D Icon + In-Card Travel Itinerary Peek Drawer */
+  .tamn-3d-ico {
+    animation: tamnIcoFloat 4.2s ease-in-out infinite alternate;
+  }
+  @keyframes tamnIcoFloat {
+    from { transform: translateY(0) rotate(-2deg); }
+    to { transform: translateY(-5px) rotate(2deg); }
+  }
+  .tamn-peek {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows .36s cubic-bezier(.16, 1, .3, 1), opacity .25s;
+  }
+  .tamn-skill-card:hover .tamn-peek,
+  .tamn-skill-card:focus-within .tamn-peek,
+  .tamn-skill-card.peek-open .tamn-peek {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .tamn-peek-in {
+    overflow: hidden;
+    display: block;
+  }
+
+  /* Radial Fan Travel Control Tower Hub (#tamn-travel-hub) */
+  .tamn-hub {
+    position: fixed;
+    z-index: 54;
+    inset-inline-end: 10px;
+    inset-block-end: 114px;
+    --hs: 40px;
+    inline-size: var(--hs);
+    block-size: var(--hs);
+    --r1: 88px;
+    --r2: 156px;
+  }
+  @media (min-width: 768px) {
+    .tamn-hub {
+      inset-inline-end: 18px;
+      inset-block-end: 84px;
+      --hs: 48px;
+      --r1: 118px;
+      --r2: 206px;
+    }
+  }
+  .tamn-hub-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 53;
+    background: radial-gradient(circle at 100% 100%, color-mix(in srgb, var(--tamn-vua-a2) 32%, rgba(7, 17, 32, .72)), rgba(7, 17, 32, .72));
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .32s;
+  }
+  .tamn-hub.open ~ .tamn-hub-bg,
+  body.tamn-hub-open .tamn-hub-bg {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .tamn-hub-main {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    z-index: 3;
+    background-color: #0284C7;
+    background-image: linear-gradient(180deg, var(--tamn-vua-btn1), var(--tamn-vua-btn2));
+    color: var(--tamn-vua-on, #FFFFFF);
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    font-weight: 900;
+    cursor: pointer;
+    border: 0;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .5), 0 4px 0 var(--tamn-vua-edge, #0369A1), 0 12px 20px -8px rgba(2, 132, 199, .55);
+    transition: transform .25s cubic-bezier(.16, 1, .3, 1), box-shadow .15s;
+  }
+  @media (min-width: 768px) {
+    .tamn-hub-main { font-size: 20px; }
+  }
+  .tamn-hub-main:hover { transform: translateY(-2px) scale(1.05); }
+  .tamn-hub-main:active { transform: translateY(4px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), 0 1px 0 var(--tamn-vua-edge, #0369A1); }
+  .tamn-hub-main__ico { transition: transform .42s cubic-bezier(.16, 1, .3, 1); display: inline-block; line-height: 1; }
+  .tamn-hub.open .tamn-hub-main__ico { transform: rotate(135deg); }
+  .tamn-hi {
+    position: absolute;
+    inset-inline-end: calc((var(--hs) - 48px) / 2);
+    inset-block-end: calc((var(--hs) - 48px) / 2);
+    inline-size: 48px;
+    block-size: 48px;
+    z-index: 2;
+    transform: translate(0, 0) scale(.2);
+    opacity: 0;
+    pointer-events: none;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    transition: transform .5s cubic-bezier(.34, 1.56, .64, 1) var(--dl, 0s), opacity .22s var(--dl, 0s);
+  }
+  .tamn-hub.open .tamn-hi {
+    transform: translate(var(--x, 0px), var(--y, 0px)) scale(1);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .tamn-hi-b {
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: 50%;
+    font-size: 19px;
+    color: #FFFFFF;
+    background-color: var(--hc, #0284C7);
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--hc, #0284C7) 60%, #FFFFFF), var(--hc, #0284C7));
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, .48), 0 4px 0 color-mix(in srgb, var(--hc, #0284C7) 60%, #000000), 0 14px 20px -6px rgba(0, 0, 0, .5);
+    transition: transform .2s cubic-bezier(.16, 1, .3, 1);
+  }
+  .tamn-hi:hover .tamn-hi-b { transform: translateY(-3px) scale(1.1); }
+  .tamn-hi small {
+    position: absolute;
+    inset-inline-start: 50%;
+    inset-block-start: calc(100% + 6px);
+    transform: translateX(-50%);
+    white-space: nowrap;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(11, 27, 46, .92);
+    color: #F8FAFC;
+    font-size: 11px;
+    font-weight: 800;
+    pointer-events: none;
+  }
+
+  /* Bottom-Left Travel Atmosphere Skin Dock (#tamn-skin-dock) */
+  .tamn-dock {
+    position: fixed;
+    z-index: 53;
+    inset-inline-start: 10px;
+    inset-block-end: 66px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 7px;
+    border-radius: 999px;
+    background: var(--color-background-card, #ffffff);
+    border: 1px solid var(--color-border-emphasized, #B4C5D8);
+    box-shadow: var(--shadow-med);
+  }
+  @media (min-width: 768px) {
+    .tamn-dock {
+      inset-inline-start: 14px;
+      inset-block-end: 84px;
+    }
+  }
+  .tamn-dock:not(.open) .tamn-sk:not(.on) { display: none; }
+  .tamn-dock:not(.open) { padding: 6px; }
+  .tamn-sk {
+    position: relative;
+    inline-size: 26px;
+    block-size: 26px;
+    border-radius: 50%;
+    border: 0;
+    cursor: pointer;
+    background: var(--bgc);
+    box-shadow: inset -4px -5px 8px rgba(0, 0, 0, .24), inset 3px 3px 6px rgba(255, 255, 255, .55), 0 4px 8px -2px rgba(0, 0, 0, .35);
+    transition: transform .22s cubic-bezier(.16, 1, .3, 1);
+  }
+  .tamn-sk:hover { transform: scale(1.16); }
+  .tamn-sk.on { outline: 2.5px solid var(--color-accent, #0064E0); outline-offset: 2px; }
+  .tamn-sk::before {
+    content: attr(data-n);
+    position: absolute;
+    inset-inline-start: 36px;
+    inset-block-start: 50%;
+    transform: translateY(-50%) scale(.85);
+    transform-origin: left;
+    white-space: nowrap;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--color-text-primary, #0A1628);
+    color: var(--color-background-surface, #FFFFFF);
+    font-size: 11px;
+    font-weight: 800;
+    opacity: 0;
+    pointer-events: none;
+    transition: .18s;
+  }
+  .tamn-sk:hover::before { opacity: 1; transform: translateY(-50%) scale(1); }
+
+  body.tamn-focus-mode #tamn-travel-hub,
+  body.tamn-focus-mode #tamn-travel-hub-bg,
+  body.tamn-focus-mode #tamn-skin-dock,
+  body.tamn-focus-mode #tamn-scroll-prog,
+  body.tamn-focus-mode #tamn-flbx {
+    display: none !important;
+  }
+
+  @media (max-width: 640px) {
+    .tamn-bp-arc-stage {
+      block-size: 92px;
+    }
+    .tamn-fl[data-m="0"] {
+      display: none;
+    }
+    .tamn-bub {
+      padding: 4px 7px;
+      font-size: 10px;
+    }
+    .tamn-dock {
+      display: none;
+    }
+  }
+
+  /* === 11B. 3D Cockpit Hardcore Survival HUD & 60FPS Juice === */
+  .tamn-arcade-hud {
+    background-color: #0B2542;
+    background-image: linear-gradient(135deg, #0A1A2F 0%, #0E345A 100%);
+    color: #F8FAFC;
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 18px;
+    padding: 10px 14px;
+    box-shadow: 0 12px 26px -14px rgba(10, 22, 40, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .tamn-arcade-timer-track {
+    inline-size: 100%;
+    block-size: 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+  }
+  .tamn-arcade-timer-fill {
+    block-size: 100%;
+    border-radius: 999px;
+    background-color: #10b981;
+    transition: width 100ms linear, background-color 220ms ease;
+  }
+  .tamn-arcade-ll {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 9px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background-color: #132c4a;
+    color: #F8FAFC;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+    transition: transform 120ms ease, opacity 160ms ease, background-color 160ms ease;
+  }
+  .tamn-arcade-ll:hover:not(:disabled) {
+    transform: translateY(-1px);
+    background-color: #0369a1;
+  }
+  .tamn-arcade-ll:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  }
+  .tamn-arcade-ll:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .tamn-arcade-fever {
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.72), 0 14px 32px -10px rgba(245, 158, 11, 0.45) !important;
+  }
+  @keyframes tamnArcadeShake {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    18% { transform: translate3d(-6px, 2px, 0); }
+    36% { transform: translate3d(6px, -2px, 0); }
+    54% { transform: translate3d(-4px, -1px, 0); }
+    72% { transform: translate3d(4px, 1px, 0); }
+  }
+  .tamn-arcade-shake {
+    animation: tamnArcadeShake 320ms cubic-bezier(.36, .07, .19, .97) both;
+  }
+  .tamn-float-pop {
+    position: fixed;
+    inset-inline-start: 50%;
+    inset-block-start: 22%;
+    transform: translateX(-50%);
+    z-index: 98;
+    pointer-events: none;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    color: #FFFFFF;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.55);
+    white-space: nowrap;
+  }
+  .tamn-medal-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+  }
+  .tamn-medal-badge[data-grade="S+"] { background: #f59e0b; color: #0f172a; }
+  .tamn-medal-badge[data-grade="A"] { background: #38bdf8; color: #0f172a; }
+  .tamn-medal-badge[data-grade="B"] { background: #10b981; color: #052e16; }
+  .tamn-medal-badge[data-grade="C"] { background: #e2e8f0; color: #0f172a; }
+
+  /* === 11B-2. 3D Arcade Studio Stage & Tactile Controls === */
+  .tamn-3d-stage {
+    position: relative;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #061120 0%, #0b1e36 60%, #040b15 100%);
+    border: 1px solid rgba(125, 211, 252, 0.34);
+    box-shadow:
+      0 22px 48px -18px rgba(2, 6, 23, 0.82),
+      0 0 0 1px rgba(255, 255, 255, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -18px 34px rgba(2, 6, 23, 0.48);
+    overflow: hidden;
+  }
+  .tamn-3d-canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    touch-action: manipulation;
+  }
+  .tamn-3d-btn {
+    min-height: 46px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--color-text-primary);
+    box-shadow: 0 3px 0 rgba(2, 6, 23, 0.28);
+    transition: transform 110ms ease, box-shadow 110ms ease, border-color 140ms ease, background-color 140ms ease;
+    cursor: pointer;
+  }
+  .tamn-3d-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: #0ea5e9;
+    box-shadow: 0 4px 0 rgba(2, 6, 23, 0.34);
+  }
+  .tamn-3d-btn:active:not(:disabled) {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgba(2, 6, 23, 0.3);
+  }
+  .tamn-3d-btn:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+  }
+  .tamn-3d-btn--primary {
+    background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+    color: #f8fafc;
+    border-color: rgba(125, 211, 252, 0.45);
+    box-shadow: 0 3px 0 #0c4a6e;
+  }
+  .tamn-3d-btn--dark {
+    background: linear-gradient(180deg, #10243d 0%, #0a192c 100%);
+    color: #f8fafc;
+    border-color: rgba(56, 189, 248, 0.32);
+    box-shadow: 0 3px 0 #020617;
+  }
+  .tamn-game-card-3d {
+    background: var(--color-background-card);
+    border: 1px solid var(--color-border);
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 12px 26px -16px rgba(2, 6, 23, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+    min-inline-size: 0;
+  }
+  .tamn-game-card-3d:hover {
+    transform: translateY(-3px);
+    border-color: rgba(56, 189, 248, 0.65);
+    box-shadow: 0 18px 34px -16px rgba(2, 6, 23, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .tamn-game-banner-3d {
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -16px 26px rgba(2, 6, 23, 0.42);
+    background-image:
+      radial-gradient(ellipse 68% 42% at 22% 96%, rgba(125, 211, 252, 0.22) 0%, rgba(125, 211, 252, 0) 70%),
+      radial-gradient(circle at 86% 12%, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0) 48%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(2, 6, 23, 0.42) 100%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.08) 0 1px, transparent 1px 22px),
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 18px);
+  }
+  .tamn-turntable-ico {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    padding-bottom: 6px;
+    flex-shrink: 0;
+  }
+  .tamn-turntable-ico__glyph {
+    font-size: 30px;
+    line-height: 1;
+    filter: drop-shadow(0 6px 10px rgba(2, 6, 23, 0.52));
+    transition: transform 200ms ease;
+    position: relative;
+    z-index: 1;
+  }
+  .tamn-turntable-ico__ao {
+    width: 34px;
+    height: 7px;
+    margin-top: 3px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(2, 6, 23, 0.68) 0%, rgba(125, 211, 252, 0.22) 52%, rgba(2, 6, 23, 0) 78%);
+    transition: transform 200ms ease, opacity 200ms ease;
+  }
+  .tamn-game-card-3d:hover .tamn-turntable-ico__glyph {
+    transform: translateY(-4px) scale(1.1);
+  }
+  .tamn-game-card-3d:hover .tamn-turntable-ico__ao {
+    transform: scaleX(0.82);
+    opacity: 0.72;
+  }
+
+  /* === 11C. Mobile Polish (360-430px) === */
+  .tamn-no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tamn-no-scrollbar::-webkit-scrollbar { display: none; }
+
+  @media (max-width: 639px) {
+    html, body { overflow-x: clip; }
+    #top-cloud-pill, #top-user-plan { display: none !important; }
+    #top-auth-btn { max-inline-size: 132px; padding-inline: 5px 10px; }
+    #top-user-name {
+      max-inline-size: 78px;
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #top-user-name > span > span:not(:first-child) { display: none !important; }
+    .tamn-shell-main { padding-block-end: 132px; }
+    .tamn-sky-header { padding: 14px 16px; gap: 8px; }
+    .tamn-sky-header__body { flex: 1 1 100%; }
+    .tamn-sky-header__art { opacity: 0.45; inline-size: 138px; block-size: 82px; }
+    .tamn-arcade-hud { padding: 8px 10px; border-radius: 14px; }
+    .tamn-arcade-ll { min-height: 36px; padding: 5px 8px; font-size: 11px; }
+    .tamn-3d-stage { border-radius: 16px; }
+  }
+
+  @media (max-width: 767px), (pointer: coarse) {
+    select,
+    textarea,
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]) {
+      font-size: 16px !important;
+    }
+  }
+
+  /* === 12. Global Seasonal & Holiday Travel FX Layer === */
+  html[data-season="spring"] {
+    --tamn-vua-a1: #FB7185; --tamn-vua-a2: #BE123C; --tamn-vua-a3: #0D9488; --tamn-vua-a4: #F59E0B;
+    --tamn-vua-btn1: #FB7185; --tamn-vua-btn2: #BE123C; --tamn-vua-edge: #881337; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="summer"] {
+    --tamn-vua-a1: #22D3EE; --tamn-vua-a2: #0E7490; --tamn-vua-a3: #F59E0B; --tamn-vua-a4: #10B981;
+    --tamn-vua-btn1: #22D3EE; --tamn-vua-btn2: #0E7490; --tamn-vua-edge: #155E75; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="autumn"] {
+    --tamn-vua-a1: #F59E0B; --tamn-vua-a2: #B45309; --tamn-vua-a3: #EA580C; --tamn-vua-a4: #0D9488;
+    --tamn-vua-btn1: #F59E0B; --tamn-vua-btn2: #B45309; --tamn-vua-edge: #78350F; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="winter"] {
+    --tamn-vua-a1: #7DD3FC; --tamn-vua-a2: #0369A1; --tamn-vua-a3: #0D9488; --tamn-vua-a4: #CBD5E1;
+    --tamn-vua-btn1: #38BDF8; --tamn-vua-btn2: #0369A1; --tamn-vua-edge: #075985; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="tet"] {
+    --tamn-vua-a1: #FACC15; --tamn-vua-a2: #B91C1C; --tamn-vua-a3: #F59E0B; --tamn-vua-a4: #DC2626;
+    --tamn-vua-btn1: #EF4444; --tamn-vua-btn2: #B91C1C; --tamn-vua-edge: #7F1D1D; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="christmas"] {
+    --tamn-vua-a1: #34D399; --tamn-vua-a2: #15803D; --tamn-vua-a3: #DC2626; --tamn-vua-a4: #FBBF24;
+    --tamn-vua-btn1: #22C55E; --tamn-vua-btn2: #15803D; --tamn-vua-edge: #14532D; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="midautumn"] {
+    --tamn-vua-a1: #FBBF24; --tamn-vua-a2: #9A3412; --tamn-vua-a3: #38BDF8; --tamn-vua-a4: #FDE047;
+    --tamn-vua-btn1: #F59E0B; --tamn-vua-btn2: #9A3412; --tamn-vua-edge: #7C2D12; --tamn-vua-on: #FFFFFF;
+  }
+  html[data-season="national"] {
+    --tamn-vua-a1: #FACC15; --tamn-vua-a2: #B91C1C; --tamn-vua-a3: #F59E0B; --tamn-vua-a4: #DC2626;
+    --tamn-vua-btn1: #EF4444; --tamn-vua-btn2: #B91C1C; --tamn-vua-edge: #7F1D1D; --tamn-vua-on: #FFFFFF;
+  }
+
+  #tamn-season-fx-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 25;
+    overflow: hidden;
+    user-select: none;
+  }
+  html:not([data-season]) #tamn-season-fx-layer,
+  html[data-season="default"] #tamn-season-fx-layer,
+  body.tamn-focus-mode #tamn-season-fx-layer {
+    display: none;
+  }
+
+  .tamn-spx {
+    position: fixed;
+    top: -40px;
+    left: var(--sx, 50%);
+    font-size: var(--ssz, 18px);
+    line-height: 1;
+    opacity: 0;
+    will-change: transform, opacity;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.14));
+    animation: tamnSeasonFall var(--sdur, 11s) linear var(--sdel, 0s) infinite;
+  }
+  .tamn-spx--up {
+    top: auto;
+    bottom: -40px;
+    animation-name: tamnSeasonFloatUp;
+  }
+  .tamn-spx--twinkle {
+    top: var(--sy, 20%);
+    animation: tamnSeasonTwinkle var(--sdur, 4.8s) ease-in-out var(--sdel, 0s) infinite;
+  }
+
+  @keyframes tamnSeasonFall {
+    0% { transform: translate3d(0, -24px, 0) rotate(0deg); opacity: 0; }
+    10% { opacity: 0.78; }
+    50% { transform: translate3d(var(--sdrift, 28px), 52vh, 0) rotate(140deg); opacity: 0.72; }
+    90% { opacity: 0.52; }
+    100% { transform: translate3d(calc(var(--sdrift, 28px) * -0.6), 108vh, 0) rotate(280deg); opacity: 0; }
+  }
+  @keyframes tamnSeasonFloatUp {
+    0% { transform: translate3d(0, 24px, 0) scale(0.88); opacity: 0; }
+    12% { opacity: 0.85; }
+    50% { transform: translate3d(var(--sdrift, 22px), -52vh, 0) scale(1.04) rotate(8deg); opacity: 0.8; }
+    90% { opacity: 0.45; }
+    100% { transform: translate3d(calc(var(--sdrift, 22px) * -0.5), -108vh, 0) scale(0.9) rotate(-8deg); opacity: 0; }
+  }
+  @keyframes tamnSeasonTwinkle {
+    0%, 100% { transform: scale(0.72) rotate(-6deg); opacity: 0.25; }
+    50% { transform: scale(1.15) rotate(8deg); opacity: 0.88; }
+  }
+  @keyframes tamnSeasonSway {
+    0%, 100% { transform: rotate(-6deg) translateY(0); }
+    50% { transform: rotate(6deg) translateY(3px); }
+  }
+
+  .tamn-season-corner {
+    position: fixed;
+    top: 66px;
+    font-size: 28px;
+    line-height: 1;
+    opacity: 0.72;
+    pointer-events: none;
+    transform-origin: top center;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.18));
+    animation: tamnSeasonSway 4.2s ease-in-out infinite;
+  }
+  .tamn-season-corner--start { left: 10px; }
+  .tamn-season-corner--end { right: 12px; animation-delay: -1.8s; }
+
+  .tamn-season-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding: 12px 16px;
+    border-radius: 16px;
+    background: var(--tamn-hero-sky-bg);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: var(--shadow-med);
+  }
+  .tamn-season-strip__ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    line-height: 1;
+    animation: tamnSeasonSway 3.6s ease-in-out infinite;
+  }
+
+  .tamn-season-card {
+    border-radius: 14px;
+    background: var(--color-background-card);
+    border: 1.5px solid var(--color-border);
+    box-shadow: var(--shadow-low);
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .tamn-season-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-med);
+  }
+  .tamn-season-card[data-active="true"] {
+    border-color: var(--color-accent);
+    box-shadow: var(--shadow-inset-selected), var(--shadow-med);
+  }
+
+  @media (max-width: 639px) {
+    .tamn-season-corner { top: 58px; font-size: 20px; opacity: 0.55; }
+    .tamn-spx { font-size: calc(var(--ssz, 18px) * 0.85); }
+    .tamn-season-strip { padding: 10px 12px; gap: 8px; }
+  }
+
+  /* === 13. Reduced Motion Guarantees === */
+  @media (prefers-reduced-motion: reduce) {
+    .tamn-sky-layer--clouds-far,
+    .tamn-sky-layer--clouds-near,
+    .tamn-sky-cruise-jet,
+    .tamn-arc-jet,
+    .tamn-vua-mesh i,
+    .tamn-shine::after,
+    .tamn-spark,
+    .tamn-pop,
+    .tamn-travel-ribbon__track,
+    .tamn-3d-ico,
+    .tamn-arcade-shake,
+    .tamn-game-card-3d,
+    .tamn-3d-btn,
+    .tamn-spx,
+    .tamn-season-corner,
+    .tamn-season-strip__ico,
+    .tamn-season-card,
+    .tamn-turntable-ico__glyph,
+    .tamn-turntable-ico__ao {
+      animation: none !important;
+      transition: none !important;
+    }
+    .tamn-sky-cruise-jet {
+      offset-distance: 62%;
+      opacity: 0.72;
+    }
+    .tamn-arc-jet {
+      offset-distance: 68%;
+      opacity: 1;
+    }
+  }
+  body.reduce-motion .tamn-sky-layer--clouds-far,
+  body.reduce-motion .tamn-sky-layer--clouds-near,
+  body.reduce-motion .tamn-sky-cruise-jet,
+  body.reduce-motion .tamn-arc-jet,
+  body.reduce-motion .tamn-vua-mesh i,
+  body.reduce-motion .tamn-shine::after,
+  body.reduce-motion .tamn-spark,
+  body.reduce-motion .tamn-pop,
+  body.reduce-motion .tamn-travel-ribbon__track,
+  body.reduce-motion .tamn-3d-ico,
+  body.reduce-motion .tamn-arcade-shake,
+  body.reduce-motion .tamn-game-card-3d,
+  body.reduce-motion .tamn-3d-btn,
+  body.reduce-motion .tamn-spx,
+  body.reduce-motion .tamn-season-corner,
+  body.reduce-motion .tamn-season-strip__ico,
+  body.reduce-motion .tamn-season-card,
+  body.reduce-motion .tamn-turntable-ico__glyph,
+  body.reduce-motion .tamn-turntable-ico__ao {
+    animation: none !important;
+    transition: none !important;
+  }
+  body.reduce-motion .tamn-sky-cruise-jet {
+    offset-distance: 62%;
+    opacity: 0.72;
+  }
+  body.reduce-motion .tamn-arc-jet {
+    offset-distance: 68%;
+    opacity: 1;
+  }
+}
