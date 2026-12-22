@@ -30,5 +30,7 @@ window.TAMN_CLOUD_CONFIG = {
   // AI Engine: Ưu tiên Google Gemini 4 Hydrogen (gemini-4-hydrogen) + tự động dự phòng
   aiPrimaryModel: "gemini-4-hydrogen",
   aiFallbackModel: "gemini-2.5-flash",
-  geminiApiKey: ""
+  geminiApiKey: "",
+  // Kho media Khóa học IELTS/TOEIC (để trống = tải local ./courses_media/, hoặc dán URL CDN/R2/VPS trung lập)
+  coursesMediaBase: ""
 };

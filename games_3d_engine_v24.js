@@ -45,17 +45,28 @@
 
     const fg = ctx.createLinearGradient(0, horizonY, 0, H);
     fg.addColorStop(0, topCol);
-    fg.addColorStop(1, botCol);
+    fg.addColorStop(0.55, botCol);
+    fg.addColorStop(1, '#020612');
     ctx.fillStyle = fg;
     ctx.fillRect(0, horizonY, W, H - horizonY);
 
-    // Horizon volumetric sheen
-    const hg = ctx.createLinearGradient(0, horizonY - 12, 0, horizonY + 26);
+    // Specular floor reflection pool directly below horizon (Blender glossy ground bounce)
+    const cx = W * 0.5;
+    const pool = ctx.createRadialGradient(cx, horizonY + 14, 12, cx, horizonY + 26, W * 0.44);
+    pool.addColorStop(0, glowCol);
+    pool.addColorStop(0.45, 'rgba(255,255,255,0.06)');
+    pool.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = pool;
+    ctx.fillRect(0, horizonY, W, H - horizonY);
+
+    // Volumetric horizon mist band (layered atmospheric separation)
+    const hg = ctx.createLinearGradient(0, horizonY - 22, 0, horizonY + 34);
     hg.addColorStop(0, 'rgba(56,189,248,0)');
-    hg.addColorStop(0.5, glowCol);
+    hg.addColorStop(0.42, glowCol);
+    hg.addColorStop(0.62, 'rgba(255,255,255,0.16)');
     hg.addColorStop(1, 'rgba(56,189,248,0)');
     ctx.fillStyle = hg;
-    ctx.fillRect(0, horizonY - 12, W, 38);
+    ctx.fillRect(0, horizonY - 22, W, 56);
 
     ctx.save();
     ctx.beginPath();
@@ -64,111 +75,223 @@
 
     ctx.strokeStyle = lineCol;
     ctx.lineWidth = 1.25;
-    const cx = W * 0.5;
     for (let i = -cols; i <= cols; i++) {
-      const bx = cx + i * (W / (cols * 0.88));
+      const bx = cx + i * (W / (cols * 0.86));
+      ctx.globalAlpha = Math.max(0.22, 1 - Math.abs(i) / (cols + 3));
       ctx.beginPath();
-      ctx.moveTo(cx + i * 6, horizonY);
+      ctx.moveTo(cx + i * 5.5, horizonY);
       ctx.lineTo(bx, H);
       ctx.stroke();
     }
     const zOff = ((scrollZ % 1) + 1) % 1;
     for (let r = 0; r < rows; r++) {
       const p = (r + zOff) / rows;
-      const y = horizonY + Math.pow(p, 2.25) * (H - horizonY);
-      ctx.globalAlpha = Math.min(1, 0.14 + p * 0.9);
+      const y = horizonY + Math.pow(p, 2.22) * (H - horizonY);
+      ctx.globalAlpha = Math.min(1, 0.12 + p * 0.88);
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(W, y);
       ctx.stroke();
     }
+    // Foreground ground AO vignette anchoring bottom edge
+    ctx.globalAlpha = 1;
+    const ao = ctx.createLinearGradient(0, H - 36, 0, H);
+    ao.addColorStop(0, 'rgba(2,6,18,0)');
+    ao.addColorStop(1, 'rgba(2,6,18,0.52)');
+    ctx.fillStyle = ao;
+    ctx.fillRect(0, H - 36, W, 36);
     ctx.restore();
   }
 
   function draw3DBox(ctx, x, y, w, h, d, topCol, frontCol, sideCol, rimCol) {
-    // Shadow
-    ctx.fillStyle = 'rgba(2,6,23,0.38)';
-    ctx.fillRect(x + 4, y + h - 2, w + d * 0.65, 6);
+    // Soft elliptical Contact AO shadow (grounds mesh cleanly on floor)
+    ctx.save();
+    const shCx = x + w * 0.5 + d * 0.34;
+    const shCy = y + h + 1;
+    const shRx = Math.max(10, w * 0.62 + d * 0.45);
+    const shRy = Math.max(4, Math.min(10, d * 0.48 + 3));
+    const shG = ctx.createRadialGradient(shCx, shCy, 2, shCx, shCy, shRx);
+    shG.addColorStop(0, 'rgba(2,6,23,0.56)');
+    shG.addColorStop(0.65, 'rgba(2,6,23,0.22)');
+    shG.addColorStop(1, 'rgba(2,6,23,0)');
+    ctx.fillStyle = shG;
+    ctx.beginPath();
+    ctx.ellipse(shCx, shCy, shRx, shRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    // Top extruded face
-    ctx.fillStyle = topCol;
+    const dx = d;
+    const dy = d * 0.62;
+
+    // Top extruded face (Key Light LGT_Key_Main from top-left)
+    const tg = ctx.createLinearGradient(x, y - dy, x + w + dx, y);
+    tg.addColorStop(0, topCol);
+    tg.addColorStop(1, frontCol);
+    ctx.fillStyle = tg;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + d, y - d * 0.62);
-    ctx.lineTo(x + w + d, y - d * 0.62);
+    ctx.lineTo(x + dx, y - dy);
+    ctx.lineTo(x + w + dx, y - dy);
     ctx.lineTo(x + w, y);
     ctx.closePath();
     ctx.fill();
 
-    // Side extruded face
-    ctx.fillStyle = sideCol;
+    // Side extruded face (Cool Fill bounce LGT_Fill_Soft)
+    const sg = ctx.createLinearGradient(x + w, y - dy, x + w + dx, y + h);
+    sg.addColorStop(0, sideCol);
+    sg.addColorStop(0.58, frontCol);
+    sg.addColorStop(1, sideCol);
+    ctx.fillStyle = sg;
     ctx.beginPath();
     ctx.moveTo(x + w, y);
-    ctx.lineTo(x + w + d, y - d * 0.62);
-    ctx.lineTo(x + w + d, y + h - d * 0.62);
+    ctx.lineTo(x + w + dx, y - dy);
+    ctx.lineTo(x + w + dx, y + h - dy);
     ctx.lineTo(x + w, y + h);
     ctx.closePath();
     ctx.fill();
 
-    // Front lit face
-    const fg = ctx.createLinearGradient(x, y, x, y + h);
+    // Front lit face (3-point vertical shading)
+    const fg = ctx.createLinearGradient(x, y, x + w * 0.35, y + h);
     fg.addColorStop(0, topCol);
-    fg.addColorStop(0.28, frontCol);
+    fg.addColorStop(0.24, frontCol);
     fg.addColorStop(1, sideCol);
     ctx.fillStyle = fg;
     ctx.fillRect(x, y, w, h);
 
-    if (rimCol) {
-      ctx.strokeStyle = rimCol;
+    // Tier-2 hard-surface panel break (prevents boxy silhouette on larger meshes)
+    if (w >= 20 && h >= 16) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      ctx.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
+      ctx.strokeStyle = 'rgba(2,6,23,0.28)';
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + h * 0.52);
+      ctx.lineTo(x + w - 4, y + h * 0.52);
+      ctx.stroke();
+      ctx.restore();
     }
-    // Specular edge highlight
-    ctx.fillStyle = 'rgba(255,255,255,0.28)';
-    ctx.fillRect(x + 1, y + 1, w - 2, Math.max(1.5, h * 0.14));
+
+    // Bevel catchlight & Rim Back edge (LGT_Rim_Back)
+    ctx.fillStyle = 'rgba(255,255,255,0.38)';
+    ctx.fillRect(x + 1, y + 1, Math.max(2, w - 2), Math.max(1.5, Math.min(3, h * 0.14)));
+    ctx.strokeStyle = rimCol || 'rgba(255,255,255,0.38)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w + dx, y - dy);
+    ctx.stroke();
   }
 
   function draw3DSphere(ctx, x, y, r, hiCol, midCol, darkCol, rimCol) {
-    const g = ctx.createRadialGradient(x - r * 0.34, y - r * 0.36, r * 0.08, x, y, r);
+    // Soft additive outer bloom for luminous separation against dark arenas
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const bloom = ctx.createRadialGradient(x, y, r * 0.55, x, y, r * 1.65);
+    bloom.addColorStop(0, midCol);
+    bloom.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = bloom;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 1.65, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Base radial PBR shading
+    const g = ctx.createRadialGradient(x - r * 0.34, y - r * 0.36, r * 0.06, x, y, r);
     g.addColorStop(0, hiCol);
-    g.addColorStop(0.45, midCol);
+    g.addColorStop(0.46, midCol);
+    g.addColorStop(0.88, darkCol);
     g.addColorStop(1, darkCol);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
 
-    if (rimCol) {
-      ctx.strokeStyle = rimCol;
-      ctx.lineWidth = Math.max(1.2, r * 0.07);
-      ctx.beginPath();
-      ctx.arc(x, y, r - 0.8, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    // Dual glossy specular highlights
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    // Fresnel backlight rim crescent (lower-right bounce separating silhouette)
+    ctx.save();
+    ctx.strokeStyle = rimCol || 'rgba(255,255,255,0.52)';
+    ctx.lineWidth = Math.max(1.2, r * 0.09);
+    ctx.globalAlpha = 0.78;
     ctx.beginPath();
-    ctx.ellipse(x - r * 0.32, y - r * 0.34, r * 0.22, r * 0.11, -0.6, 0, Math.PI * 2);
+    ctx.arc(x, y, Math.max(1, r - 1), -0.35, 1.85);
+    ctx.stroke();
+    ctx.restore();
+
+    // Dual anisotropic specular catchlights
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.beginPath();
+    ctx.ellipse(x - r * 0.32, y - r * 0.34, r * 0.24, r * 0.11, -0.58, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.38)';
+    ctx.fillStyle = 'rgba(255,255,255,0.48)';
     ctx.beginPath();
-    ctx.arc(x - r * 0.12, y - r * 0.52, r * 0.06, 0, Math.PI * 2);
+    ctx.arc(x - r * 0.1, y - r * 0.54, Math.max(1, r * 0.065), 0, Math.PI * 2);
     ctx.fill();
   }
 
   function drawVolumetricBeam(ctx, x1, y1, x2, y2, width, coreCol, glowCol, alpha) {
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = alpha == null ? 1 : alpha;
     ctx.lineCap = 'round';
     ctx.strokeStyle = glowCol;
-    ctx.lineWidth = width * 2.8;
+    ctx.lineWidth = width * 3.1;
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
     ctx.strokeStyle = glowCol;
-    ctx.lineWidth = width * 1.5;
+    ctx.lineWidth = width * 1.6;
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
     ctx.strokeStyle = coreCol;
-    ctx.lineWidth = Math.max(1.5, width * 0.55);
+    ctx.lineWidth = Math.max(1.5, width * 0.62);
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function applyBlenderLookdevPass(ctx, W, H, opts) {
+    const o = opts || {};
+    const keyX = o.keyX == null ? W * 0.24 : o.keyX;
+    const shaftCol = o.shaftCol || 'rgba(125,211,252,0.09)';
+    const sway = isReducedMotion() ? 0 : Math.sin((o.t || 0) * 0.45) * 18;
+
+    // 1. Two subtle angled volumetric light shafts (additive atmospheric depth)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 2; i++) {
+      const sx = keyX + i * W * 0.34 + sway * (i === 0 ? 1 : -0.7);
+      const sw = i === 0 ? 120 : 88;
+      const g = ctx.createLinearGradient(sx, 0, sx + 90, H * 0.85);
+      g.addColorStop(0, shaftCol);
+      g.addColorStop(0.55, shaftCol.replace(/[\d.]+\)$/, '0.035)'));
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(sx - sw * 0.35, 0);
+      ctx.lineTo(sx + sw * 0.35, 0);
+      ctx.lineTo(sx + sw * 1.25, H);
+      ctx.lineTo(sx - sw * 0.15, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 2. AgX-inspired filmic vignette (focuses attention onto center silhouette)
+    const vig = ctx.createRadialGradient(W * 0.5, H * 0.48, Math.min(W, H) * 0.36, W * 0.5, H * 0.5, W * 0.66);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(2,6,18,0.44)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    // 3. Minimal 8px viewport framing ticks
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1.2;
+    const m = 8, l = 9;
+    ctx.beginPath();
+    ctx.moveTo(m, m + l); ctx.lineTo(m, m); ctx.lineTo(m + l, m);
+    ctx.moveTo(W - m - l, m); ctx.lineTo(W - m, m); ctx.lineTo(W - m, m + l);
+    ctx.moveTo(m, H - m - l); ctx.lineTo(m, H - m); ctx.lineTo(m + l, H - m);
+    ctx.moveTo(W - m - l, H - m); ctx.lineTo(W - m, H - m); ctx.lineTo(W - m, H - m - l);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -177,7 +300,7 @@
     ctx.font = '800 11px ui-monospace, SFMono-Regular, Menlo, monospace';
     const tw = ctx.measureText(text).width;
     const pw = tw + 16, ph = 22;
-    ctx.fillStyle = 'rgba(6,16,32,0.82)';
+    ctx.fillStyle = 'rgba(6,16,32,0.84)';
     ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(x - pw / 2, y - ph / 2, pw, ph, 11) : ctx.rect(x - pw / 2, y - ph / 2, pw, ph);
     ctx.fill();
@@ -201,7 +324,7 @@
         for (let i = 0; i < cnt; i++) {
           const ang = (Math.PI * 2 * i) / cnt + (Math.random() - 0.5) * 0.5;
           const v = (spd || 4.5) * (0.45 + Math.random() * 0.85);
-          sparks.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - 1.2, sz: 2.5 + Math.random() * 3.8, life: 1, col, rot: Math.random() * 6.28 });
+          sparks.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - 1.2, sz: 2.2 + Math.random() * 3.4, life: 1, col });
         }
       },
       ring(x, y, col, maxR) {
@@ -211,36 +334,45 @@
         texts.push({ x, y, vy: -1.15, txt, col: col || '#fde047', life: 1 });
       },
       updateAndDraw(ctx) {
+        // Dual-ring 3D perspective shockwaves
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
         for (let i = rings.length - 1; i >= 0; i--) {
           const rg = rings[i];
           rg.r += (rg.maxR - rg.r) * 0.16;
           rg.life -= 0.045;
           if (rg.life <= 0) { rings.splice(i, 1); continue; }
-          ctx.save();
-          ctx.globalAlpha = rg.life * 0.85;
+          ctx.globalAlpha = rg.life * 0.88;
           ctx.strokeStyle = rg.col;
           ctx.lineWidth = 3 * rg.life;
           ctx.beginPath();
           ctx.ellipse(rg.x, rg.y, rg.r, rg.r * 0.36, 0, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.restore();
+          ctx.globalAlpha = rg.life * 0.42;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(rg.x, rg.y, rg.r * 0.68, rg.r * 0.24, 0, 0, Math.PI * 2);
+          ctx.stroke();
         }
+        // Additive velocity-aligned ember streaks
         for (let i = sparks.length - 1; i >= 0; i--) {
           const sp = sparks[i];
           sp.x += sp.vx;
           sp.y += sp.vy;
           sp.vy += 0.16;
-          sp.rot += 0.12;
           sp.life -= 0.032;
           if (sp.life <= 0) { sparks.splice(i, 1); continue; }
-          ctx.save();
-          ctx.translate(sp.x, sp.y);
-          ctx.rotate(sp.rot);
           ctx.globalAlpha = sp.life;
-          ctx.fillStyle = sp.col;
-          ctx.fillRect(-sp.sz * 0.5, -sp.sz * 0.5, sp.sz, sp.sz);
-          ctx.restore();
+          ctx.strokeStyle = sp.col;
+          ctx.lineCap = 'round';
+          ctx.lineWidth = Math.max(1.4, sp.sz * 0.65);
+          ctx.beginPath();
+          ctx.moveTo(sp.x, sp.y);
+          ctx.lineTo(sp.x - sp.vx * 2.1, sp.y - sp.vy * 2.1);
+          ctx.stroke();
         }
+        ctx.restore();
+
         for (let i = texts.length - 1; i >= 0; i--) {
           const tx = texts[i];
           tx.y += tx.vy;
@@ -269,6 +401,7 @@
     draw3DBox,
     draw3DSphere,
     drawVolumetricBeam,
+    applyBlenderLookdevPass,
     drawDiegeticTag,
     createParticles
   };
@@ -396,6 +529,7 @@
       drawVolumetricBeam(ctx, hx - 12, hy - 32, hx + 62 + ss.dash * 24, hy - 36, 2.5, '#f8fafc', 'rgba(253,224,71,0.55)', 1);
 
       fx.updateAndDraw(ctx);
+      applyBlenderLookdevPass(ctx, W, H, { keyX: 160, shaftCol: 'rgba(251,113,133,0.10)', t });
       ctx.restore();
     }
     state.rafs.push(requestAnimationFrame(loop));
@@ -526,6 +660,7 @@
       }
       drawDiegeticTag(ctx, 74, 24, 'RANGE 40M', '#f59e0b');
       fx.updateAndDraw(ctx);
+      applyBlenderLookdevPass(ctx, W, H, { keyX: 300, shaftCol: 'rgba(253,224,71,0.10)', t });
     }
     state.rafs.push(requestAnimationFrame(loop));
 
@@ -622,6 +757,7 @@
       drawSamurai(535, 204, -1, 0, '#fb7185');
       drawDiegeticTag(ctx, 535, 58, `BOSS ${sf.bossHp}%`, '#fb7185');
       fx.updateAndDraw(ctx);
+      applyBlenderLookdevPass(ctx, W, H, { keyX: 280, shaftCol: 'rgba(251,191,36,0.11)', t });
       ctx.restore();
     }
     state.rafs.push(requestAnimationFrame(loop));
@@ -767,6 +903,7 @@
       ctx.beginPath(); ctx.arc(-13, 16, 4.5, 0, 6.28); ctx.arc(13, 16, 4.5, 0, 6.28); ctx.fill();
       ctx.restore();
       fx.updateAndDraw(ctx);
+      applyBlenderLookdevPass(ctx, W, H, { keyX: 180, shaftCol: 'rgba(56,189,248,0.10)', t });
     }
     state.rafs.push(requestAnimationFrame(loop));
   }
@@ -871,6 +1008,7 @@
       }
       drawDiegeticTag(ctx, 76, 26, `${rc.kmh} KM/H`, rc.nitro > 0 ? '#38bdf8' : '#f59e0b');
       fx.updateAndDraw(ctx);
+      applyBlenderLookdevPass(ctx, W, H, { keyX: 290, shaftCol: rc.nitro > 0 ? 'rgba(56,189,248,0.12)' : 'rgba(251,191,36,0.10)', t: isReducedMotion() ? 0 : performance.now() * 0.001 });
     }
     state.rafs.push(requestAnimationFrame(loop));
 
@@ -989,6 +1127,7 @@
         drawDiegeticTag(ctx, f.x, fy - 26, f.w.word, f.pal[0]);
       });
       fx.updateAndDraw(ctx);
+      applyBlenderLookdevPass(ctx, W, H, { keyX: 200, shaftCol: 'rgba(125,211,252,0.11)', t });
     }
     state.rafs.push(requestAnimationFrame(loop));
   }
@@ -1040,6 +1179,7 @@
         if (b.k >= 1) { fx.burst(b.tx, 165, '#38bdf8', 20, 5.5); fx.ring(b.tx, 200, '#fde047', 68); td.bolts.splice(i, 1); }
       }
       fx.updateAndDraw(ctx);
+      applyBlenderLookdevPass(ctx, W, H, { keyX: 110, shaftCol: 'rgba(45,212,191,0.11)', t });
     }
     state.rafs.push(requestAnimationFrame(loop));
     function drawQ() {
@@ -1132,6 +1272,7 @@
         ctx.fillText(b.w.word.length > 12 ? b.w.word.slice(0, 11) + '…' : b.w.word, bx, by + 4);
       });
       fx.updateAndDraw(ctx);
+      applyBlenderLookdevPass(ctx, W, H, { keyX: 220, shaftCol: 'rgba(56,189,248,0.10)', t });
     }
     state.rafs.push(requestAnimationFrame(loop));
   }
@@ -1214,6 +1355,7 @@
       bb.trail.forEach((tr, i) => { ctx.fillStyle = `rgba(253,224,71,${(i + 1) / 20})`; ctx.beginPath(); ctx.arc(tr.x, tr.y, 4 + i * 0.4, 0, 6.28); ctx.fill(); });
       draw3DSphere(ctx, bb.ball.x, bb.ball.y, 8.5, '#fef9c3', '#fde047', '#f59e0b', '#ffffff');
       fx.updateAndDraw(ctx);
+      applyBlenderLookdevPass(ctx, W, H, { keyX: 250, shaftCol: 'rgba(251,191,36,0.09)', t: isReducedMotion() ? 0 : performance.now() * 0.001 });
     }
     state.rafs.push(requestAnimationFrame(loop));
   }
@@ -1290,6 +1432,7 @@
       // 3D crystal hazard
       draw3DBox(ctx, dn.cactusX, 152, 18, 42, 10, '#fda4af', '#e11d48', '#881337', 'rgba(255,255,255,0.35)');
       fx.updateAndDraw(ctx);
+      applyBlenderLookdevPass(ctx, W, H, { keyX: 480, shaftCol: 'rgba(52,211,153,0.11)', t });
     }
     state.rafs.push(requestAnimationFrame(loop));
   }

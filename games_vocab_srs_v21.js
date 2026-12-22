@@ -1435,8 +1435,8 @@
               return `
               <div onclick="go('${m.id}')" class="tamn-game-card-3d cursor-pointer flex flex-col justify-between group">
                 <div>
-                  <div class="tamn-game-banner-3d p-4 text-white flex items-start justify-between gap-2" data-astryx-media="dark" style="background-color:#0b1e36;background-image:linear-gradient(135deg,${m.col} 0%,#0b1e36 82%),repeating-linear-gradient(90deg,rgba(255,255,255,0.09) 0 1px,transparent 1px 22px),repeating-linear-gradient(0deg,rgba(255,255,255,0.08) 0 1px,transparent 1px 18px);">
-                    <span class="text-3xl drop-shadow transform group-hover:scale-110 transition duration-200">${m.icon}</span>
+                  <div class="tamn-game-banner-3d p-4 text-white flex items-start justify-between gap-2" data-astryx-media="dark" style="background-color:#0b1e36;background-image:radial-gradient(ellipse 68% 46% at 18% 98%,rgba(125,211,252,0.28) 0%,rgba(125,211,252,0) 70%),radial-gradient(circle at 86% 10%,rgba(255,255,255,0.22) 0%,rgba(255,255,255,0) 48%),linear-gradient(135deg,${m.col} 0%,#0b1e36 82%),repeating-linear-gradient(90deg,rgba(255,255,255,0.09) 0 1px,transparent 1px 22px),repeating-linear-gradient(0deg,rgba(255,255,255,0.08) 0 1px,transparent 1px 18px);">
+                    <span class="tamn-turntable-ico"><span class="tamn-turntable-ico__glyph">${m.icon}</span><span class="tamn-turntable-ico__ao" aria-hidden="true"></span></span>
                     <div class="text-right space-y-1">
                       <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${is3D ? 'bg-amber-400 text-slate-950' : 'bg-white/20 text-white'}">${is3D ? '3D 60FPS' : `${preview.batch.length} TỪ / VÁN`}</span>
                       <div class="flex items-center justify-end gap-1">
