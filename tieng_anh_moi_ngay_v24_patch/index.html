@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="vi" data-astryx-theme="aviation">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <!-- TAMN_BUILD:23.0 -->
+  <script>
+    (function () {
+      var h = location.hostname;
+      if (location.protocol === 'http:' && h && h !== 'localhost' && h !== '127.0.0.1' && !/^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[01])\./.test(h)) {
+        fetch('https://' + location.host + '/', { method: 'HEAD', mode: 'no-cors', cache: 'no-store' })
+          .then(function () { location.replace('https://' + location.host + location.pathname + location.search + location.hash); })
+          .catch(function () {});
+      }
+      var curBuild = '23.0';
+      var curCache = 'tamn-pwa-v' + curBuild;
+      try {
+        if ('caches' in window && localStorage.getItem('tamn_cache_purged_v') !== curBuild) {
+          localStorage.setItem('tamn_cache_purged_v', curBuild);
+          caches.keys().then(function (ks) {
+            ks.forEach(function (k) {
+              if (k !== 'transformers-cache' && k !== curCache) caches.delete(k);
+            });
+          }).catch(function () {});
+        }
+      } catch (e) {}
+      fetch(location.pathname + '?_vchk=' + Date.now(), { cache: 'no-store', headers: { 'Pragma': 'no-cache', 'Cache-Control': 'no-cache' } })
+        .then(function (r) { return r.ok ? r.text() : ''; })
+        .then(function (txt) {
+          var m = txt && txt.match(/TAMN_BUILD:([0-9.]+)/);
+          if (m && m[1] && m[1] !== curBuild && sessionStorage.getItem('tamn_reloaded_v') !== m[1]) {
+            sessionStorage.setItem('tamn_reloaded_v', m[1]);
+            var nextCache = 'tamn-pwa-v' + m[1];
+            if ('caches' in window) {
+              caches.keys().then(function (ks) {
+                return Promise.all(
+                  ks.filter(function (k) { return k !== 'transformers-cache' && k !== nextCache; })
+                    .map(function (k) { return caches.delete(k); })
+                );
+              }).finally(function () {
+                location.replace(location.pathname + '?v=' + m[1] + location.hash);
+              });
+            } else {
+              location.replace(location.pathname + '?v=' + m[1] + location.hash);
+            }
+          }
+        })
+        .catch(function () {});
+    })();
+  </script>
+  <!-- Early FOUC-prevention theme initialization before stylesheets paint -->
+  <script>
+    (function () {
+      var d = document.documentElement;
+      d.setAttribute('data-astryx-theme', 'aviation');
+      var mode = 'light';
+      try {
+        var raw = localStorage.getItem('tamn_settings_v1');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && (parsed.themeMode === 'light' || parsed.themeMode === 'dark' || parsed.themeMode === 'system')) {
+            mode = parsed.themeMode;
+          }
+        }
+      } catch (e) {}
+      if (mode === 'system') d.removeAttribute('data-theme');
+      else d.setAttribute('data-theme', mode);
+      try {
+        var sRaw = localStorage.getItem('tamn_global_season_theme_v24');
+        if (sRaw) {
+          var sObj = JSON.parse(sRaw);
+          if (sObj && typeof sObj.id === 'string' && sObj.id && sObj.id !== 'default') {
+            d.setAttribute('data-season', sObj.id);
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <title>Tiếng Anh Mỗi Ngày — Học 6 Kỹ Năng AI Chấm • Ôn Ngắt Quãng SRS • IELTS • TOEIC • THPT</title>
+  <meta name="description" content="Tiếng Anh Mỗi Ngày (tienganhmoingay.online) — Nền tảng học Từ vựng Ôn tập ngắt quãng (SRS), Nghe phim, Nói Live Mic AI, Đọc, Viết, Ngữ pháp & 24 Game Từ Vựng cùng Bé Hà Mã Bò Sữa." />
+  <meta name="application-name" content="Tiếng Anh Mỗi Ngày" />
+  <link rel="canonical" href="https://tienganhmoingay.online/" />
+  <meta name="theme-color" content="#0064E0" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#09111E" media="(prefers-color-scheme: dark)" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Tiếng Anh Mỗi Ngày" />
+
+  <!-- Chuẩn Logo Google Search (bội số 48x48px tại URL gốc ổn định không đổi query) -->
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+  <link rel="icon" type="image/png" sizes="144x144" href="/favicon-144x144.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.json?v=23.0" />
+
+  <!-- Open Graph & Social Brand Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Tiếng Anh Mỗi Ngày" />
+  <meta property="og:title" content="Tiếng Anh Mỗi Ngày — Học 6 Kỹ Năng AI • Ôn Ngắt Quãng SRS • IELTS • TOEIC • THPT" />
+  <meta property="og:description" content="Học Từ vựng Ôn tập ngắt quãng (SRS), Luyện Nói Live Mic hiện chữ từng từ, Nghe phim, Đọc, Viết AI chấm & 24 Game Từ Vựng cùng Bé Hà Mã Bò Sữa." />
+  <meta property="og:url" content="https://tienganhmoingay.online/" />
+  <meta property="og:image" content="https://tienganhmoingay.online/og-banner.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Tiếng Anh Mỗi Ngày — Học 6 Kỹ Năng AI Chấm" />
+  <meta name="twitter:image" content="https://tienganhmoingay.online/og-banner.png" />
+
+  <!-- Cấu trúc dữ liệu JSON-LD chính thức để Google hiển thị Tên Web & Logo Bé Hà Mã Bò Sữa -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://tienganhmoingay.online/#website",
+        "url": "https://tienganhmoingay.online/",
+        "name": "Tiếng Anh Mỗi Ngày",
+        "alternateName": ["tienganhmoingay.online", "Từ Vựng Mỗi Ngày", "TAMN"],
+        "inLanguage": "vi-VN"
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://tienganhmoingay.online/#organization",
+        "name": "Tiếng Anh Mỗi Ngày",
+        "url": "https://tienganhmoingay.online/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://tienganhmoingay.online/icon-512.png",
+          "contentUrl": "https://tienganhmoingay.online/icon-512.png",
+          "width": 512,
+          "height": 512,
+          "caption": "Logo Bé Hà Mã Bò Sữa — Tiếng Anh Mỗi Ngày"
+        },
+        "image": "https://tienganhmoingay.online/og-banner.png"
+      }
+    ]
+  }
+  </script>
+
+  <script>
+    window._deferredPwaPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window._deferredPwaPrompt = e;
+      if (typeof window.refreshPwaInstallBannersV19 === 'function') window.refreshPwaInstallBannersV19();
+    });
+    window.addEventListener('appinstalled', function () {
+      window._deferredPwaPrompt = null;
+      try { localStorage.setItem('tamn_pwa_installed_v19', '1'); } catch (e) {}
+      if (typeof window.refreshPwaInstallBannersV19 === 'function') window.refreshPwaInstallBannersV19();
+    });
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        var hadLegacy = false;
+        var jobs = [];
+        regs.forEach(function (r) {
+          var sUrl = (r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || '';
+          if (sUrl && sUrl.indexOf('v=23.0') === -1) {
+            hadLegacy = true;
+            jobs.push(r.unregister());
+          }
+        });
+        Promise.all(jobs).finally(function () {
+          navigator.serviceWorker.register('sw.js?v=23.0', { updateViaCache: 'none' }).then(function (reg) {
+            try { reg.update(); } catch (e) {}
+            if (hadLegacy && sessionStorage.getItem('tamn_sw_upgraded_23_0') !== '1') {
+              sessionStorage.setItem('tamn_sw_upgraded_23_0', '1');
+              location.replace(location.pathname + '?v=23.0' + location.hash);
+            }
+          }).catch(function () {});
+        });
+      }).catch(function () {
+        navigator.serviceWorker.register('sw.js?v=23.0', { updateViaCache: 'none' }).catch(function () {});
+      });
+    }
+  </script>
+
+  <!-- Canonical Astryx Cascade Layer Declaration (MUST be the very first <style>) -->
+  <style>@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;</style>
+  <link rel="stylesheet" href="styles/fonts.css?v=23.0" />
+  <link rel="stylesheet" href="styles/astryx-reset.css?v=23.0" />
+  <link rel="stylesheet" href="styles/astryx-tokens.css?v=23.0" />
+  <link rel="stylesheet" href="styles/astryx-base.css?v=23.0" />
+  <link rel="stylesheet" href="styles/aviation-theme.css?v=23.0" />
+  <link rel="stylesheet" href="styles/aviation-motifs.css?v=23.0" />
+
+  <!-- Offline-safe Tailwind v3 Play CDN Bridge (Preflight OFF to protect @layer reset) -->
+  <script>
+    window.__TAMN_TW_CONFIG = {
+      corePlugins: { preflight: false },
+      theme: {
+        extend: {
+          colors: {
+            surface: 'var(--color-background-surface)',
+            body: 'var(--color-background-body)',
+            card: 'var(--color-background-card)',
+            popover: 'var(--color-background-popover)',
+            muted: 'var(--color-background-muted)',
+            subtle: 'var(--color-background-subtle)',
+            inverted: 'var(--color-background-inverted)',
+            overlay: 'var(--color-overlay)',
+            accent: {
+              DEFAULT: 'var(--color-accent)',
+              muted: 'var(--color-accent-muted)',
+              text: 'var(--color-text-accent)'
+            },
+            'on-accent': 'var(--color-on-accent)',
+            primary: 'var(--color-text-primary)',
+            secondary: 'var(--color-text-secondary)',
+            disabled: 'var(--color-text-disabled)',
+            'border-default': 'var(--color-border)',
+            'border-strong': 'var(--color-border-emphasized)',
+            'border-control': 'var(--color-border-control)',
+            info: {
+              DEFAULT: 'var(--color-info)',
+              muted: 'var(--color-info-muted)',
+              text: 'var(--color-text-info)',
+              on: 'var(--color-on-info)'
+            },
+            success: {
+              DEFAULT: 'var(--color-success)',
+              muted: 'var(--color-success-muted)',
+              text: 'var(--color-text-success)',
+              on: 'var(--color-on-success)'
+            },
+            warning: {
+              DEFAULT: 'var(--color-warning)',
+              muted: 'var(--color-warning-muted)',
+              text: 'var(--color-text-warning)',
+              on: 'var(--color-on-warning)'
+            },
+            error: {
+              DEFAULT: 'var(--color-error)',
+              muted: 'var(--color-error-muted)',
+              text: 'var(--color-text-error)',
+              on: 'var(--color-on-error)'
+            },
+            skeleton: 'var(--color-skeleton)',
+            track: 'var(--color-track)'
+          },
+          borderRadius: {
+            inner: 'var(--radius-inner)',
+            element: 'var(--radius-element)',
+            container: 'var(--radius-container)',
+            page: 'var(--radius-page)',
+            chat: 'var(--radius-chat)',
+            sm: 'var(--radius-inner)',
+            md: 'var(--radius-element)',
+            lg: 'var(--radius-element)',
+            xl: 'var(--radius-container)'
+          },
+          fontFamily: {
+            sans: ['var(--font-family-body)'],
+            heading: ['var(--font-family-heading)'],
+            mono: ['var(--font-family-code)']
+          },
+          boxShadow: {
+            low: 'var(--shadow-low)',
+            med: 'var(--shadow-med)',
+            high: 'var(--shadow-high)',
+            sm: 'var(--shadow-low)',
+            md: 'var(--shadow-med)',
+            lg: 'var(--shadow-high)',
+            'inset-hover': 'var(--shadow-inset-hover)',
+            'inset-selected': 'var(--shadow-inset-selected)',
+            'inset-success': 'var(--shadow-inset-success)',
+            'inset-warning': 'var(--shadow-inset-warning)',
+            'inset-error': 'var(--shadow-inset-error)'
+          },
+          transitionDuration: {
+            fast: 'var(--duration-fast)',
+            medium: 'var(--duration-medium)',
+            slow: 'var(--duration-slow)',
+            exit: 'var(--duration-exit)'
+          },
+          transitionTimingFunction: {
+            standard: 'var(--ease-standard)',
+            entrance: 'var(--ease-entrance)',
+            move: 'var(--ease-move)',
+            exit: 'var(--ease-exit)'
+          }
+        }
+      }
+    };
+    window.tailwind = window.tailwind || {};
+    window.tailwind.config = window.__TAMN_TW_CONFIG;
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind && window.__TAMN_TW_CONFIG) {
+      window.tailwind.config = window.__TAMN_TW_CONFIG;
+    }
+  </script>
+  <link rel="stylesheet" href="style.css?v=23.0" />
+</head>
+<body class="antialiased m-0 p-0">
+  <!-- Layered Atmospheric Airplanes & Clouds Backdrop (hydrated by aviation_astryx_v23.js) -->
+  <div id="tamn-sky-backdrop" class="tamn-sky-backdrop" aria-hidden="true"></div>
+
+  <!-- Hidden Background Audio & YouTube Music Engine -->
+  <div id="yt-audio-host"><div id="yt-audio-player"></div></div>
+  <audio id="global-music-audio" preload="metadata" playsinline class="hidden"></audio>
+
+  <!-- Frame-First Astryx AppShell -->
+  <div class="astryx-app-shell tamn-app-shell">
+    <!-- Top Aviation Header Bar -->
+    <header class="astryx-top-nav sticky top-0 z-30 border-b border-[var(--border)] px-3 sm:px-6 py-2">
+      <div class="w-full max-w-[1440px] mx-auto flex items-center justify-between gap-2 sm:gap-3 min-w-0">
+        <!-- Left: Mobile Drawer Trigger + Brand + SVG Plane+Cloud Flight Crest -->
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button id="menu-toggle-btn" type="button" onclick="toggleDrawer()" aria-label="Mở menu điều hướng"
+            class="lg:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[var(--content)] hover:bg-[var(--color-overlay-hover)] border border-[var(--border)] flex flex-col items-center justify-center gap-1.5 cursor-pointer transition shrink-0">
+            <span class="w-4 sm:w-5 h-0.5 rounded-full" style="background:var(--color-text-primary);"></span>
+            <span class="w-4 sm:w-5 h-0.5 rounded-full" style="background:var(--color-accent);"></span>
+            <span class="w-4 sm:w-5 h-0.5 rounded-full" style="background:var(--color-text-primary);"></span>
+          </button>
+
+          <button type="button" onclick="go('home')" class="flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer shrink-0">
+            <div id="brand-logo-slot" class="w-8 h-8 sm:w-10 sm:h-10 shrink-0"></div>
+            <div class="min-w-0">
+              <div class="font-bold text-xs sm:text-base tracking-tight text-primary truncate flex items-center gap-1.5" style="font-family:var(--font-family-heading);">
+                <span class="hidden min-[420px]:inline sm:hidden">TAMN</span>
+                <span class="hidden sm:inline truncate">Tiếng Anh Mỗi Ngày</span>
+                <span class="hidden sm:inline-flex tamn-flight-crest" aria-label="Chuyến bay VN-01">
+                  <svg viewBox="0 0 24 20" fill="none" aria-hidden="true">
+                    <path d="M3 16h12.5a3 3 0 0 0 .2-6 4.2 4.2 0 0 0-8-1.2A3.2 3.2 0 0 0 3 16Z" fill="var(--tamn-cloud-shadow)" opacity="0.65"/>
+                    <path d="M22 4.8c.4.2.4.9 0 1.1l-4.5 1.3-2.9 4.7c-.2.2-.5.4-.8.4h-1c-.4 0-.6-.4-.4-.7l1.5-4.1-3.1.7-1.1 1.4c-.1.2-.3.3-.6.3h-.6c-.3 0-.5-.3-.4-.6l.8-2.5-.8-2.5c-.1-.3.1-.6.4-.6h.6c.3 0 .5.1.6.3l1.1 1.4 3.1.7-1.5-4.1c-.2-.3 0-.7.4-.7h1c.3 0 .6.2.8.4l2.9 4.7L22 4.8Z" fill="currentColor"/>
+                  </svg>
+                  <span>VN-01</span>
+                </span>
+              </div>
+              <div class="hidden sm:block text-[11px] text-[var(--muted-foreground)] truncate">Nghe • Nói • Đọc • Viết • Ngữ pháp • 100% AI chấm</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Center: Global Smart Search (IME-safe) -->
+        <div class="relative flex-1 max-w-md hidden md:block">
+          <input id="top-quick-search" type="search"
+            onkeydown="if(window.isImeKeyEvent&&window.isImeKeyEvent(event))return;"
+            oninput="onGlobalSearch(this.value)"
+            placeholder="🔍 Tìm 1.635+ video & cảnh phim nghe, chủ đề nói, 5.520+ đề đọc, ngữ pháp..."
+            class="astryx-text-input w-full px-4 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs font-medium transition" />
+          <div id="top-search-drop" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-[var(--color-background-popover)] border border-[var(--color-border-emphasized)] rounded-container shadow-high max-h-80 overflow-y-auto z-50 divide-y divide-[var(--border)]"></div>
+        </div>
+
+        <!-- Right: Hydrogen AI + Cloud + Cam/Mic + Music + Theme Switcher + Account -->
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
+          <button id="top-hydrogen-pill" type="button" onclick="openHydrogenAiConfigModal()" title="Cấu hình Google Gemini 4 Hydrogen AI (tự động dự phòng Offline AI)"
+            class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-amber-400/60 text-amber-300 text-[10px] sm:text-[11px] font-bold cursor-pointer transition">
+            <span>⚡</span><span>Hydrogen AI</span>
+          </button>
+
+          <button id="top-cloud-pill" type="button" onclick="onCloudPillClick()" title="Trạng thái đồng bộ đám mây Laptop ↔ Điện thoại"
+            class="hidden sm:inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border text-[10px] sm:text-[11px] font-bold cursor-pointer transition"
+            style="background:var(--color-success-muted);border-color:var(--color-border-success);color:var(--color-text-success);">
+            <span>🟢</span><span>Cloud</span>
+          </button>
+
+          <button id="top-device-pill" type="button" onclick="openDeviceGate()" title="Yêu cầu bật Camera & Micro"
+            class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition"
+            style="background:var(--color-warning-muted);border-color:var(--color-border-warning);color:var(--color-text-warning);">
+            <span>🎥🎙️</span><span>Bật Cam/Mic</span>
+          </button>
+
+          <button type="button" onclick="go('music')" title="Âm Nhạc chạy nền • Tìm bài hát bất kỳ + AI dịch lời"
+            class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--content)] border border-[var(--border)] hover:border-[var(--color-accent)] text-xs font-bold cursor-pointer transition">
+            <span id="top-music-dot">🎵</span><span>Âm Nhạc</span>
+          </button>
+
+          <button id="top-theme-btn" type="button" onclick="if(window.TamnAviation)TamnAviation.cycleThemeMode()"
+            aria-label="Đổi chế độ giao diện Sáng / Tối / Hệ thống"
+            title="Đổi giao diện Sáng / Tối / Hệ thống"
+            class="astryx-button" data-variant="secondary" data-size="sm">
+            <span data-theme-icon aria-hidden="true">☀</span>
+            <span data-theme-label class="hidden sm:inline">Sáng</span>
+          </button>
+
+          <button id="top-auth-btn" type="button" onclick="openAccountOrAuth()"
+            class="flex items-center gap-1.5 sm:gap-2 pl-1 pr-2.5 sm:pl-1.5 sm:pr-3 py-1 rounded-full bg-[var(--content)] border border-[var(--border)] hover:border-[var(--color-accent)] cursor-pointer transition min-w-0">
+            <div id="top-avatar" class="w-7 h-7 rounded-full bg-[var(--primary)] text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0">?</div>
+            <div class="text-left leading-tight min-w-0">
+              <div id="top-user-name" class="text-[11px] sm:text-xs font-bold text-primary max-w-20 sm:max-w-28 truncate">Đăng nhập</div>
+              <div id="top-user-plan" class="hidden sm:block text-[10px] text-[var(--muted-foreground)] truncate">Tạo tài khoản</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Shell Body: Shared Single-Markup Responsive SideNav (Desktop sticky rail / Mobile drawer) + Main -->
+    <div class="tamn-shell-body">
+      <div id="nav-drawer-backdrop" onclick="closeDrawer()" class="hidden lg:hidden fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-[2px]"></div>
+
+      <aside id="nav-drawer" aria-label="Điều hướng chính"
+        class="drawer-closed astryx-side-nav bg-[var(--card)] border-r border-[var(--border)] flex flex-col">
+        <!-- SideNav / Drawer Sky Crest Header -->
+        <div class="tamn-drawer-sky-hdr p-3.5 border-b border-[var(--border)] flex items-center justify-between gap-2" data-astryx-media="dark">
+          <div class="tamn-drawer-sky-art" aria-hidden="true">
+            <svg viewBox="0 0 148 68" fill="none" class="w-full h-full">
+              <path d="M18 64h112c10 0 16-6 16-14s-7-14-16-14c-3-10-13-16-24-14-8-6-20-6-27 2-9-2-19 3-23 12-13 0-22 8-22 17 0 6-6 11-16 11Z" fill="rgba(255,255,255,0.16)"/>
+              <path d="M108 16l-18 4-9-8-3 1 5 9-12 3-5-4-2 1 3 6-2 6 2 1 5-4 12 2-5 9 3 1 9-8 18 3c3 0 5-1 5-2.5S111 16 108 16Z" fill="#7DD3FC" opacity="0.85"/>
+            </svg>
+          </div>
+          <div class="relative z-10 flex items-center gap-2.5 min-w-0">
+            <div id="drawer-logo-slot" class="w-9 h-9 shrink-0 bg-white/95 rounded-xl p-0.5 shadow-sm"></div>
+            <div id="drawer-header-meta" class="min-w-0">
+              <div class="font-bold text-sm truncate" style="font-family:var(--font-family-heading);color:#FFFFFF;">Hộ Chiếu Học Tập</div>
+              <div id="drawer-user-id" class="text-[11px] font-mono truncate" style="color:#CBDDF2;">Chưa đăng nhập</div>
+            </div>
+          </div>
+          <div class="relative z-10 flex items-center gap-1 shrink-0">
+            <button id="sidenav-collapse-btn" type="button" onclick="if(window.TamnAviation)TamnAviation.toggleSideNavCollapse()"
+              aria-expanded="true" aria-label="Thu gọn thanh điều hướng" title="Thu gọn thanh điều hướng"
+              class="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-sm cursor-pointer">«</button>
+            <button type="button" onclick="closeDrawer()" aria-label="Đóng menu điều hướng"
+              class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/20 hover:bg-white/30 text-white font-bold text-xs cursor-pointer">✕</button>
+          </div>
+        </div>
+
+        <div id="drawer-search-wrap" class="p-2.5 border-b border-[var(--border)] bg-[var(--content)] relative">
+          <input id="drawer-quick-search" type="search"
+            onkeydown="if(window.isImeKeyEvent&&window.isImeKeyEvent(event))return;"
+            oninput="onGlobalSearch(this.value,'drawer-search-drop')"
+            placeholder="🔍 Tìm nhanh video nghe, chủ đề, ngữ pháp..."
+            class="astryx-text-input w-full px-3 py-2 rounded-xl bg-[var(--color-background-surface)] border border-[var(--border)] text-xs" />
+          <div id="drawer-search-drop" class="hidden absolute left-2.5 right-2.5 top-full mt-1 bg-[var(--color-background-popover)] border border-[var(--color-border-emphasized)] rounded-xl shadow-high max-h-60 overflow-y-auto z-50 divide-y divide-[var(--border)]"></div>
+        </div>
+
+        <nav class="flex-1 overflow-y-auto p-2.5 space-y-3 text-xs">
+          <button type="button" data-nav="home" title="Trang chủ Toàn Diện" class="snav w-full text-left px-3 py-2 rounded-xl font-bold flex items-center justify-between cursor-pointer">
+            <span class="snav-main"><span class="snav-ico">🛫</span><span class="snav-lbl">Trang chủ Toàn Diện</span></span>
+          </button>
+
+          <!-- 1. HỌC -->
+          <div class="space-y-1">
+            <div class="snav-group-hdr px-2.5 pt-1 text-[10px] font-bold uppercase tracking-widest" style="color:var(--color-text-accent);">📖 Học 6 Kỹ Năng (+ Hydrogen AI)</div>
+            <button type="button" data-nav="listening" title="Luyện Nghe (1.630+ Phim & Video)" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">🎬</span><span class="snav-lbl">Luyện Nghe (Phim & Video)</span></span><span class="snav-meta text-[10px] opacity-75">77+ phim</span>
+            </button>
+            <button type="button" data-nav="speaking" title="Luyện Nói (408 CĐ • Gia Sư AI)" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">🗣️</span><span class="snav-lbl">Luyện Nói (408 CĐ • AI)</span></span><span class="snav-meta text-[10px] opacity-75">Mic</span>
+            </button>
+            <button type="button" data-nav="writing" title="Luyện Viết (540+ Đề • IELTS)" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">✍️</span><span class="snav-lbl">Luyện Viết (540+ Đề)</span></span><span class="snav-meta text-[10px] opacity-75">2 chế độ</span>
+            </button>
+            <button type="button" data-nav="reading" title="Luyện Đọc (5 Cổng Đề & Báo)" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">📚</span><span class="snav-lbl">Luyện Đọc (5 Cổng Đề)</span></span><span class="snav-meta text-[10px] opacity-75">5.520+ bài</span>
+            </button>
+            <button type="button" data-nav="grammar" title="Ngữ Pháp (18 Lộ Trình)" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">📐</span><span class="snav-lbl">Ngữ Pháp (18 Lộ Trình)</span></span><span class="snav-meta text-[10px] opacity-75">180K+ câu</span>
+            </button>
+            <button type="button" data-nav="vocab" title="Từ Vựng Mỗi Ngày" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">🌱</span><span class="snav-lbl">Từ Vựng Mỗi Ngày</span></span><span class="snav-meta text-[10px] opacity-75">56K+ từ</span>
+            </button>
+            <button type="button" data-nav="exams" title="Thi Thử (IELTS • SAT • TOEIC • THPT)" class="snav w-full text-left px-3 py-2 rounded-xl font-bold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">📝</span><span class="snav-lbl">Thi Thử (IELTS • SAT • TOEIC)</span></span><span class="snav-meta astryx-badge" data-variant="info">Mới</span>
+            </button>
+          </div>
+
+          <!-- 2. LỘ TRÌNH -->
+          <div class="space-y-1">
+            <div class="snav-group-hdr px-2.5 pt-1 text-[10px] font-bold uppercase tracking-widest" style="color:var(--color-text-info);">🗺️ Lộ trình</div>
+            <button type="button" data-nav="roadmaps" title="Lộ trình CEFR" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">🧭</span><span class="snav-lbl">Lộ trình CEFR</span></span><span class="snav-meta text-[10px] opacity-75">IELTS/TOEIC</span>
+            </button>
+            <button type="button" data-nav="courses" title="Khóa học & Tiến độ (Ultra)" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">🎓</span><span class="snav-lbl">Khóa học & Tiến độ</span></span><span class="snav-meta px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white" style="background:#CC1A36;">Ultra</span>
+            </button>
+            <button type="button" data-nav="weekly_quiz" title="Kiểm tra tuần" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">📋</span><span class="snav-lbl">Kiểm tra tuần</span></span>
+              <span id="weekly-quiz-pill" class="snav-meta px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white" style="background:#CC1A36;">Bắt buộc</span>
+            </button>
+          </div>
+
+          <!-- 3. GIẢI TRÍ -->
+          <div class="space-y-1">
+            <div class="snav-group-hdr px-2.5 pt-1 text-[10px] font-bold uppercase tracking-widest" style="color:var(--color-text-warning);">🎡 Giải trí</div>
+            <button type="button" data-nav="games" title="Kho 24 Game Từ Vựng HD" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">🎮</span><span class="snav-lbl">Kho 24 Game Từ Vựng HD</span></span><span class="snav-meta text-[10px] opacity-75">24 Game</span>
+            </button>
+            <button type="button" data-nav="music" title="Âm Nhạc & Dịch Lời AI" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">🎵</span><span class="snav-lbl">Âm Nhạc & Dịch Lời AI</span></span><span class="snav-meta text-[10px] opacity-75">Nhạc nền</span>
+            </button>
+            <button type="button" data-nav="lounge" title="Giao lưu 1-1 Ngẫu nhiên" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">🎥</span><span class="snav-lbl">Giao lưu 1-1 Ngẫu nhiên</span></span><span class="snav-meta px-1.5 py-0.5 rounded-full text-[10px] font-bold text-white" style="background:#CC1A36;">Ultra</span>
+            </button>
+          </div>
+
+          <!-- 4. RANK -->
+          <div class="space-y-1">
+            <div class="snav-group-hdr px-2.5 pt-1 text-[10px] font-bold uppercase tracking-widest" style="color:var(--color-text-orange);">🏆 Rank</div>
+            <button type="button" data-nav="duel" title="Đối kháng 1 vs 1" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">⚔️</span><span class="snav-lbl">Đối kháng 1 vs 1</span></span><span class="snav-meta text-[10px] opacity-75">Tự ghép</span>
+            </button>
+            <button type="button" data-nav="leaderboard" title="Bảng xếp hạng Hoàng Gia" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">🥇</span><span class="snav-lbl">Bảng xếp hạng Hoàng Gia</span></span><span class="snav-meta text-[10px] opacity-75">Top ULTRA</span>
+            </button>
+          </div>
+
+          <!-- 5. NÂNG GÓI -->
+          <div class="space-y-1">
+            <div class="snav-group-hdr px-2.5 pt-1 text-[10px] font-bold uppercase tracking-widest" style="color:var(--color-text-success);">👑 Nâng gói</div>
+            <button type="button" data-nav="pricing" title="Nâng gói & Mã VietQR" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">💎</span><span class="snav-lbl">Nâng gói & Mã VietQR</span></span><span class="snav-meta text-[10px] font-mono" style="color:var(--color-text-accent);">VPBank</span>
+            </button>
+            <button id="drawer-zalo-btn" type="button" title="Hỗ trợ Zalo 0779176786" onclick="closeDrawer();openZaloModal()"
+              class="w-full text-left px-3 py-2 rounded-xl font-bold flex items-center justify-between cursor-pointer"
+              style="background:var(--color-info-muted);color:var(--color-text-info);">
+              <span class="snav-main"><span class="snav-ico">💬</span><span class="snav-lbl">Hỗ trợ Zalo</span></span><span class="snav-meta font-mono text-[10px]">0779176786</span>
+            </button>
+          </div>
+
+          <!-- 6. CÀI ĐẶT & MÀN HÌNH CHÍNH -->
+          <div class="space-y-1.5 pt-1 border-t border-[var(--border)]">
+            <button id="drawer-add-home-btn" type="button" title="Thêm vào màn hình chính"
+              onclick="closeDrawer();if(typeof triggerAddToHomeScreenV19==='function')triggerAddToHomeScreenV19()"
+              class="w-full text-left px-3 py-2 rounded-xl font-bold flex items-center justify-between cursor-pointer border"
+              style="background:var(--color-accent-muted);color:var(--color-text-accent);border-color:var(--color-border-emphasized);">
+              <span class="snav-main"><span class="snav-ico">📲</span><span class="snav-lbl">Thêm vào màn hình chính</span></span><span class="snav-meta astryx-badge" data-variant="info">App</span>
+            </button>
+            <button type="button" data-nav="settings" title="Cài đặt & Đăng xuất" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">⚙️</span><span class="snav-lbl">Cài đặt & Đăng xuất</span></span><span class="snav-meta text-[10px] opacity-75">Avatar/ID</span>
+            </button>
+          </div>
+
+          <!-- 7. ADMIN (CHỈ HIỆN KHI ĐĂNG NHẬP ĐÚNG ACC ADMIN vanhung1155) -->
+          <div id="drawer-admin-group" class="hidden space-y-1 pt-1 border-t border-[var(--border)]">
+            <div class="snav-group-hdr px-2.5 pt-1 text-[10px] font-bold uppercase tracking-widest" style="color:var(--color-text-error);">🛡️ Quản Trị Admin</div>
+            <button type="button" data-nav="admin" title="Trang Admin Toàn Quyền"
+              class="snav w-full text-left px-3 py-2 rounded-xl font-bold flex items-center justify-between cursor-pointer"
+              style="background:var(--color-error-muted);color:var(--color-text-error);">
+              <span class="snav-main"><span class="snav-ico">🛡️</span><span class="snav-lbl">Trang Admin Toàn Quyền</span></span>
+              <span id="adm-rep-pill" class="snav-meta px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold text-white" style="background:var(--color-error);">0</span>
+            </button>
+          </div>
+        </nav>
+
+        <div id="drawer-mobile-status" class="sm:hidden px-3 py-2 border-t border-[var(--border)] bg-[var(--content)] flex items-center justify-between gap-2 text-[11px]">
+          <button id="drawer-cloud-pill" type="button" onclick="closeDrawer();onCloudPillClick()" class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold cursor-pointer shrink-0">🟢 Cloud</button>
+          <span id="drawer-user-plan" class="font-bold text-[var(--color-text-secondary)] truncate">Tạo acc ngay</span>
+        </div>
+
+        <div id="drawer-footer-full" class="p-3 border-t border-[var(--border)] bg-[var(--content)] text-[11px] text-[var(--muted-foreground)] flex items-center justify-between">
+          <span>🔊 Âm phím: <strong id="drawer-snd-lbl">Bật</strong></span>
+          <button type="button" onclick="closeDrawer();openAuth('register')" class="font-bold cursor-pointer" style="color:var(--color-text-accent);">🔐 Tài khoản</button>
+        </div>
+      </aside>
+
+      <!-- Main Content Area -->
+      <main class="tamn-shell-main max-w-7xl mx-auto px-4 sm:px-6 py-5 pb-24">
+        <div id="toast" onclick="this.classList.add('hidden')" class="hidden fixed left-3 right-14 bottom-20 sm:bottom-auto sm:top-16 sm:left-auto sm:right-4 z-50 max-w-sm sm:mx-0 px-3.5 py-2.5 rounded-container shadow-high border border-[var(--color-border-emphasized)] text-xs font-semibold cursor-pointer" style="background:var(--color-background-popover);color:var(--color-text-primary);box-shadow:inset 3px 0 0 var(--color-accent),var(--shadow-high);"></div>
+        <div id="view"></div>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Quick Navigation Bar (chỉ hiện trên điện thoại) -->
+    <nav id="mobile-bottom-bar" aria-label="Điều hướng nhanh"
+      class="astryx-mobile-nav md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--border)] px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-med">
+      <button type="button" data-mnav="home" onclick="go('home')" class="mnav flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold cursor-pointer">
+        <span class="text-base leading-none">🛫</span><span class="mt-0.5">Trang chủ</span>
+      </button>
+      <button type="button" data-mnav="grammar" onclick="go('grammar')" class="mnav flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold cursor-pointer">
+        <span class="text-base leading-none">📐</span><span class="mt-0.5">Ngữ pháp</span>
+      </button>
+      <button type="button" data-mnav="reading" onclick="go('reading')" class="mnav flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold cursor-pointer">
+        <span class="text-base leading-none">📚</span><span class="mt-0.5">5.520+ Đề</span>
+      </button>
+      <button type="button" data-mnav="games" onclick="go('games')" class="mnav flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold cursor-pointer">
+        <span class="text-base leading-none">🎮</span><span class="mt-0.5">24 Game</span>
+      </button>
+      <button type="button" data-mnav="exams" onclick="go('exams')" class="mnav flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold cursor-pointer">
+        <span class="text-base leading-none">📝</span><span class="mt-0.5">Thi thử</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Floating Persistent Mini Music Bar -->
+  <div id="mini-music-bar" data-astryx-media="dark"
+    class="hidden fixed left-3 bottom-20 md:bottom-4 z-40 bg-slate-900/95 text-white border border-sky-400/40 rounded-container px-3 py-2 shadow-high flex items-center gap-2.5 max-w-xs backdrop-blur-md">
+    <button type="button" onclick="musicTogglePlay()" class="w-8 h-8 rounded-full bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs flex items-center justify-center cursor-pointer shrink-0" id="mini-music-play-btn">▶</button>
+    <div onclick="go('music')" class="min-w-0 flex-1 cursor-pointer">
+      <div id="mini-music-title" class="text-[11px] font-bold truncate text-sky-200">Đang phát nhạc nền</div>
+      <div id="mini-music-artist" class="text-[10px] text-slate-300 truncate">Âm Nhạc</div>
+    </div>
+    <button type="button" onclick="musicNext()" title="Bài tiếp" class="px-1.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] cursor-pointer">⏭</button>
+    <button type="button" onclick="musicStopAll()" title="Tắt nhạc" class="px-1.5 py-1 rounded-lg bg-rose-600/85 hover:bg-rose-600 text-[10px] font-bold cursor-pointer">✕</button>
+  </div>
+
+  <!-- Reading Text Selection Floating Toolbar -->
+  <div id="reading-selection-pop" data-astryx-media="dark"
+    class="hidden fixed z-50 bg-slate-900 text-white rounded-container shadow-high border border-slate-700 p-2.5 text-xs max-w-sm space-y-2"></div>
+
+  <!-- Listening Mode Picker Modal -->
+  <div id="listening-mode-modal" role="dialog" aria-modal="true"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/65 backdrop-blur-[2px]"></div>
+
+  <!-- Cute Floating Hippo-in-Cow-Costume AI Mascot Chatbox -->
+  <div id="tamn-hippo-fab-wrap" class="fixed right-2.5 sm:right-4 bottom-[66px] md:bottom-4 z-40 flex flex-col items-end gap-2">
+    <div id="hippo-chat-box" class="hidden chat-pop w-80 sm:w-96 bg-[var(--card)] border border-[var(--color-border-emphasized)] rounded-container shadow-high overflow-hidden flex flex-col" style="max-height:72vh;">
+      <div class="px-4 py-3 flex items-center justify-between gap-2" data-astryx-media="dark" style="background:var(--tamn-hero-sky-bg);">
+        <div class="flex items-center gap-2.5">
+          <div id="chat-mascot-header" class="w-9 h-9 bg-white rounded-full p-0.5 shadow-sm shrink-0"></div>
+          <div class="leading-tight">
+            <div class="font-bold text-xs text-white">Bé Hà Mã Bò Sữa AI 🐄🦛</div>
+            <div class="text-[10px]" style="color:#CBDDF2;">Trợ lý tiếng Anh • Nghe Nói Đọc Viết</div>
+          </div>
+        </div>
+        <button type="button" onclick="toggleHippoChat()" aria-label="Đóng khung chat" class="w-7 h-7 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="hippo-chat-msgs" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 bg-[var(--background)] text-xs min-h-56 max-h-80"></div>
+      <div class="px-3 py-1.5 bg-[var(--card)] border-t border-[var(--border)] flex gap-1.5 overflow-x-auto text-[11px]">
+        <button type="button" onclick="sendQuickHippo('Mẹo đạt IELTS Band 7.5+?')" class="shrink-0 px-2.5 py-1 rounded-full bg-[var(--content)] hover:bg-[var(--color-overlay-hover)] border border-[var(--border)] cursor-pointer font-semibold">🎯 Mẹo IELTS 7.5+</button>
+        <button type="button" onclick="sendQuickHippo('Mẹo nghe chép chính tả hiệu quả')" class="shrink-0 px-2.5 py-1 rounded-full bg-[var(--content)] hover:bg-[var(--color-overlay-hover)] border border-[var(--border)] cursor-pointer font-semibold">🎧 Luyện nghe</button>
+        <button type="button" onclick="sendQuickHippo('So sánh gói Free, Pro, Ultra')" class="shrink-0 px-2.5 py-1 rounded-full bg-[var(--content)] hover:bg-[var(--color-overlay-hover)] border border-[var(--border)] cursor-pointer font-semibold">👑 Gói học</button>
+      </div>
+      <form onsubmit="submitHippoChat(event)" class="p-2.5 bg-[var(--card)] border-t border-[var(--border)] flex gap-2">
+        <input id="hippo-chat-inp" type="text" required
+          onkeydown="if(window.isImeKeyEvent&&window.isImeKeyEvent(event))return;"
+          placeholder="Hỏi Bé Hà Mã bất cứ điều gì..."
+          class="astryx-text-input flex-1 px-3 py-2 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+        <button type="submit" class="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white text-xs font-bold cursor-pointer">Gửi</button>
+      </form>
+    </div>
+
+    <button id="tamn-hippo-fab-btn" type="button" onclick="toggleHippoChat()" title="Chat với Linh vật Hà Mã Bò Sữa AI"
+      class="mascot-bob group flex items-center gap-2 w-10 h-10 p-0.5 justify-center sm:w-auto sm:h-auto sm:pl-2 sm:pr-3.5 sm:py-1.5 rounded-full bg-[var(--card)] border border-[var(--color-border-emphasized)] shadow-high hover:scale-105 transition cursor-pointer">
+      <div id="floating-mascot-slot" class="w-8 h-8 sm:w-11 sm:h-11 shrink-0"></div>
+      <div class="hidden sm:block text-left leading-tight">
+        <span class="block text-xs font-bold" style="color:var(--color-text-accent);">Hỏi Hà Mã AI</span>
+        <span class="block text-[10px]" style="color:var(--color-text-secondary);">Hỗ trợ học ngay ✨</span>
+      </div>
+    </button>
+  </div>
+
+  <!-- Camera & Micro Mandatory Request Modal on Entry -->
+  <div id="device-gate-modal" role="dialog" aria-modal="true"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-[3px]">
+    <div class="bg-[var(--card)] border border-[var(--color-border-emphasized)] rounded-container p-6 w-full max-w-md space-y-4 shadow-high text-center">
+      <div class="w-16 h-16 mx-auto" id="device-gate-logo"></div>
+      <div class="space-y-1">
+        <div class="tamn-kicker">YÊU CẦU THIẾT BỊ HỌC TẬP</div>
+        <h2 class="text-lg font-bold text-primary mt-1" style="font-family:var(--font-family-heading);">Bật Camera & Micro Để Sử Dụng Web</h2>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+          Hệ thống <strong>Tiếng Anh Mỗi Ngày</strong> cần quyền truy cập <strong>Camera & Micro</strong> để AI chấm phát âm Luyện Nghe, hội thoại Luyện Nói A1–C2 và Giao lưu 1-1.
+        </p>
+      </div>
+      <div id="device-gate-status" class="p-3 rounded-xl bg-[var(--content)] text-xs font-semibold text-primary">
+        🎥 Camera: Chưa cấp quyền • 🎙️ Micro: Chưa cấp quyền
+      </div>
+      <div class="space-y-2">
+        <button type="button" onclick="requestWebCamMic()" class="w-full py-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-bold cursor-pointer shadow-low">
+          🎥🎙️ Cho Phép Bật Camera & Micro Ngay
+        </button>
+        <button type="button" onclick="dismissDeviceGate()" class="w-full py-2 rounded-xl bg-[var(--content)] border border-[var(--border)] text-[11px] font-bold text-secondary cursor-pointer">
+          Để sau (một số bài Nói/Phát âm sẽ hỏi lại)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zalo Customer Support Modal -->
+  <div id="zalo-modal" role="dialog" aria-modal="true"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[2px]">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-container p-5 w-full max-w-md space-y-3.5 shadow-high">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-base" style="font-family:var(--font-family-heading);">💬 Hỗ Trợ Khách Hàng Qua Zalo</h2>
+        <button type="button" onclick="closeModal('zalo-modal')" aria-label="Đóng" class="text-xs px-2.5 py-1 rounded-lg bg-[var(--content)] cursor-pointer">✕</button>
+      </div>
+      <div class="rounded-container p-4 text-center space-y-1.5 border" style="background:var(--color-info-muted);border-color:var(--color-border-emphasized);">
+        <div class="text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Zalo Admin Hỗ Trợ & Cấp Gói 24/7</div>
+        <div class="font-mono text-2xl font-bold" style="color:var(--color-text-info);">0779176786</div>
+        <div class="text-xs font-semibold">Admin: <strong>TRẦN VĂN HÙNG</strong></div>
+        <div class="flex justify-center gap-2 pt-1.5">
+          <button type="button" onclick="copyText('0779176786','Đã sao chép Zalo Hỗ trợ')" class="px-3 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold cursor-pointer">📋 Copy SĐT</button>
+          <button type="button" onclick="copyText(state.currentUser ? state.currentUser.accountCode : 'Chưa đăng nhập','Đã sao chép Mã ID')" class="px-3 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs font-bold cursor-pointer">📋 Copy Mã ID</button>
+        </div>
+      </div>
+      <a href="https://zalo.me/0779176786" target="_blank" rel="noopener" class="block text-center w-full py-2.5 rounded-xl text-xs font-bold text-white" style="background:#0064E0;">
+        💬 Mở App Zalo nhắn ngay (0779176786) ↗
+      </a>
+    </div>
+  </div>
+
+  <!-- Auth Modal: NO Email/Phone Required on Registration! -->
+  <div id="auth-modal" role="dialog" aria-modal="true"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[2px]">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-container p-5 w-full max-w-md space-y-3.5 shadow-high max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center">
+        <h2 class="font-bold text-base" style="font-family:var(--font-family-heading);">✈️ Đăng Nhập / Tạo Tài Khoản Thật</h2>
+        <button type="button" onclick="closeModal('auth-modal')" aria-label="Đóng" class="text-xs px-2.5 py-1 rounded-lg bg-[var(--content)] cursor-pointer">✕</button>
+      </div>
+
+      <div id="auth-msg-box" class="hidden p-3 rounded-xl text-xs font-bold border"></div>
+
+      <div class="p-3 rounded-xl border text-[11px] leading-relaxed flex items-center justify-between gap-2"
+        style="background:var(--color-info-muted);border-color:var(--color-border-emphasized);color:var(--color-text-info);">
+        <span>☁️ <strong>Đồng bộ Đám mây Đa thiết bị:</strong> Tạo tài khoản trên Laptop hay Điện thoại đều đăng nhập được ngay trên mọi thiết bị khác!</span>
+        <button type="button" onclick="syncCloudAll(true)" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-white font-bold text-[10px] cursor-pointer">🔄 Đồng bộ</button>
+      </div>
+
+      <!-- Primary Web Account Login / Register -->
+      <div class="space-y-2.5">
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+          <button id="tab-web-register" type="button" onclick="switchWebAuthTab('register')" class="py-2 rounded-lg text-xs font-bold bg-[var(--primary)] text-white cursor-pointer">✨ Tạo tài khoản mới</button>
+          <button id="tab-web-login" type="button" onclick="switchWebAuthTab('login')" class="py-2 rounded-lg text-xs font-bold text-[var(--muted-foreground)] cursor-pointer">🔐 Đăng nhập</button>
+        </div>
+
+        <!-- Form Đăng ký: CHỈ Tên hiển thị + Tên đăng nhập + Mật khẩu -->
+        <form id="web-register-form" onsubmit="webAccountRegister(event)" novalidate class="space-y-2">
+          <input id="wr-name" type="text" placeholder="Họ và tên hiển thị (VD: Minh Anh)" class="astryx-text-input w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+          <input id="wr-user" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="Tên đăng nhập viết liền (không cần email/SĐT)" class="astryx-text-input w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+          <input id="wr-pass" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password" placeholder="Mật khẩu (tối thiểu 4 ký tự)" class="astryx-text-input w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+          <input id="wr-pass2" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password" placeholder="Nhập lại mật khẩu" class="astryx-text-input w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-bold cursor-pointer shadow-low">✨ Tạo Tài Khoản & Đồng Bộ Đa Thiết Bị</button>
+        </form>
+
+        <!-- Form Đăng nhập -->
+        <form id="web-login-form" onsubmit="webAccountLogin(event)" novalidate class="hidden space-y-2">
+          <input id="wl-user" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="Tên đăng nhập, Mã ID (TAMN-...) hoặc Admin" class="astryx-text-input w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+          <input id="wl-pass" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password" placeholder="Mật khẩu" class="astryx-text-input w-full px-3 py-2.5 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-bold cursor-pointer shadow-low">🔐 Đăng nhập ngay (Tự tải từ Đám mây)</button>
+        </form>
+      </div>
+
+      <!-- Optional Social Quick Login -->
+      <div class="pt-2 border-t border-[var(--border)] space-y-2">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Hoặc đăng nhập nhanh bằng Mạng xã hội</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="openSocialQuickForm('Gmail (Google)')" class="hover-box py-2 px-3 rounded-xl bg-[var(--content)] border border-[var(--border)] text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5" style="--tile-c:#ea4335;">
+            <span class="w-5 h-5 rounded-full text-white inline-flex items-center justify-center font-bold text-[11px]" style="background:#ea4335;">G</span> Gmail
+          </button>
+          <button type="button" onclick="openSocialQuickForm('Facebook')" class="py-2 px-3 rounded-xl text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 text-white" style="background:#1877f2;">
+            <span class="w-5 h-5 rounded-full bg-white inline-flex items-center justify-center font-bold text-[11px]" style="color:#1877f2;">f</span> Facebook
+          </button>
+        </div>
+
+        <form id="social-quick-form" onsubmit="submitSocialQuickLogin(event)" novalidate class="hidden p-3 rounded-xl bg-[var(--content)] border border-[var(--primary)] space-y-2">
+          <div class="flex justify-between items-center">
+            <span id="sq-title" class="text-xs font-bold" style="color:var(--color-text-accent);">Đăng nhập bằng Gmail</span>
+            <button type="button" onclick="document.getElementById('social-quick-form').classList.add('hidden')" class="text-xs text-[var(--muted-foreground)] cursor-pointer">Ẩn</button>
+          </div>
+          <input id="sq-provider" type="hidden" value="Gmail (Google)" />
+          <input id="sq-name" type="text" placeholder="Tên hiển thị của bạn" class="astryx-text-input w-full px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs" />
+          <input id="sq-email" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Tên tài khoản hoặc Email (không bắt buộc @)" class="astryx-text-input w-full px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs" />
+          <button type="submit" class="w-full py-2 rounded-lg bg-[var(--primary)] text-white text-xs font-bold cursor-pointer">✅ Xác nhận & Vào học</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Certificate + Fireworks & Meteor Shower Celebration Modal -->
+  <div id="cert-modal" role="dialog" aria-modal="true"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto" style="background:rgba(7,15,29,0.88);">
+    <canvas id="cert-fx-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+    <div class="relative z-10 w-full max-w-2xl my-auto space-y-3">
+      <div class="cert-paper rounded-container p-6 sm:p-8 text-slate-900 relative overflow-hidden" data-astryx-media="light">
+        <div class="flex flex-col items-center text-center space-y-2.5">
+          <div class="tamn-cert-flyby" aria-hidden="true">
+            <span class="tamn-cert-flyby__line"></span>
+            <svg viewBox="0 0 42 22" width="38" height="20" fill="none">
+              <path d="M2 18h14a3 3 0 0 0 .2-6 4 4 0 0 0-7.6-1A3 3 0 0 0 2 18Z" fill="#CBE0F5"/>
+              <path d="M39 7.8c.5.3.5 1.1 0 1.4l-5.4 1.4-3.5 5.6c-.2.3-.5.4-.9.4h-1.2c-.4 0-.7-.4-.5-.9l1.8-4.9-3.7.8-1.3 1.7c-.2.2-.4.3-.7.3h-.7c-.3 0-.6-.3-.5-.7l1-3-1-3c-.1-.4.2-.7.5-.7h.7c.3 0 .5.1.7.3l1.3 1.7 3.7.8-1.8-4.9c-.2-.5.1-.9.5-.9h1.2c.4 0 .7.1.9.4l3.5 5.6 5.4 1.4Z" fill="#0064E0"/>
+            </svg>
+            <span class="tamn-cert-flyby__line"></span>
+          </div>
+          <div class="tamn-kicker" style="color:#B45309;">TIẾNG ANH MỖI NGÀY • CERTIFICATE OF COMPLETION</div>
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900" style="font-family:var(--font-family-heading);">CHỨNG CHỈ HOÀN THÀNH LỘ TRÌNH</h2>
+          <div class="text-xs font-semibold uppercase tracking-widest" style="color:#026FB3;">Chứng nhận học viên xuất sắc đã chinh phục trọn vẹn lộ trình</div>
+
+          <div class="pt-2 flex flex-col items-center gap-2">
+            <div id="cert-avatar-box" class="w-20 h-20 rounded-full border border-amber-500/70 shadow-med overflow-hidden flex items-center justify-center font-bold text-2xl text-white" style="background:#0064E0;"></div>
+            <div id="cert-student-name" class="text-xl sm:text-2xl font-bold text-slate-900"></div>
+            <div id="cert-roadmap-title" class="text-sm font-bold px-3 py-1 rounded-full border" style="background:#E3EDF7;color:#0055C4;border-color:#B4C5D8;"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 w-full max-w-md pt-2">
+            <div class="rounded-xl p-2.5 bg-slate-50 border border-slate-200 text-xs">
+              <div class="text-slate-600 font-semibold">📅 Ngày bắt đầu học</div>
+              <div id="cert-start-date" class="font-mono font-bold text-sm text-slate-900 mt-0.5"></div>
+            </div>
+            <div class="rounded-xl p-2.5 bg-slate-50 border border-slate-200 text-xs">
+              <div class="text-slate-600 font-semibold">🏁 Ngày kết thúc</div>
+              <div id="cert-end-date" class="font-mono font-bold text-sm text-emerald-700 mt-0.5"></div>
+            </div>
+          </div>
+
+          <div class="w-full max-w-xl rounded-xl p-3.5 text-xs sm:text-sm italic leading-relaxed text-slate-700 border border-amber-200" style="background:rgba(255,251,235,0.85);">
+            "Chúc mừng em đã kiên trì vượt qua toàn bộ thử thách và hoàn thành xuất sắc lộ trình tại <strong>Tiếng Anh Mỗi Ngày</strong>! Chúc em luôn giữ vững ngọn lửa đam mê ngoại ngữ, tự tin bứt phá mọi kỳ thi và gặt hái thật nhiều thành công rực rỡ trong tương lai!"
+          </div>
+
+          <div class="w-full flex flex-wrap justify-between items-end pt-3 border-t border-amber-200/80 gap-3">
+            <div class="text-left text-xs text-slate-600">
+              <div>Mã chứng chỉ: <strong id="cert-code" class="font-mono text-slate-900"></strong></div>
+              <div>Đơn vị cấp: <strong style="color:#0055C4;">Hệ thống Tiếng Anh Mỗi Ngày</strong></div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-600">Hiệu trưởng</div>
+              <div class="text-lg font-bold italic text-amber-800" style="font-family:Georgia,serif;">Trần Văn Hùng</div>
+              <div class="inline-block mt-0.5 px-2 py-0.5 rounded border border-red-600/70 text-[10px] font-bold text-red-700 uppercase tracking-wider">★ ĐÃ XÁC NHẬN • TIẾNG ANH MỖI NGÀY ★</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-2">
+        <button type="button" onclick="downloadCertificatePng()" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white shadow-med cursor-pointer" style="background:linear-gradient(135deg,#0064E0,#026FB3);">⬇️ Tải Hình Chứng Chỉ (PNG)</button>
+        <button type="button" onclick="triggerExtraCertBurst()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-900 shadow-med cursor-pointer" style="background:linear-gradient(135deg,#FBBF24,#F59E0B);">🎇 Bắn thêm Pháo hoa & Sao băng</button>
+        <button type="button" onclick="closeCertModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-white border border-white/30 cursor-pointer" style="background:rgba(10,22,40,0.88);">✕ Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts at root with ?v=23.0 cache-busting (session_integrity_v20.js ALWAYS LAST) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script src="config.js?v=23.0"></script>
+  <script src="aviation_astryx_v23.js?v=23.0"></script>
+  <script src="data.js?v=23.0"></script>
+  <script src="listening_lnp.js?v=23.0"></script>
+  <script src="movies_listening_v14.js?v=23.0"></script>
+  <script src="khophim_listening_v23.js?v=23.0"></script>
+  <script src="grammar_lnp.js?v=23.0"></script>
+  <script src="seed_quizzes_lnp.js?v=23.0"></script>
+  <script src="exams_data_v19.js?v=23.0"></script>
+  <script src="exams_center_v21.js?v=23.0"></script>
+  <script src="app.js?v=23.0"></script>
+  <script src="cloud_sync_v13.js?v=23.0"></script>
+  <script src="ai_hydrogen_v13.js?v=23.0"></script>
+  <script src="reading_lnp_v13.js?v=23.0"></script>
+  <script src="games_vocab_srs_v21.js?v=23.0"></script>
+  <script src="games_arcade_v13.js?v=23.0"></script>
+  <script src="games_3d_engine_v24.js?v=23.0"></script>
+  <script src="grammar_home_v13.js?v=23.0"></script>
+  <script src="writing_v13.js?v=23.0"></script>
+  <script src="listening_admin_v14.js?v=23.0"></script>
+  <script src="speaking_lnp_v17.js?v=23.0"></script>
+  <script src="lounge_video_v21.js?v=23.0"></script>
+  <script src="courses_data_v24.js?v=23.0"></script>
+  <script src="courses_studio_v24.js?v=23.0"></script>
+  <script src="seasonal_themes_v24.js?v=23.0"></script>
+  <script src="session_integrity_v20.js?v=23.0"></script>
+</body>
+</html>
