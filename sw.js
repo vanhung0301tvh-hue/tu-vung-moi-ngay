@@ -15,8 +15,8 @@ const PRECACHE_ASSETS = [
   './styles/astryx-reset.css?v=23.0',
   './styles/astryx-tokens.css?v=23.0',
   './styles/astryx-base.css?v=23.0',
-  './styles/aviation-theme.css?v=23.0',
-  './styles/aviation-motifs.css?v=23.0',
+  './styles/aviation-theme.css?v=25.2',
+  './styles/aviation-motifs.css?v=25.2',
   './styles/fonts/inter-greek-400-normal.woff2',
   './styles/fonts/inter-greek-500-normal.woff2',
   './styles/fonts/inter-greek-600-normal.woff2',
@@ -62,27 +62,27 @@ const PRECACHE_ASSETS = [
   './styles/fonts/jetbrains-mono-latin-600-normal.woff2',
   './styles/fonts/jetbrains-mono-latin-700-normal.woff2',
   './config.js?v=23.0',
-  './aviation_astryx_v23.js?v=23.0',
+  './aviation_astryx_v23.js?v=25.2',
   './khophim_listening_v23.js?v=23.0',
-  './app.js?v=23.0',
-  './cloud_sync_v13.js?v=23.0',
+  './app.js?v=25.2',
+  './cloud_sync_v13.js?v=25.2',
   './ai_hydrogen_v13.js?v=23.0',
-  './grammar_home_v13.js?v=23.0',
+  './grammar_home_v13.js?v=25.2',
   './writing_v13.js?v=23.0',
-  './reading_lnp_v13.js?v=23.0',
-  './listening_admin_v14.js?v=23.0',
+  './reading_lnp_v13.js?v=25.2',
+  './listening_admin_v14.js?v=25.2',
   './speaking_lnp_v17.js?v=23.0',
   './whisper_live_worker_v18.js',
   './exams_center_v21.js?v=23.0',
-  './games_vocab_srs_v21.js?v=23.0',
-  './games_arcade_v13.js?v=23.0',
-  './three.min.js?v=25.0',
-  './games_webgl_3d_v25.js?v=25.0',
-  './games_3d_engine_v24.js?v=23.0',
-  './lounge_video_v21.js?v=23.0',
-  './courses_data_v24.js?v=23.0',
-  './courses_studio_v24.js?v=23.0',
-  './seasonal_themes_v24.js?v=23.0',
+  './games_vocab_srs_v21.js?v=25.2',
+  './games_arcade_v13.js?v=25.2',
+  './three.min.js?v=25.2',
+  './games_webgl_3d_v25.js?v=25.2',
+  './games_3d_engine_v24.js?v=25.2',
+  './lounge_video_v21.js?v=25.2',
+  './courses_data_v24.js?v=25.2',
+  './courses_studio_v24.js?v=25.2',
+  './seasonal_themes_v24.js?v=25.2',
   './session_integrity_v20.js?v=23.0',
   './mascot-hippo-cow.webp?v=18.0',
   './favicon.ico',
@@ -99,6 +99,21 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(SW_VERSION);
+      const validKeys = new Set(
+        PRECACHE_ASSETS.map((u) => {
+          const parsed = new URL(u, self.registration.scope);
+          return parsed.pathname + parsed.search;
+        })
+      );
+      const existingReqs = await cache.keys();
+      await Promise.allSettled(
+        existingReqs
+          .filter((r) => {
+            const parsed = new URL(r.url);
+            return !validKeys.has(parsed.pathname + parsed.search);
+          })
+          .map((r) => cache.delete(r))
+      );
       await Promise.allSettled(
         PRECACHE_ASSETS.map(async (assetUrl) => {
           const res = await fetch(assetUrl, { cache: 'no-cache' });

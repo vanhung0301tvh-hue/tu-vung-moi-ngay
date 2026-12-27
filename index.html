@@ -7,6 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <!-- TAMN_BUILD:23.0 -->
+  <!-- TAMN_ASSET_REV:25.2 -->
   <script>
     (function () {
       var h = location.hostname;
@@ -16,7 +17,14 @@
           .catch(function () {});
       }
       var curBuild = '23.0';
+      var curAssetRev = '25.2';
       var curCache = 'tamn-pwa-v' + curBuild;
+      try {
+        if ('caches' in window && localStorage.getItem('tamn_asset_rev_v25') !== curAssetRev) {
+          localStorage.setItem('tamn_asset_rev_v25', curAssetRev);
+          caches.delete(curCache).catch(function () {});
+        }
+      } catch (e) {}
       try {
         if ('caches' in window && localStorage.getItem('tamn_cache_purged_v') !== curBuild) {
           localStorage.setItem('tamn_cache_purged_v', curBuild);
@@ -31,6 +39,23 @@
         .then(function (r) { return r.ok ? r.text() : ''; })
         .then(function (txt) {
           var m = txt && txt.match(/TAMN_BUILD:([0-9.]+)/);
+          var mr = txt && txt.match(/TAMN_ASSET_REV:([0-9.]+)/);
+          if (mr && mr[1] && mr[1] !== curAssetRev && sessionStorage.getItem('tamn_reloaded_rev') !== mr[1]) {
+            sessionStorage.setItem('tamn_reloaded_rev', mr[1]);
+            if ('caches' in window) {
+              caches.keys().then(function (ks) {
+                return Promise.all(
+                  ks.filter(function (k) { return k !== 'transformers-cache'; })
+                    .map(function (k) { return caches.delete(k); })
+                );
+              }).finally(function () {
+                location.replace(location.pathname + '?v=' + mr[1] + location.hash);
+              });
+            } else {
+              location.replace(location.pathname + '?v=' + mr[1] + location.hash);
+            }
+            return;
+          }
           if (m && m[1] && m[1] !== curBuild && sessionStorage.getItem('tamn_reloaded_v') !== m[1]) {
             sessionStorage.setItem('tamn_reloaded_v', m[1]);
             var nextCache = 'tamn-pwa-v' + m[1];
@@ -191,8 +216,8 @@
   <link rel="stylesheet" href="styles/astryx-reset.css?v=23.0" />
   <link rel="stylesheet" href="styles/astryx-tokens.css?v=23.0" />
   <link rel="stylesheet" href="styles/astryx-base.css?v=23.0" />
-  <link rel="stylesheet" href="styles/aviation-theme.css?v=23.0" />
-  <link rel="stylesheet" href="styles/aviation-motifs.css?v=23.0" />
+  <link rel="stylesheet" href="styles/aviation-theme.css?v=25.2" />
+  <link rel="stylesheet" href="styles/aviation-motifs.css?v=25.2" />
 
   <!-- Offline-safe Tailwind v3 Play CDN Bridge (Preflight OFF to protect @layer reset) -->
   <script>
@@ -825,7 +850,7 @@
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <script src="config.js?v=23.0"></script>
-  <script src="aviation_astryx_v23.js?v=23.0"></script>
+  <script src="aviation_astryx_v23.js?v=25.2"></script>
   <script src="data.js?v=23.0"></script>
   <script src="listening_lnp.js?v=23.0"></script>
   <script src="movies_listening_v14.js?v=23.0"></script>
@@ -834,23 +859,23 @@
   <script src="seed_quizzes_lnp.js?v=23.0"></script>
   <script src="exams_data_v19.js?v=23.0"></script>
   <script src="exams_center_v21.js?v=23.0"></script>
-  <script src="app.js?v=23.0"></script>
-  <script src="cloud_sync_v13.js?v=23.0"></script>
+  <script src="app.js?v=25.2"></script>
+  <script src="cloud_sync_v13.js?v=25.2"></script>
   <script src="ai_hydrogen_v13.js?v=23.0"></script>
-  <script src="reading_lnp_v13.js?v=23.0"></script>
-  <script src="games_vocab_srs_v21.js?v=23.0"></script>
-  <script src="games_arcade_v13.js?v=23.0"></script>
-  <script src="three.min.js?v=25.0"></script>
-  <script src="games_webgl_3d_v25.js?v=25.0"></script>
-  <script src="games_3d_engine_v24.js?v=23.0"></script>
-  <script src="grammar_home_v13.js?v=23.0"></script>
+  <script src="reading_lnp_v13.js?v=25.2"></script>
+  <script src="games_vocab_srs_v21.js?v=25.2"></script>
+  <script src="games_arcade_v13.js?v=25.2"></script>
+  <script src="three.min.js?v=25.2"></script>
+  <script src="games_webgl_3d_v25.js?v=25.2"></script>
+  <script src="games_3d_engine_v24.js?v=25.2"></script>
+  <script src="grammar_home_v13.js?v=25.2"></script>
   <script src="writing_v13.js?v=23.0"></script>
-  <script src="listening_admin_v14.js?v=23.0"></script>
+  <script src="listening_admin_v14.js?v=25.2"></script>
   <script src="speaking_lnp_v17.js?v=23.0"></script>
-  <script src="lounge_video_v21.js?v=23.0"></script>
-  <script src="courses_data_v24.js?v=23.0"></script>
-  <script src="courses_studio_v24.js?v=23.0"></script>
-  <script src="seasonal_themes_v24.js?v=23.0"></script>
+  <script src="lounge_video_v21.js?v=25.2"></script>
+  <script src="courses_data_v24.js?v=25.2"></script>
+  <script src="courses_studio_v24.js?v=25.2"></script>
+  <script src="seasonal_themes_v24.js?v=25.2"></script>
   <script src="session_integrity_v20.js?v=23.0"></script>
 </body>
 </html>

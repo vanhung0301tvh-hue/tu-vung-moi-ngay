@@ -51,6 +51,10 @@
     searching: false,
     connected: false,
     facingMode: 'user',
+    partnerMirrored: true,
+    pipSwapped: false,
+    mobileChatOpen: false,
+    unreadMsgs: 0,
     partnerCamOn: true,
     partnerMicOn: true,
     waitingCount: 0,
@@ -194,13 +198,13 @@
     const bg = (u && u.color) || '#0d9488';
     const avUrl = resolveLoungeAvatarV19(u);
     return `
-      <div class="flex flex-col items-center justify-center text-center gap-4 p-5 select-none w-full h-full">
-        <div class="w-48 h-48 sm:w-64 sm:h-64 aspect-square rounded-3xl border border-teal-400/90 shadow-2xl overflow-hidden flex items-center justify-center font-black text-6xl sm:text-7xl text-white shrink-0" style="background:${bg};">
+      <div class="lv15-avatar-card flex flex-col items-center justify-center text-center gap-3 p-4 select-none w-full h-full">
+        <div class="lv15-avatar-box rounded-full border border-teal-400/80 shadow-xl overflow-hidden flex items-center justify-center font-black text-white shrink-0" style="background:${bg};">
           ${avUrl ? `<img src="${avUrl}" alt="${escapeHtml(name)}" class="w-full h-full object-cover" />` : escapeHtml(initial)}
         </div>
-        <div class="space-y-1 max-w-xs">
-          <div class="font-black text-lg sm:text-xl text-white drop-shadow">${u ? nameWithBadge(u) : escapeHtml(name)}</div>
-          ${labelSub ? `<div class="text-xs sm:text-sm font-semibold text-teal-200">${escapeHtml(labelSub)}</div>` : ''}
+        <div class="lv15-avatar-meta space-y-1 max-w-xs">
+          <div class="lv15-avatar-name font-black text-sm sm:text-lg text-white drop-shadow leading-tight">${u ? nameWithBadge(u) : escapeHtml(name)}</div>
+          ${labelSub ? `<div class="lv15-avatar-sub text-[11px] sm:text-xs font-semibold text-teal-100 leading-snug">${escapeHtml(labelSub)}</div>` : ''}
         </div>
       </div>`;
   }
@@ -218,6 +222,8 @@
       topRank: u.topRank || 0,
       camOn: Boolean(state.loungeCamOn),
       micOn: Boolean(state.loungeMicOn),
+      facingMode: lg.facingMode,
+      mirrored: lg.facingMode === 'user',
       inLounge: state.nav === 'lounge',
       ts: Date.now()
     };
@@ -245,6 +251,7 @@
     const localVid = document.getElementById('lv15-local-vid');
     const localPh = document.getElementById('lv15-local-placeholder');
     if (localVid) {
+      localVid.classList.toggle('mirror-vid', lg.facingMode === 'user');
       const hasLiveLocalCam = Boolean(
         state.localStream &&
         state.loungeCamOn &&
@@ -267,7 +274,10 @@
     const remVid = document.getElementById('lv15-remote-vid');
     const remCanvas = document.getElementById('lv15-remote-ws-canvas');
     const remOverlay = document.getElementById('lv15-remote-overlay');
+    const remoteMirrored = lg.partnerMirrored !== false;
     if (remVid) {
+      remVid.classList.toggle('mirror-vid', remoteMirrored);
+      if (remCanvas) remCanvas.classList.toggle('mirror-vid', remoteMirrored);
       const showWebRtcVid = Boolean(
         lg.connected &&
         lg.webrtcMediaActive &&
@@ -459,7 +469,7 @@
         startWssVoiceCapture();
       }
 
-      sendDualSignal({ type: 'media_state', camOn: state.loungeCamOn, micOn: state.loungeMicOn });
+      sendDualSignal({ type: 'media_state', camOn: state.loungeCamOn, micOn: state.loungeMicOn, facingMode: lg.facingMode, mirrored: lg.facingMode === 'user' });
       updateLoungeSurgicalUi();
       startLocalMicMeter();
       return true;
@@ -497,7 +507,7 @@
     }
     state.loungeCamOn = !state.loungeCamOn;
     state.localStream.getVideoTracks().forEach(t => { t.enabled = state.loungeCamOn; });
-    sendDualSignal({ type: 'media_state', camOn: state.loungeCamOn, micOn: state.loungeMicOn });
+    sendDualSignal({ type: 'media_state', camOn: state.loungeCamOn, micOn: state.loungeMicOn, facingMode: lg.facingMode, mirrored: lg.facingMode === 'user' });
     updateLoungeSurgicalUi();
   };
 
@@ -508,13 +518,14 @@
     }
     state.loungeMicOn = !state.loungeMicOn;
     state.localStream.getAudioTracks().forEach(t => { t.enabled = state.loungeMicOn; });
-    sendDualSignal({ type: 'media_state', camOn: state.loungeCamOn, micOn: state.loungeMicOn });
+    sendDualSignal({ type: 'media_state', camOn: state.loungeCamOn, micOn: state.loungeMicOn, facingMode: lg.facingMode, mirrored: lg.facingMode === 'user' });
     updateLoungeSurgicalUi();
     startLocalMicMeter();
   };
 
   window.switchLoungeCameraFacing = async function () {
     lg.facingMode = lg.facingMode === 'user' ? 'environment' : 'user';
+    attachStreamsToVideoTags();
     await window.ensureLoungeCamMicOn(true, state.loungeMicOn !== false);
     notify(lg.facingMode === 'user' ? '📱 Đã chuyển sang Camera trước' : '📷 Đã chuyển sang Camera sau');
   };
@@ -673,10 +684,15 @@
       state.loungePartner = msg.profile;
       lg.partnerCamOn = msg.profile.camOn !== false;
       lg.partnerMicOn = msg.profile.micOn !== false;
+      lg.partnerMirrored = typeof msg.profile.mirrored === 'boolean'
+        ? msg.profile.mirrored
+        : (msg.profile.facingMode ? msg.profile.facingMode === 'user' : true);
       updateLoungeSurgicalUi();
     } else if (msg.type === 'media_state') {
       lg.partnerCamOn = Boolean(msg.camOn);
       lg.partnerMicOn = Boolean(msg.micOn);
+      if (typeof msg.mirrored === 'boolean') lg.partnerMirrored = msg.mirrored;
+      else if (msg.facingMode) lg.partnerMirrored = msg.facingMode === 'user';
       updateLoungeSurgicalUi();
     } else if (msg.type === 'chat' && msg.text) {
       state.loungeMsgs.push({
@@ -684,6 +700,10 @@
         text: String(msg.text),
         me: false
       });
+      if (!lg.mobileChatOpen) {
+        lg.unreadMsgs = (lg.unreadMsgs || 0) + 1;
+        updateUnreadBadge();
+      }
       renderChatMessagesOnly();
     } else if (msg.type === 'bye') {
       handleRemoteDisconnected('👋 Đối phương đã rời Phòng Giao Lưu hoặc chuyển sang người tiếp theo.');
@@ -1094,6 +1114,10 @@
     } catch {}
     return {
       hdMode: lg.hdMode,
+      facingMode: lg.facingMode,
+      selfMirrored: lg.facingMode === 'user',
+      partnerMirrored: lg.partnerMirrored !== false,
+      pipSwapped: lg.pipSwapped,
       camSettings: lg.camSettings,
       label: describeCamSettings(),
       webrtcMediaActive: lg.webrtcMediaActive,
@@ -1123,14 +1147,14 @@
     const qPill = document.getElementById('lv15-quality-pill');
     if (!qPill) return;
     if (lg.webrtcMediaActive) {
-      qPill.textContent = lg.hdMode === '1080p' ? '⚡ FULL HD 1080p P2P • 60FPS' : '⚡ HD 720p P2P • 60FPS';
-      qPill.className = 'px-2.5 py-1.5 rounded-xl bg-emerald-500/40 backdrop-blur-md border border-emerald-300/50 text-emerald-100 text-[10px] font-black';
+      qPill.textContent = lg.hdMode === '1080p' ? '1080p P2P' : '720p P2P';
+      qPill.className = 'px-2 py-1 rounded-full bg-emerald-500/40 backdrop-blur-md border border-emerald-300/50 text-emerald-100 text-[10px] font-black whitespace-nowrap';
     } else if (lg.wsVideoActive || (lg.mqttAud && lg.mqttAud.connected)) {
-      qPill.textContent = '🚀 5G Turbo HD • 60FPS';
-      qPill.className = 'px-2.5 py-1.5 rounded-xl bg-amber-500/40 backdrop-blur-md border border-amber-300/50 text-amber-100 text-[10px] font-black';
+      qPill.textContent = 'Turbo 60FPS';
+      qPill.className = 'px-2 py-1 rounded-full bg-amber-500/40 backdrop-blur-md border border-amber-300/50 text-amber-100 text-[10px] font-black whitespace-nowrap';
     } else {
-      qPill.textContent = '1:1 • 60FPS';
-      qPill.className = 'px-2.5 py-1.5 rounded-xl bg-sky-500/35 backdrop-blur-md border border-sky-300/40 text-sky-100 text-[10px] font-black';
+      qPill.textContent = '60FPS';
+      qPill.className = 'px-2 py-1 rounded-full bg-slate-950/65 backdrop-blur-md border border-white/20 text-sky-100 text-[10px] font-black whitespace-nowrap';
     }
   }
 
@@ -1162,14 +1186,20 @@
     lg.wsRendered60Count = 0;
     lg.wsRxAudioPkts = 0;
     lg.wsAudioNextTime = 0;
+    lg.unreadMsgs = 0;
+    updateUnreadBadge();
 
     if (partnerProfile) {
       state.loungePartner = partnerProfile;
       lg.partnerCamOn = partnerProfile.camOn !== false;
       lg.partnerMicOn = partnerProfile.micOn !== false;
+      lg.partnerMirrored = typeof partnerProfile.mirrored === 'boolean'
+        ? partnerProfile.mirrored
+        : (partnerProfile.facingMode ? partnerProfile.facingMode === 'user' : true);
     } else {
       lg.partnerCamOn = true;
       lg.partnerMicOn = true;
+      lg.partnerMirrored = true;
     }
 
     clearInterval(lg.hbTimer);
@@ -1255,8 +1285,11 @@
     lg.connected = false;
     lg.searching = false;
     lg.partnerPeerId = '';
+    lg.partnerMirrored = true;
+    lg.unreadMsgs = 0;
     state.loungePartner = null;
     clearInterval(lg.callClockTimer);
+    updateUnreadBadge();
     if (reasonMsg) notify(reasonMsg);
     updateLoungeSurgicalUi();
     updateQualityPillUi();
@@ -1528,8 +1561,37 @@
     updateQualityPillUi();
   };
 
+  function updateUnreadBadge() {
+    const b = document.getElementById('lv15-chat-unread');
+    if (!b) return;
+    const n = Number(lg.unreadMsgs || 0);
+    b.textContent = n > 9 ? '9+' : String(n);
+    b.classList.toggle('hidden', n <= 0);
+  }
+
+  window.toggleLoungePipSwap = function () {
+    lg.pipSwapped = !lg.pipSwapped;
+    const grid = document.getElementById('lv15-call-grid');
+    if (grid) grid.classList.toggle('lv15-swapped', lg.pipSwapped);
+  };
+
+  window.toggleLoungeMobileChat = function (forceOpen) {
+    lg.mobileChatOpen = typeof forceOpen === 'boolean' ? forceOpen : !lg.mobileChatOpen;
+    const panel = document.getElementById('lv15-chat-panel');
+    if (panel) panel.classList.toggle('is-open', lg.mobileChatOpen);
+    if (lg.mobileChatOpen) {
+      lg.unreadMsgs = 0;
+      updateUnreadBadge();
+      const inp = document.getElementById('lv15-chat-inp');
+      if (inp && window.innerWidth >= 768) inp.focus();
+    }
+  };
+
   window.leaveLoungeAndCleanupV15 = function () {
     lg._autoPromptedOnce = false;
+    lg.pipSwapped = false;
+    lg.mobileChatOpen = false;
+    lg.unreadMsgs = 0;
     window.stopLoungeMatch(true);
     if (lg.sse) { try { lg.sse.close(); } catch {} lg.sse = null; }
     if (lg.lobbyMqtt) { try { lg.lobbyMqtt.end(true); } catch {} lg.lobbyMqtt = null; }
@@ -1556,17 +1618,17 @@
     const box = document.getElementById('lv15-chat-list');
     if (!box) return;
     if (!state.loungeMsgs || !state.loungeMsgs.length) {
-      box.innerHTML = `<div class="text-slate-400 text-center py-4">💬 Khi ghép 1-1 thành công, tin nhắn trò chuyện trực tiếp giữa 2 bạn sẽ hiện tại đây.</div>`;
+      box.innerHTML = `<div class="text-[var(--muted-foreground)] text-center py-4 text-xs">💬 Tin nhắn trò chuyện trực tiếp giữa 2 bạn sẽ hiện tại đây.</div>`;
       return;
     }
     box.innerHTML = state.loungeMsgs.map(m => {
       if (m.sys) {
-        return `<div class="text-center"><span class="inline-block px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 font-bold text-[11px]">${escapeHtml(m.text)}</span></div>`;
+        return `<div class="text-center"><span class="inline-block px-3 py-1 rounded-full bg-teal-500/15 border border-teal-500/30 text-teal-700 dark:text-teal-200 font-bold text-[11px]">${escapeHtml(m.text)}</span></div>`;
       }
       return `<div class="flex ${m.me ? 'justify-end' : 'justify-start'}">
-        <div class="max-w-[82%] px-3.5 py-2 rounded-2xl text-xs ${m.me ? 'bg-teal-600 text-white rounded-br-sm' : 'bg-slate-100 text-slate-900 border border-slate-200 rounded-bl-sm'}">
-          <div class="text-[10px] font-extrabold ${m.me ? 'text-teal-100' : 'text-teal-700'}">${escapeHtml(m.from)}</div>
-          <div class="mt-0.5 leading-relaxed">${escapeHtml(m.text)}</div>
+        <div class="max-w-[82%] px-3.5 py-2 rounded-2xl text-xs ${m.me ? 'bg-teal-600 text-white rounded-br-sm' : 'bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-bl-sm'}">
+          <div class="text-[10px] font-extrabold ${m.me ? 'text-teal-100' : 'text-teal-600'}">${escapeHtml(m.from)}</div>
+          <div class="mt-0.5 leading-relaxed break-words">${escapeHtml(m.text)}</div>
         </div>
       </div>`;
     }).join('');
@@ -1581,7 +1643,7 @@
     if (localPh && (!state.loungeCamOn || !state.localStream)) {
       localPh.innerHTML = largeSquareAvatarHtml(
         state.currentUser,
-        state.loungeMicOn ? '🎙️ Micro đang Bật • Camera đang Tắt' : 'Bấm "🎥 Cam" để hiện hình hoặc "🎲 Bắt đầu Ghép"'
+        state.loungeMicOn ? 'Micro đang bật • Cam tắt' : 'Chạm nút Cam để bật hình'
       );
     }
 
@@ -1591,27 +1653,25 @@
         remOverlay.innerHTML = largeSquareAvatarHtml(
           state.loungePartner,
           lg.partnerCamOn
-            ? '⚡ Đang thiết lập luồng hình siêu mượt...'
-            : (lg.partnerMicOn ? '🎙️ Đang nói chuyện trực tiếp (Đối phương tắt Cam)' : '🔇 Đối phương đang tắt Cam & Mic')
+            ? 'Đang kết nối hình ảnh...'
+            : (lg.partnerMicOn ? 'Đối phương đang nói (tắt Cam)' : 'Đối phương tắt Cam & Mic')
         );
       } else if (lg.searching) {
         remOverlay.innerHTML = `
-          <div class="flex flex-col items-center justify-center text-center p-6 space-y-4">
-            <div class="relative flex items-center justify-center w-44 h-44 sm:w-56 sm:h-56">
-              <div class="relative w-40 h-40 sm:w-52 sm:h-52 rounded-3xl bg-teal-500/20 border border-teal-400 flex items-center justify-center text-6xl shadow-2xl">🎲</div>
-            </div>
-            <div class="space-y-1.5 max-w-sm">
-              <div class="font-black text-base sm:text-xl text-white">Đang tìm người trong Phòng Giao Lưu...</div>
-              <p class="text-xs sm:text-sm text-teal-100 leading-relaxed">Chỉ ghép với học viên <strong>Gói Ultra</strong> khác cũng đang mở trực tiếp <strong>Phòng Giao Lưu</strong> và bấm Ghép (không ghép nhầm người đang học hay chơi Game ở mục khác).</p>
+          <div class="lv15-wait-card flex flex-col items-center justify-center text-center px-6 pb-20 pt-14 space-y-3">
+            <div class="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-teal-500/20 border border-teal-400/70 flex items-center justify-center text-5xl shadow-xl">🎲</div>
+            <div class="space-y-1 max-w-xs">
+              <div class="font-black text-base sm:text-xl text-white">Đang tìm bạn giao lưu...</div>
+              <p class="text-xs text-teal-100 leading-relaxed">Kết nối 1-1 với học viên Ultra đang trực tuyến trong phòng.</p>
             </div>
           </div>`;
       } else {
         remOverlay.innerHTML = `
-          <div class="flex flex-col items-center justify-center text-center p-6 space-y-4">
-            <div class="w-44 h-44 sm:w-56 sm:h-56 aspect-square rounded-3xl bg-white/10 border border-dashed border-sky-400/60 flex items-center justify-center text-6xl sm:text-7xl shadow-inner">🌍</div>
-            <div class="space-y-1 max-w-sm">
-              <div class="font-black text-base sm:text-xl text-white">Khung Đối Phương (Chưa Bắt Đầu Ghép)</div>
-              <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">Bấm nút vàng <strong class="text-amber-300">"🎲 Bắt đầu Ghép Ngẫu Nhiên"</strong> để kết nối Cam &amp; Mic 1-1 siêu mượt với học viên Ultra đang trực tuyến trong phòng.</p>
+          <div class="lv15-wait-card flex flex-col items-center justify-center text-center px-6 pb-20 pt-14 space-y-3">
+            <div class="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-white/10 border border-dashed border-sky-300/60 flex items-center justify-center text-5xl sm:text-6xl shadow-inner">🌍</div>
+            <div class="space-y-1 max-w-xs">
+              <div class="font-black text-base sm:text-xl text-white">Sẵn sàng gọi video 1-1</div>
+              <p class="text-xs text-slate-200 leading-relaxed">Chạm <strong class="text-amber-300">🎲 Ghép</strong> ở thanh dưới để kết nối Cam &amp; Mic.</p>
             </div>
           </div>`;
       }
@@ -1620,47 +1680,50 @@
     const statusBadge = document.getElementById('lv15-status-badge');
     if (statusBadge) {
       if (lg.connected && state.loungePartner) {
-        statusBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500 text-slate-950 shadow';
-        statusBadge.innerHTML = `🟢 Đang giao lưu 1-1 với ${escapeHtml(state.loungePartner.name)} • <span id="lv15-call-timer" class="font-mono">00:00</span>`;
+        statusBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500 text-slate-950 shadow whitespace-nowrap shrink-0';
+        statusBadge.innerHTML = `🟢 <span class="hidden sm:inline">${escapeHtml(state.loungePartner.name)} • </span><span id="lv15-call-timer" class="font-mono">00:00</span>`;
       } else if (lg.searching) {
-        statusBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-amber-400 text-slate-950 animate-pulse';
-        statusBadge.textContent = '🔍 Đang tìm người đang mở Phòng Giao Lưu...';
+        statusBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-950 animate-pulse whitespace-nowrap shrink-0';
+        statusBadge.textContent = '🔍 Đang tìm...';
       } else {
-        statusBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold bg-slate-800 text-slate-200';
-        statusBadge.textContent = '⏸️ Đang xem trước Cam (Chưa vào hàng chờ ghép)';
+        statusBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-800 text-slate-100 whitespace-nowrap shrink-0';
+        statusBadge.textContent = '⏸️ Xem trước';
       }
     }
 
     const startBtn = document.getElementById('lv15-start-btn');
     if (startBtn) {
       startBtn.innerHTML = lg.connected
-        ? '⏭️ Người tiếp theo (Next)'
-        : (lg.searching ? '🔄 Đang tìm... (Làm mới)' : '🎲 Bắt đầu Ghép Ngẫu Nhiên');
+        ? '<span>⏭️</span><span>Tiếp</span>'
+        : (lg.searching ? '<span>🔄</span><span>Tìm</span>' : '<span>🎲</span><span>Ghép</span>');
     }
 
     const camBtn = document.getElementById('lv15-cam-btn');
     if (camBtn) {
-      camBtn.className = `px-3.5 py-2.5 rounded-2xl text-xs font-extrabold cursor-pointer transition ${state.loungeCamOn ? 'bg-teal-600 text-white shadow' : 'bg-rose-600 text-white'}`;
-      camBtn.textContent = state.loungeCamOn ? '🎥 Cam: Bật' : '🚫 Cam: Tắt';
+      camBtn.className = `lv15-dock-btn ${state.loungeCamOn ? 'is-on' : 'is-off'}`;
+      camBtn.setAttribute('aria-label', state.loungeCamOn ? 'Tắt Camera' : 'Bật Camera');
+      camBtn.innerHTML = `<span>${state.loungeCamOn ? '🎥' : '🚫'}</span><span class="hidden sm:inline">${state.loungeCamOn ? 'Cam: Bật' : 'Cam: Tắt'}</span>`;
     }
 
     const micBtn = document.getElementById('lv15-mic-btn');
     if (micBtn) {
-      micBtn.className = `px-3.5 py-2.5 rounded-2xl text-xs font-extrabold cursor-pointer transition ${state.loungeMicOn ? 'bg-emerald-600 text-white shadow' : 'bg-rose-600 text-white'}`;
-      micBtn.textContent = state.loungeMicOn ? '🎙️ Mic: Bật' : '🔇 Mic: Tắt';
+      micBtn.className = `lv15-dock-btn ${state.loungeMicOn ? 'is-on' : 'is-off'}`;
+      micBtn.setAttribute('aria-label', state.loungeMicOn ? 'Tắt Micro' : 'Bật Micro');
+      micBtn.innerHTML = `<span>${state.loungeMicOn ? '🎙️' : '🔇'}</span><span class="hidden sm:inline">${state.loungeMicOn ? 'Mic: Bật' : 'Mic: Tắt'}</span>`;
     }
 
     const selfTopTag = document.getElementById('lv15-self-tag');
     if (selfTopTag && state.currentUser) {
-      selfTopTag.innerHTML = `${smallBadgeAvatarHtmlV19(state.currentUser, '🙋')} <span>${escapeHtml(state.currentUser.name || 'Bạn')} (1/2 • Bản thân)</span>`;
+      selfTopTag.innerHTML = `${smallBadgeAvatarHtmlV19(state.currentUser, '🙋')} <span class="truncate max-w-[120px] sm:max-w-[180px]">${escapeHtml(state.currentUser.name || 'Bạn')}</span>`;
     }
     const partnerTopTag = document.getElementById('lv15-partner-tag');
     if (partnerTopTag) {
-      partnerTopTag.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 text-white text-xs font-extrabold shadow';
+      partnerTopTag.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/15 text-white text-[11px] font-extrabold shadow min-w-0 max-w-[185px] sm:max-w-[260px]';
       partnerTopTag.innerHTML = lg.connected && state.loungePartner
-        ? `${smallBadgeAvatarHtmlV19(state.loungePartner, '👤')} <span>${escapeHtml(state.loungePartner.name)} (2/2) • ${lg.partnerMicOn ? '🎙️ Mic Bật' : '🔇 Mic Tắt'}</span>`
-        : '<span>👤 Đối phương được ghép (2/2)</span>';
+        ? `${smallBadgeAvatarHtmlV19(state.loungePartner, '👤')} <span class="truncate">${escapeHtml(state.loungePartner.name)}</span><span class="shrink-0">${lg.partnerMicOn ? '🎙️' : '🔇'}</span>`
+        : '<span class="truncate">Đối phương (2/2)</span>';
     }
+    updateUnreadBadge();
     updateSelfResolutionPill();
   }
 
@@ -1670,7 +1733,7 @@
       v.innerHTML = `
         <div class="max-w-xl mx-auto travel-card p-8 text-center space-y-4 border border-sky-500">
           <div class="text-4xl">💎🎥🔒</div>
-          <h1 class="text-xl font-black">Phòng Giao Lưu Video 1-1 Trực Tuyến (Đặc Quyền Gói Ultra)</h1>
+          <h1 class="text-xl font-black">Phòng Giao Lưu Video 1-1 (Đặc Quyền Gói Ultra)</h1>
           <p class="text-xs text-[var(--muted-foreground)]">Chỉ học viên <strong>Gói Ultra</strong> đang mở trực tiếp Phòng Giao Lưu mới được kết nối Camera & Micro 1-1 thời gian thực.</p>
           <div class="flex justify-center gap-2">
             <button onclick="go('pricing')" class="px-5 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-extrabold cursor-pointer">💎 Nâng Gói Ultra Ngay</button>
@@ -1690,82 +1753,82 @@
     const myName = state.currentUser ? state.currentUser.name : 'Bạn';
 
     v.innerHTML = `
-      <div id="lv15-stage-root" class="max-w-6xl mx-auto space-y-4">
-        <div class="bg-white rounded-3xl border border-slate-200 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div class="space-y-1">
-            <div class="tamn-kicker text-[11px] font-black text-sky-700">⚡ VIDEO 1-1 TURBO • CHỐNG LAG MẠNG 5G &amp; WI-FI</div>
-            <h1 class="text-base sm:text-xl font-black text-slate-900">Phòng Giao Lưu Cam &amp; Mic 1 – 1 Siêu Mượt (Gói Ultra)</h1>
-            <div class="flex flex-wrap items-center gap-2 pt-0.5">
-              <span id="lv15-status-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-slate-800 text-slate-200">⏸️ Sẵn sàng</span>
-            </div>
+      <div id="lv15-stage-root" class="max-w-6xl mx-auto space-y-2.5 sm:space-y-4">
+        <div class="lv15-topbar bg-[var(--card)] border border-[var(--border)] rounded-2xl px-3.5 py-2.5 shadow-sm flex items-center justify-between gap-2">
+          <div class="min-w-0 flex items-center gap-2">
+            <h1 class="text-sm sm:text-lg font-black text-[var(--foreground)] truncate">Phòng Giao Lưu 1-1</h1>
+            <span class="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-600 whitespace-nowrap">Ultra • 60FPS</span>
           </div>
-
-          <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-            <button id="lv15-start-btn" type="button" onclick="startLoungeRandomMatch()" class="col-span-2 sm:col-span-1 px-5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-black cursor-pointer shadow-md transition">
-              🎲 Bắt đầu Ghép Ngẫu Nhiên
-            </button>
-            <button id="lv15-cam-btn" type="button" onclick="toggleLoungeCamTrack()" class="px-3.5 py-2.5 rounded-2xl bg-teal-600 text-white text-xs font-extrabold cursor-pointer transition">
-              🎥 Cam: Bật
-            </button>
-            <button id="lv15-mic-btn" type="button" onclick="toggleLoungeMicTrack()" class="px-3.5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer transition">
-              🎙️ Mic: Bật
-            </button>
-            <button type="button" onclick="switchLoungeCameraFacing()" title="Đổi Camera Trước / Sau" class="px-3 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold cursor-pointer">
-              🔄 Đổi Cam
-            </button>
-            <button id="lv15-hd-btn" type="button" onclick="toggleLoungeHdMode()" title="Chuyển chất lượng Full HD 1080p / HD 720p @ 60 FPS" class="px-3 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold cursor-pointer transition">
-              🎬 ${lg.hdMode === '1080p' ? '1080p' : '720p'} 60FPS
-            </button>
-            <button type="button" onclick="stopLoungeMatch(true)" class="px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer transition">
-              ⏹️ Dừng &amp; Tắt
-            </button>
-          </div>
+          <span id="lv15-status-badge" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-800 text-slate-100 whitespace-nowrap shrink-0">⏸️ Xem trước</span>
         </div>
 
-        <!-- HAI KHUNG HÌNH VUÔNG (1:1) CỠ LỚN BẰNG NHAU CHO BẢN THÂN & ĐỐI PHƯƠNG ĐƯỢC GHÉP -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-stretch">
-          <!-- KHUNG VUÔNG 1: BẢN THÂN -->
-          <div id="lv15-self-box" class="relative w-full aspect-square rounded-3xl overflow-hidden bg-slate-950 border border-teal-500 shadow-2xl flex items-center justify-center" style="aspect-ratio:1/1;">
-            <video id="lv15-local-vid" autoplay muted playsinline webkit-playsinline class="w-full h-full object-cover mirror-vid hidden"></video>
-            <div id="lv15-local-placeholder" class="w-full h-full flex items-center justify-center"></div>
+        <div id="lv15-call-grid" class="lv15-call-stage${lg.pipSwapped ? ' lv15-swapped' : ''}">
+          <!-- KHUNG ĐỐI PHƯƠNG (Toàn màn hình trên điện thoại, bên phải trên máy tính) -->
+          <div id="lv15-partner-box" data-astryx-media="dark" class="lv15-partner-tile overflow-hidden border border-white/15 flex items-center justify-center" style="background-color:#0f172a;background:linear-gradient(155deg,#091322 0%,#0f4f5c 100%);">
+            <video id="lv15-remote-vid" autoplay playsinline webkit-playsinline class="w-full h-full object-cover mirror-vid hidden"></video>
+            <canvas id="lv15-remote-ws-canvas" width="720" height="720" class="w-full h-full object-cover mirror-vid hidden"></canvas>
+            <div id="lv15-remote-overlay" class="w-full h-full flex items-center justify-center"></div>
 
-            <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
-              <span id="lv15-self-tag" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 text-white text-xs font-extrabold shadow">
-                ${smallBadgeAvatarHtmlV19(state.currentUser, '🙋')} <span>${escapeHtml(myName)} (1/2 • Bản thân)</span>
+            <div class="lv15-tile-hud absolute top-3 left-3 right-3 flex items-center justify-between gap-1.5 z-10 pointer-events-none">
+              <span id="lv15-partner-tag" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/15 text-white text-[11px] font-extrabold shadow min-w-0 max-w-[185px] sm:max-w-[260px]">
+                <span class="truncate">Đối phương (2/2)</span>
               </span>
-              <span id="lv15-self-res-pill" class="hidden px-2.5 py-1.5 rounded-xl bg-sky-600/80 backdrop-blur-md border border-sky-300/50 text-white text-[10px] font-black shadow"></span>
-              <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 shadow">
-                <span class="text-[11px] text-emerald-300 font-bold">🎙️</span>
-                <div class="w-16 h-2 rounded-full bg-slate-700 overflow-hidden">
-                  <div id="lv15-mic-bar" class="h-full bg-emerald-400 transition-all duration-75" style="width:0%"></div>
-                </div>
+              <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
+                <button type="button" onclick="event.stopPropagation();switchLoungeCameraFacing()" title="Đổi Camera Trước / Sau" aria-label="Đổi Camera Trước / Sau" class="w-9 h-9 rounded-full bg-slate-950/70 hover:bg-slate-800 backdrop-blur-md border border-white/20 text-white text-sm flex items-center justify-center cursor-pointer">🔄</button>
+                <button id="lv15-hd-btn" type="button" onclick="event.stopPropagation();toggleLoungeHdMode()" title="Chuyển chất lượng Full HD 1080p / HD 720p" class="h-9 px-2.5 rounded-full bg-slate-950/70 hover:bg-sky-700 backdrop-blur-md border border-white/20 text-white text-[11px] font-black cursor-pointer whitespace-nowrap">${lg.hdMode === '1080p' ? '1080p' : '720p'}</button>
+                <span id="lv15-quality-pill" class="hidden sm:inline-flex px-2 py-1 rounded-full bg-slate-950/65 backdrop-blur-md border border-white/20 text-sky-100 text-[10px] font-black whitespace-nowrap">60FPS</span>
               </div>
             </div>
           </div>
 
-          <!-- KHUNG VUÔNG 2: ĐỐI PHƯƠNG ĐƯỢC GHÉP -->
-          <div id="lv15-partner-box" class="relative w-full aspect-square rounded-3xl overflow-hidden border border-sky-500 shadow-2xl flex items-center justify-center" style="background-color:#0f172a;background:linear-gradient(145deg,#0f172a 0%,#0f766e 100%);aspect-ratio:1/1;">
-            <video id="lv15-remote-vid" autoplay playsinline webkit-playsinline class="w-full h-full object-cover hidden"></video>
-            <canvas id="lv15-remote-ws-canvas" width="720" height="720" class="w-full h-full object-cover hidden"></canvas>
-            <div id="lv15-remote-overlay" class="w-full h-full flex items-center justify-center"></div>
+          <!-- KHUNG BẢN THÂN (Nổi góc phải trên điện thoại - chạm để đổi chỗ, bên trái trên máy tính) -->
+          <div id="lv15-self-box" data-astryx-media="dark" onclick="toggleLoungePipSwap()" role="button" tabindex="0" aria-label="Chạm để đổi khung hình bản thân và đối phương" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleLoungePipSwap();}" class="lv15-self-tile overflow-hidden bg-slate-950 flex items-center justify-center cursor-pointer">
+            <video id="lv15-local-vid" autoplay muted playsinline webkit-playsinline class="w-full h-full object-cover ${lg.facingMode === 'user' ? 'mirror-vid ' : ''}hidden"></video>
+            <div id="lv15-local-placeholder" class="w-full h-full flex items-center justify-center"></div>
 
-            <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
-              <span id="lv15-partner-tag" class="px-3 py-1.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/15 text-white text-xs font-extrabold shadow">
-                👤 Đối phương được ghép (2/2)
+            <div class="lv15-self-hud absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+              <span id="lv15-self-tag" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/15 text-white text-[11px] font-extrabold shadow">
+                ${smallBadgeAvatarHtmlV19(state.currentUser, '🙋')} <span class="truncate max-w-[120px] sm:max-w-[180px]">${escapeHtml(myName)}</span>
               </span>
-              <span id="lv15-quality-pill" class="px-2.5 py-1.5 rounded-xl bg-sky-500/35 backdrop-blur-md border border-sky-300/40 text-sky-100 text-[10px] font-black">
-                1:1 VUÔNG
-              </span>
+              <span id="lv15-self-res-pill" class="hidden px-2 py-1 rounded-full bg-sky-600/80 backdrop-blur-md border border-sky-300/40 text-white text-[10px] font-black shadow"></span>
+            </div>
+            <div class="lv15-mic-strip absolute left-2 right-2 bottom-2 h-1.5 rounded-full bg-slate-900/75 overflow-hidden pointer-events-none">
+              <div id="lv15-mic-bar" class="h-full bg-emerald-400 transition-all duration-75" style="width:0%"></div>
             </div>
           </div>
-        </div>
 
-        <div class="bg-white rounded-3xl border border-slate-200 p-4 shadow-sm space-y-3 text-xs">
-          <div id="lv15-chat-list" class="max-h-48 min-h-20 overflow-y-auto space-y-2 p-3 rounded-2xl bg-slate-50 border border-slate-100"></div>
-          <form onsubmit="sendLoungeChatMsg(event)" class="flex gap-2">
-            <input id="lv15-chat-inp" type="text" placeholder="Nhập tin nhắn tiếng Anh giao lưu với đối phương..." class="flex-1 px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 focus:outline-none focus:border-teal-500 focus:bg-white font-medium" />
-            <button type="submit" class="px-5 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold cursor-pointer">Gửi ↵</button>
-          </form>
+          <!-- THANH NÚT GỌI VIDEO DẠNG TRÒN NỔI DƯỚI ĐÁY -->
+          <div class="lv15-call-dock" data-astryx-media="dark" role="toolbar" aria-label="Điều khiển cuộc gọi video">
+            <button id="lv15-cam-btn" type="button" onclick="toggleLoungeCamTrack()" class="lv15-dock-btn is-on" aria-label="Bật tắt Camera">
+              <span>🎥</span><span class="hidden sm:inline">Cam: Bật</span>
+            </button>
+            <button id="lv15-mic-btn" type="button" onclick="toggleLoungeMicTrack()" class="lv15-dock-btn is-on" aria-label="Bật tắt Micro">
+              <span>🎙️</span><span class="hidden sm:inline">Mic: Bật</span>
+            </button>
+            <button id="lv15-start-btn" type="button" onclick="startLoungeRandomMatch()" class="lv15-dock-start">
+              <span>🎲</span><span>Ghép</span>
+            </button>
+            <button id="lv15-chat-toggle-btn" type="button" onclick="toggleLoungeMobileChat()" class="lv15-dock-btn is-neutral md:hidden relative" aria-label="Mở khung trò chuyện">
+              <span>💬</span>
+              <span id="lv15-chat-unread" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">0</span>
+            </button>
+            <button id="lv15-end-btn" type="button" onclick="stopLoungeMatch(true)" class="lv15-dock-btn is-end" aria-label="Dừng & Tắt">
+              <span>⏹️</span><span class="hidden sm:inline">Dừng</span>
+            </button>
+          </div>
+
+          <!-- KHUNG TRÒ CHUYỆN (Trượt nổi trên điện thoại, nằm dưới video trên máy tính) -->
+          <div id="lv15-chat-panel" class="lv15-chat-panel${lg.mobileChatOpen ? ' is-open' : ''} bg-[var(--card)] border border-[var(--border)] p-3 sm:p-4 shadow-sm text-xs">
+            <div class="flex items-center justify-between gap-2 pb-2 md:hidden">
+              <strong class="text-xs font-black text-[var(--foreground)]">💬 Trò chuyện trực tiếp</strong>
+              <button type="button" onclick="toggleLoungeMobileChat(false)" aria-label="Đóng khung chat" class="w-8 h-8 rounded-full bg-[var(--content)] text-[var(--foreground)] font-bold cursor-pointer">✕</button>
+            </div>
+            <div id="lv15-chat-list" class="max-h-48 min-h-20 overflow-y-auto space-y-2 p-2.5 rounded-2xl bg-[var(--background)] border border-[var(--border)]"></div>
+            <form onsubmit="sendLoungeChatMsg(event)" class="flex items-center gap-2 min-w-0 pt-2.5">
+              <input id="lv15-chat-inp" type="text" placeholder="Nhắn tin tiếng Anh..." class="min-w-0 flex-1 w-full px-3.5 py-2.5 rounded-2xl bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] text-base sm:text-xs focus:outline-none focus:border-teal-500 font-medium" />
+              <button type="submit" class="shrink-0 min-h-[44px] px-4 py-2 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold cursor-pointer">Gửi</button>
+            </form>
+          </div>
         </div>
       </div>`;
 

@@ -103,6 +103,22 @@
     try { localStorage.setItem(MEDIA_OVERRIDES_KEY, JSON.stringify(map && typeof map === 'object' ? map : {})); } catch {}
   }
 
+  // One-time migration to clear legacy Drive overrides so laptop & phone play identical public YouTube lessons
+  try {
+    if (localStorage.getItem('tamn_courses_yt_sync_v252') !== '1') {
+      const ov = loadMediaOverrides();
+      let changed = false;
+      Object.keys(ov).forEach(k => {
+        if (/drive\.google\.com/i.test(String(ov[k] || ''))) {
+          delete ov[k];
+          changed = true;
+        }
+      });
+      if (changed) saveMediaOverrides(ov);
+      localStorage.setItem('tamn_courses_yt_sync_v252', '1');
+    }
+  } catch {}
+
   function getStoredMediaBase() {
     let custom = '';
     try { custom = String(localStorage.getItem(MEDIA_BASE_KEY) || '').trim(); } catch {}
@@ -745,19 +761,19 @@
     const draft = uiState.quizDraft[lKey] || (savedQuiz && savedQuiz.answers ? savedQuiz.answers : {});
     const showResult = uiState.quizShowResult[lKey] === true || (uiState.quizShowResult[lKey] === undefined && Boolean(savedQuiz));
 
-    const docsOpenDefault = c.docs.length <= 3 && window.innerWidth >= 1024;
+    const docsOpenDefault = c.docs.length <= 3;
     const docsStripHtml = c.docs.length ? `
       <details ${docsOpenDefault ? 'open' : ''} class="bg-[var(--card)] rounded-2xl border border-[var(--border)] overflow-hidden min-w-0">
         <summary class="px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs sm:text-sm font-black text-[var(--color-text-primary)] select-none">
           <span>📚 Tài liệu &amp; Ebook Khóa học (${c.docs.length})</span>
           <span class="text-[11px] font-semibold text-teal-700 shrink-0">Chạm để mở ▾</span>
         </summary>
-        <div class="px-4 pb-3 pt-1 border-t border-[var(--border)] flex flex-col sm:flex-row sm:flex-wrap gap-2">
+        <div class="px-4 pb-3 pt-1 border-t border-[var(--border)] flex flex-nowrap overflow-x-auto tamn-no-scrollbar sm:flex-wrap gap-2">
           ${c.docs.map(d => {
             const dSpec = resolveCoursePlaySpecV25(d);
             const allowDownload = dSpec.isLocal || Boolean(getStoredMediaBase());
             return `
-              <div class="flex items-center justify-between gap-2 rounded-xl bg-[var(--content)] border border-[var(--border)] px-3 py-2 text-xs min-w-0 sm:max-w-[300px]">
+              <div class="flex items-center justify-between gap-2 rounded-xl bg-[var(--content)] border border-[var(--border)] px-3 py-2 text-xs shrink-0 max-w-[260px] sm:max-w-[300px]">
                 <button type="button" onclick="selectCourseVideoV24(${jsArg(d.f)},${jsArg(d.k || 'd')},${jsArg(d.t)})" class="font-bold text-[var(--color-text-primary)] hover:text-teal-700 cursor-pointer text-left truncate min-w-0 flex-1">📄 ${esc(d.t)}</button>
                 ${allowDownload ? `<a href="${esc(dSpec.src)}" target="_blank" rel="noopener noreferrer" download class="text-sky-700 font-extrabold hover:underline shrink-0 px-1" aria-label="Tải tài liệu">⬇️</a>` : `<button type="button" onclick="selectCourseVideoV24(${jsArg(d.f)},${jsArg(d.k || 'd')},${jsArg(d.t)})" class="text-[11px] font-bold text-teal-700 shrink-0 cursor-pointer hover:underline">📖 Xem</button>`}
               </div>`;
@@ -953,6 +969,14 @@
           <button type="button" role="tab" aria-selected="${uiState.mobileTab === 'stage'}" onclick="setCourseMobileTabV24('stage')" class="min-h-[44px] px-3 py-2 rounded-2xl text-xs font-extrabold cursor-pointer border transition ${uiState.mobileTab === 'stage' ? 'bg-teal-700 text-white border-teal-700' : 'bg-[var(--card)] text-[var(--color-text-primary)] border-[var(--border)]'}">🎬 Đang học</button>
           <button type="button" role="tab" aria-selected="${uiState.mobileTab === 'list'}" onclick="setCourseMobileTabV24('list')" class="min-h-[44px] px-3 py-2 rounded-2xl text-xs font-extrabold cursor-pointer border transition ${uiState.mobileTab === 'list' ? 'bg-teal-700 text-white border-teal-700' : 'bg-[var(--card)] text-[var(--color-text-primary)] border-[var(--border)]'}">📋 Bài học (${c.lessons.length})</button>
         </div>
+
+        <select id="course-mobile-lesson-select" aria-label="Chọn nhanh bài học" onchange="openCourseLessonV24(${jsArg(c.slug)}, this.value)" class="lg:hidden w-full min-h-[44px] px-3.5 py-2 rounded-2xl bg-[var(--card)] border border-[var(--border)] text-[var(--color-text-primary)] text-base font-bold">
+          ${c.lessons.map((l, idx) => {
+            const done = Boolean(doneMap[getLessonKey(c.slug, l.id)]);
+            const selected = activeLesson && String(activeLesson.id) === String(l.id);
+            return `<option value="${esc(l.id)}" ${selected ? 'selected' : ''}>Bài ${idx + 1}/${c.lessons.length}: ${esc(l.title)}${done ? ' ✓' : ''}</option>`;
+          }).join('')}
+        </select>
 
         <div class="grid lg:grid-cols-12 gap-4 items-start min-w-0">
           <div class="${listHiddenCls} lg:col-span-4 min-w-0 bg-[var(--card)] rounded-3xl border border-[var(--border)] p-4 space-y-2.5">
