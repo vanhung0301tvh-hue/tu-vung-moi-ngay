@@ -155,17 +155,15 @@
     return _localMediaSetCache;
   }
 
-  function decodeStreamTokenV25(relPath) {
-    const map = window.COURSES_STREAM_TOKENS_V25;
+  function getPublicYtLessonIdV25(relPath) {
+    const map = window.COURSES_YT_LESSONS_V25;
     if (!map || typeof map !== 'object') return '';
-    const tok = map[String(relPath || '').trim().replace(/^\/+/, '')];
-    if (!tok || typeof tok !== 'string') return '';
-    try {
-      const id = atob(tok).trim();
-      return /^[A-Za-z0-9_-]{12,80}$/.test(id) ? id : '';
-    } catch {
-      return '';
-    }
+    const id = String(map[String(relPath || '').trim().replace(/^\/+/, '')] || '').trim();
+    return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : '';
+  }
+
+  function buildYtEmbedSrcV25(ytId) {
+    return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&modestbranding=1`;
   }
 
   function buildShieldedPreviewSrc(driveId) {
@@ -194,9 +192,12 @@
     if (getLocalMediaSetV25().has(f)) {
       return { mode: 'native', kind: k, src: `./courses_media/${f}`, isLocal: true };
     }
-    const streamId = decodeStreamTokenV25(f);
-    if (streamId) {
-      return { mode: 'shielded_drive', kind: k, src: buildShieldedPreviewSrc(streamId) };
+    const ytId = getPublicYtLessonIdV25(f);
+    if (ytId) {
+      return { mode: 'iframe', kind: k, src: buildYtEmbedSrcV25(ytId), isYt: true };
+    }
+    if (k === 'd') {
+      return { mode: 'doc_note', kind: 'd', src: '' };
     }
     return { mode: 'native', kind: k, src: window.resolveCourseMediaUrlV24(f) };
   }
@@ -758,7 +759,7 @@
             return `
               <div class="flex items-center justify-between gap-2 rounded-xl bg-[var(--content)] border border-[var(--border)] px-3 py-2 text-xs min-w-0 sm:max-w-[300px]">
                 <button type="button" onclick="selectCourseVideoV24(${jsArg(d.f)},${jsArg(d.k || 'd')},${jsArg(d.t)})" class="font-bold text-[var(--color-text-primary)] hover:text-teal-700 cursor-pointer text-left truncate min-w-0 flex-1">📄 ${esc(d.t)}</button>
-                ${allowDownload ? `<a href="${esc(dSpec.src)}" target="_blank" rel="noopener noreferrer" download class="text-sky-700 font-extrabold hover:underline shrink-0 px-1" aria-label="Tải tài liệu">⬇️</a>` : `<span class="text-[10px] font-bold text-[var(--color-text-secondary)] shrink-0">🔒</span>`}
+                ${allowDownload ? `<a href="${esc(dSpec.src)}" target="_blank" rel="noopener noreferrer" download class="text-sky-700 font-extrabold hover:underline shrink-0 px-1" aria-label="Tải tài liệu">⬇️</a>` : `<button type="button" onclick="selectCourseVideoV24(${jsArg(d.f)},${jsArg(d.k || 'd')},${jsArg(d.t)})" class="text-[11px] font-bold text-teal-700 shrink-0 cursor-pointer hover:underline">📖 Xem</button>`}
               </div>`;
           }).join('')}
         </div>
@@ -803,6 +804,17 @@
 
       if (playSpec.mode === 'shielded_drive') {
         mediaStageHtml = `${renderShieldedDriveStageHtml(curMedia, playSpec.src)}${switcherHtml}`;
+      } else if (playSpec.mode === 'doc_note') {
+        mediaStageHtml = `
+          <div class="space-y-3 min-w-0">
+            <div class="rounded-2xl p-5 bg-[var(--content)] border border-[var(--border)] text-center space-y-2.5">
+              <div class="text-2xl">📘</div>
+              <div id="course-media-title" class="font-black text-sm text-[var(--color-text-primary)]">${esc(curMedia.t)}</div>
+              <p class="text-xs text-[var(--color-text-secondary)] leading-relaxed max-w-md mx-auto">Tài liệu tham khảo cho bài học này. Hãy xem video bài giảng và hoàn thành Bài Tập Tự Luyện bên dưới để ghi nhận tiến độ!</p>
+              ${isAdmUser() ? `<div class="pt-1"><button type="button" onclick="setSingleCourseMediaOverrideV24(${jsArg(curMedia.f)},${jsArg(curMedia.t)})" class="min-h-[40px] px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold cursor-pointer">🔗 Gắn link PDF</button></div>` : ''}
+            </div>
+            ${switcherHtml}
+          </div>`;
       } else if (curMedia.k === 'a') {
         mediaStageHtml = `
           <div class="space-y-3 min-w-0">
@@ -849,7 +861,7 @@
                 </div>` : ''}
             </div>
             <div id="course-video-wrap" class="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-[var(--border)]">
-              <iframe id="course-video-iframe" src="${esc(iframeSrc)}" title="${esc(curMedia.t)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="no-referrer" class="w-full h-full border-0 bg-black"></iframe>
+              <iframe id="course-video-iframe" src="${esc(iframeSrc)}" title="${esc(curMedia.t)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" class="w-full h-full border-0 bg-black"></iframe>
             </div>
             ${fallbackHtml}
             ${switcherHtml}

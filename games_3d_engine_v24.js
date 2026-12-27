@@ -436,7 +436,12 @@
       </div>`;
 
     const cv = document.getElementById('ss-cv'), W = 800, H = 260;
-    const ctx = setupCanvas(cv, W, H);
+    const _glStage = (window.TamnWebGL3D && typeof window.TamnWebGL3D.mount === 'function') ? window.TamnWebGL3D.mount(cv, 'silksong', () => ({ dash: ss.dash, bossHp: ss.bossHp })) : null;
+    if (_glStage && typeof fx !== 'undefined' && fx && typeof fx.burst === 'function') {
+      const _origBurst = fx.burst;
+      fx.burst = (...a) => { _origBurst(...a); _glStage.trigger('hit'); };
+    }
+    const ctx = _glStage ? null : setupCanvas(cv, W, H);
     function loop(now) {
       if (!document.body.contains(cv) || sess.finished) return;
       state.rafs.push(requestAnimationFrame(loop));
@@ -532,7 +537,7 @@
       applyBlenderLookdevPass(ctx, W, H, { keyX: 160, shaftCol: 'rgba(251,113,133,0.10)', t });
       ctx.restore();
     }
-    state.rafs.push(requestAnimationFrame(loop));
+    if (!_glStage) state.rafs.push(requestAnimationFrame(loop));
 
     function drawQ() {
       if (sess.finished) return;
@@ -603,7 +608,12 @@
         <div id="ar-box" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 sm:p-5 space-y-3 text-center shadow-sm"></div>
       </div>`;
     const cv = document.getElementById('ar-cv'), W = 800, H = 250;
-    const ctx = setupCanvas(cv, W, H);
+    const _glStage = (window.TamnWebGL3D && typeof window.TamnWebGL3D.mount === 'function') ? window.TamnWebGL3D.mount(cv, 'archery', () => ({})) : null;
+    if (_glStage && typeof fx !== 'undefined' && fx && typeof fx.burst === 'function') {
+      const _origBurst = fx.burst;
+      fx.burst = (...a) => { _origBurst(...a); _glStage.trigger('shoot'); };
+    }
+    const ctx = _glStage ? null : setupCanvas(cv, W, H);
     function loop(now) {
       if (!document.body.contains(cv) || sess.finished) return;
       state.rafs.push(requestAnimationFrame(loop));
@@ -662,7 +672,7 @@
       fx.updateAndDraw(ctx);
       applyBlenderLookdevPass(ctx, W, H, { keyX: 300, shaftCol: 'rgba(253,224,71,0.10)', t });
     }
-    state.rafs.push(requestAnimationFrame(loop));
+    if (!_glStage) state.rafs.push(requestAnimationFrame(loop));
 
     function drawQ() {
       if (sess.finished) return;
@@ -705,7 +715,12 @@
         <div id="sf-box" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 sm:p-5 space-y-3 text-center shadow-sm"></div>
       </div>`;
     const cv = document.getElementById('sf-cv'), W = 800, H = 250;
-    const ctx = setupCanvas(cv, W, H);
+    const _glStage = (window.TamnWebGL3D && typeof window.TamnWebGL3D.mount === 'function') ? window.TamnWebGL3D.mount(cv, 'shadow', () => ({ slash: sf.slash || sf.atk || 0 })) : null;
+    if (_glStage && typeof fx !== 'undefined' && fx && typeof fx.burst === 'function') {
+      const _origBurst = fx.burst;
+      fx.burst = (...a) => { _origBurst(...a); _glStage.trigger('slash'); };
+    }
+    const ctx = _glStage ? null : setupCanvas(cv, W, H);
     function drawSamurai(x, y, dir, atk, rimCol) {
       ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
       // Mirror shadow on tatami
@@ -760,7 +775,7 @@
       applyBlenderLookdevPass(ctx, W, H, { keyX: 280, shaftCol: 'rgba(251,191,36,0.11)', t });
       ctx.restore();
     }
-    state.rafs.push(requestAnimationFrame(loop));
+    if (!_glStage) state.rafs.push(requestAnimationFrame(loop));
 
     function drawQ() {
       if (sess.finished) return;
@@ -818,7 +833,12 @@
         <div id="gx-btns" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
       </div>`;
     const cv = document.getElementById('gx-cv'), W = 800, H = 285;
-    const ctx = setupCanvas(cv, W, H);
+    const _glStage = (window.TamnWebGL3D && typeof window.TamnWebGL3D.mount === 'function') ? window.TamnWebGL3D.mount(cv, 'galaxy_shooter', () => ({ laser: gs.laser || 0 })) : null;
+    if (_glStage && typeof fx !== 'undefined' && fx && typeof fx.burst === 'function') {
+      const _origBurst = fx.burst;
+      fx.burst = (...a) => { _origBurst(...a); _glStage.trigger('fire'); };
+    }
+    const ctx = _glStage ? null : setupCanvas(cv, W, H);
     function fireAt(m) {
       if (!m || m.hit || sess.finished) return;
       gs.bank = (m.x - gs.shipX) * 0.004;
@@ -905,7 +925,7 @@
       fx.updateAndDraw(ctx);
       applyBlenderLookdevPass(ctx, W, H, { keyX: 180, shaftCol: 'rgba(56,189,248,0.10)', t });
     }
-    state.rafs.push(requestAnimationFrame(loop));
+    if (!_glStage) state.rafs.push(requestAnimationFrame(loop));
   }
 
   // =========================================================================
@@ -922,7 +942,12 @@
         <div id="f1-box" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 sm:p-5 space-y-3 text-center shadow-sm"></div>
       </div>`;
     const cv = document.getElementById('f1-cv'), W = 800, H = 260;
-    const ctx = setupCanvas(cv, W, H);
+    const _glStage = (window.TamnWebGL3D && typeof window.TamnWebGL3D.mount === 'function') ? window.TamnWebGL3D.mount(cv, 'f1_racer', () => ({ boost: rc.nitro || 0 })) : null;
+    if (_glStage && typeof fx !== 'undefined' && fx && typeof fx.burst === 'function') {
+      const _origBurst = fx.burst;
+      fx.burst = (...a) => { _origBurst(...a); _glStage.trigger('boost'); };
+    }
+    const ctx = _glStage ? null : setupCanvas(cv, W, H);
     function drawRearF1(cx, cy, s, bodyCol, flame) {
       ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
       // Ground shadow
@@ -1010,7 +1035,7 @@
       fx.updateAndDraw(ctx);
       applyBlenderLookdevPass(ctx, W, H, { keyX: 290, shaftCol: rc.nitro > 0 ? 'rgba(56,189,248,0.12)' : 'rgba(251,191,36,0.10)', t: isReducedMotion() ? 0 : performance.now() * 0.001 });
     }
-    state.rafs.push(requestAnimationFrame(loop));
+    if (!_glStage) state.rafs.push(requestAnimationFrame(loop));
 
     function nextQ() {
       if (sess.finished) return;
@@ -1064,7 +1089,12 @@
         <div id="df-btns" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
       </div>`;
     const cv = document.getElementById('df-cv'), W = 800, H = 265;
-    const ctx = setupCanvas(cv, W, H);
+    const _glStage = (window.TamnWebGL3D && typeof window.TamnWebGL3D.mount === 'function') ? window.TamnWebGL3D.mount(cv, 'deep_fishing', () => ({})) : null;
+    if (_glStage && typeof fx !== 'undefined' && fx && typeof fx.burst === 'function') {
+      const _origBurst = fx.burst;
+      fx.burst = (...a) => { _origBurst(...a); _glStage.trigger('catch'); };
+    }
+    const ctx = _glStage ? null : setupCanvas(cv, W, H);
     function catchOne(f) {
       if (!f || sess.finished) return;
       df.hook.x = f.x; df.hook.y = f.y; df.hook.active = true;
@@ -1129,7 +1159,7 @@
       fx.updateAndDraw(ctx);
       applyBlenderLookdevPass(ctx, W, H, { keyX: 200, shaftCol: 'rgba(125,211,252,0.11)', t });
     }
-    state.rafs.push(requestAnimationFrame(loop));
+    if (!_glStage) state.rafs.push(requestAnimationFrame(loop));
   }
 
   // =========================================================================
@@ -1146,7 +1176,12 @@
         <div id="td-box" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 sm:p-5 space-y-3 text-center shadow-sm"></div>
       </div>`;
     const cv = document.getElementById('td-cv'), W = 800, H = 245;
-    const ctx = setupCanvas(cv, W, H);
+    const _glStage = (window.TamnWebGL3D && typeof window.TamnWebGL3D.mount === 'function') ? window.TamnWebGL3D.mount(cv, 'wizard_td', () => ({})) : null;
+    if (_glStage && typeof fx !== 'undefined' && fx && typeof fx.burst === 'function') {
+      const _origBurst = fx.burst;
+      fx.burst = (...a) => { _origBurst(...a); _glStage.trigger('cast'); };
+    }
+    const ctx = _glStage ? null : setupCanvas(cv, W, H);
     function loop(now) {
       if (!document.body.contains(cv) || sess.finished) return;
       state.rafs.push(requestAnimationFrame(loop));
@@ -1181,7 +1216,7 @@
       fx.updateAndDraw(ctx);
       applyBlenderLookdevPass(ctx, W, H, { keyX: 110, shaftCol: 'rgba(45,212,191,0.11)', t });
     }
-    state.rafs.push(requestAnimationFrame(loop));
+    if (!_glStage) state.rafs.push(requestAnimationFrame(loop));
     function drawQ() {
       if (sess.finished) return;
       const w = sess.currentWord();
@@ -1231,7 +1266,12 @@
         <div id="bp-btns" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
       </div>`;
     const cv = document.getElementById('bp-cv'), W = 800, H = 260;
-    const ctx = setupCanvas(cv, W, H);
+    const _glStage = (window.TamnWebGL3D && typeof window.TamnWebGL3D.mount === 'function') ? window.TamnWebGL3D.mount(cv, 'bubble_pop', () => ({})) : null;
+    if (_glStage && typeof fx !== 'undefined' && fx && typeof fx.burst === 'function') {
+      const _origBurst = fx.burst;
+      fx.burst = (...a) => { _origBurst(...a); _glStage.trigger('pop'); };
+    }
+    const ctx = _glStage ? null : setupCanvas(cv, W, H);
     function popOne(b) {
       if (!b || sess.finished) return;
       playLtWordAudioV18(b.w.word);
@@ -1274,7 +1314,7 @@
       fx.updateAndDraw(ctx);
       applyBlenderLookdevPass(ctx, W, H, { keyX: 220, shaftCol: 'rgba(56,189,248,0.10)', t });
     }
-    state.rafs.push(requestAnimationFrame(loop));
+    if (!_glStage) state.rafs.push(requestAnimationFrame(loop));
   }
 
   // =========================================================================
@@ -1293,7 +1333,12 @@
         <div id="bb-quiz" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 sm:p-5 text-center space-y-3 shadow-sm"></div>
       </div>`;
     const cv = document.getElementById('bb-cv'), W = 800, H = 240;
-    const ctx = setupCanvas(cv, W, H);
+    const _glStage = (window.TamnWebGL3D && typeof window.TamnWebGL3D.mount === 'function') ? window.TamnWebGL3D.mount(cv, 'brick_breaker', () => ({})) : null;
+    if (_glStage && typeof fx !== 'undefined' && fx && typeof fx.burst === 'function') {
+      const _origBurst = fx.burst;
+      fx.burst = (...a) => { _origBurst(...a); _glStage.trigger('hit'); };
+    }
+    const ctx = _glStage ? null : setupCanvas(cv, W, H);
     const movePad = (clientX) => {
       const r = cv.getBoundingClientRect();
       bb.padX = Math.max(12, Math.min(W - 134, (clientX - r.left) * (W / r.width) - 61));
@@ -1357,7 +1402,7 @@
       fx.updateAndDraw(ctx);
       applyBlenderLookdevPass(ctx, W, H, { keyX: 250, shaftCol: 'rgba(251,191,36,0.09)', t: isReducedMotion() ? 0 : performance.now() * 0.001 });
     }
-    state.rafs.push(requestAnimationFrame(loop));
+    if (!_glStage) state.rafs.push(requestAnimationFrame(loop));
   }
 
   // =========================================================================
@@ -1375,7 +1420,12 @@
         <div id="dn-q" class="bg-[var(--card)] border border-[var(--border)] rounded-3xl p-4 space-y-2.5 text-center shadow-sm"></div>
       </div>`;
     const cv = document.getElementById('dn-cv'), W = 800, H = 235;
-    const ctx = setupCanvas(cv, W, H);
+    const _glStage = (window.TamnWebGL3D && typeof window.TamnWebGL3D.mount === 'function') ? window.TamnWebGL3D.mount(cv, 'dino_runner', () => ({ jump: dn.y < 168 ? (1 - Math.max(0, dn.y - 60) / 108) : 0 })) : null;
+    if (_glStage && typeof fx !== 'undefined' && fx && typeof fx.burst === 'function') {
+      const _origBurst = fx.burst;
+      fx.burst = (...a) => { _origBurst(...a); _glStage.trigger('jump'); };
+    }
+    const ctx = _glStage ? null : setupCanvas(cv, W, H);
     const jump = () => { if (dn.y >= 168) { dn.vy = -11.2; fx.burst(115, 196, '#34d399', 10, 3.8); } };
     cv.onclick = jump;
     document.getElementById('dn-jmp').onclick = jump;
@@ -1434,7 +1484,7 @@
       fx.updateAndDraw(ctx);
       applyBlenderLookdevPass(ctx, W, H, { keyX: 480, shaftCol: 'rgba(52,211,153,0.11)', t });
     }
-    state.rafs.push(requestAnimationFrame(loop));
+    if (!_glStage) state.rafs.push(requestAnimationFrame(loop));
   }
 
   window.ARCADE_3D_RENDERERS_V24 = {

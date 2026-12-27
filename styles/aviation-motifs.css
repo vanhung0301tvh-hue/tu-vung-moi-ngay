@@ -1197,8 +1197,17 @@
   .tamn-3d-canvas {
     width: 100%;
     height: auto;
+    aspect-ratio: 16 / 7;
+    min-height: 260px;
     display: block;
+    object-fit: cover;
     touch-action: manipulation;
+  }
+  @media (max-width: 639px) {
+    .tamn-3d-canvas {
+      aspect-ratio: 16 / 9;
+      min-height: 200px;
+    }
   }
   .tamn-3d-btn {
     min-height: 46px;
