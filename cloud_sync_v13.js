@@ -564,11 +564,12 @@
       const cfg = getCfg();
       const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
 
-      // Đọc song song từ TextDB Vault + Ntfy Stream + Chủ đề Mùa/Lễ toàn cục (+ Cold Backup chỉ đọc 1 lần đầu phiên!)
-      const [vaultData, streamUsers, remoteThemeDoc, coldData] = await Promise.all([
+      // Đọc song song từ TextDB Vault + Ntfy Stream + Chủ đề Mùa/Lễ + Cấu hình Media Khóa học (+ Cold Backup chỉ đọc 1 lần đầu phiên!)
+      const [vaultData, streamUsers, remoteThemeDoc, remoteCourseMediaDoc, coldData] = await Promise.all([
         textDbGet(vaultKey, 6500),
         ntfyReadUserStream(),
         textDbGet('tamn-theme-v24', 5000),
+        textDbGet('tamn-course-media-v24', 5000),
         !_coldBackupFetchedOnce ? fetchAutoCloudDataset().catch(() => null) : Promise.resolve(null)
       ]);
       if (coldData) _coldBackupFetchedOnce = true;
@@ -583,6 +584,23 @@
       });
       if (latestSeasonRec && typeof window.onCloudSeasonSyncV24 === 'function') {
         window.onCloudSeasonSyncV24(latestSeasonRec);
+      }
+
+      // Đồng bộ cấu hình nguồn video Khóa học do Admin đặt (CDN/R2 + link từng bài)
+      let latestCourseMediaRec = null;
+      const candMedia = [remoteCourseMediaDoc, vaultData && vaultData.courseMediaConfig].filter(x => x && typeof x === 'object' && (x.baseUrl !== undefined || x.overrides));
+      candMedia.forEach(m => {
+        if (!latestCourseMediaRec || Number(m.updatedAt || 0) >= Number(latestCourseMediaRec.updatedAt || 0)) {
+          latestCourseMediaRec = {
+            baseUrl: String(m.baseUrl || '').trim().replace(/\/+$/, ''),
+            overrides: (m.overrides && typeof m.overrides === 'object') ? m.overrides : {},
+            updatedAt: Number(m.updatedAt || 0),
+            updatedBy: String(m.updatedBy || 'admin')
+          };
+        }
+      });
+      if (latestCourseMediaRec && typeof window.onCloudCourseMediaSyncV24 === 'function') {
+        window.onCloudCourseMediaSyncV24(latestCourseMediaRec);
       }
 
       const delSet = getDeletedUserCodes();
@@ -699,6 +717,7 @@
           if (o && o.code && !delOrdSet.has(String(o.code).toUpperCase())) nextOrdersObj[o.code] = o;
         });
         const preservedSeason = latestSeasonRec || (vaultData && vaultData.seasonalTheme) || (typeof window.getGlobalSeasonRecordV24 === 'function' ? window.getGlobalSeasonRecordV24() : null);
+        const preservedCourseMedia = latestCourseMediaRec || (vaultData && vaultData.courseMediaConfig) || (typeof window.getCourseMediaConfigV24 === 'function' ? window.getCourseMediaConfigV24() : null);
         await textDbPut(vaultKey, {
           v: 13,
           updatedAt: Date.now(),
@@ -706,7 +725,8 @@
           del: Array.from(delSet),
           delOrders: Array.from(delOrdSet).slice(-500),
           orders: nextOrdersObj,
-          seasonalTheme: preservedSeason && preservedSeason.id ? preservedSeason : null
+          seasonalTheme: preservedSeason && preservedSeason.id ? preservedSeason : null,
+          courseMediaConfig: preservedCourseMedia && (preservedCourseMedia.baseUrl !== undefined || preservedCourseMedia.overrides) ? preservedCourseMedia : null
         });
         await Promise.allSettled(localNeedPush.map(u => Promise.allSettled([
           textDbPut(`tamn-u13-${cloudUserSlug(u.username)}`, compactUserForAutoCloud(u)),
@@ -916,6 +936,48 @@
         fetch(`https://ntfy.sh/${cfg.ntfyUserStreamTopic}`, {
           method: 'POST',
           body: JSON.stringify({ tp: 'season_v24', id: payload.id, ts: payload.updatedAt })
+        }).catch(() => {});
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  window.pushCourseMediaConfigToCloudV24 = async function (rec) {
+    if (!rec || typeof rec !== 'object') return false;
+    if (typeof isAdmin === 'function' && !isAdmin()) return false;
+    if (isLocalSandboxHost() || !isCloudEnabled()) return false;
+    const cfg = getCfg();
+    const cleanOverrides = {};
+    if (rec.overrides && typeof rec.overrides === 'object') {
+      Object.keys(rec.overrides).forEach(k => {
+        const v = String(rec.overrides[k] || '').trim();
+        if (k && v) cleanOverrides[k] = v;
+      });
+    }
+    const payload = {
+      baseUrl: String(rec.baseUrl || '').trim().replace(/\/+$/, ''),
+      overrides: cleanOverrides,
+      updatedAt: Number(rec.updatedAt) || Date.now(),
+      updatedBy: 'admin'
+    };
+    const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
+    try {
+      await textDbPut('tamn-course-media-v24', payload, 5000);
+      const curVault = await textDbGet(vaultKey, 4500);
+      if (curVault && typeof curVault === 'object') {
+        curVault.courseMediaConfig = payload;
+        curVault.updatedAt = Date.now();
+        await textDbPut(vaultKey, curVault, 5000);
+      }
+      if (typeof getActiveCloudDbUrl === 'function' && getActiveCloudDbUrl()) {
+        await fbRequest('siteConfig/courseMediaConfig', 'PUT', payload).catch(() => {});
+      }
+      if (cfg.realtimePushTopic) {
+        fetch(`https://ntfy.sh/${cfg.realtimePushTopic}`, {
+          method: 'POST',
+          body: JSON.stringify({ sender: CLIENT_INSTANCE_ID, ts: payload.updatedAt, courseMedia: true })
         }).catch(() => {});
       }
       return true;

@@ -9,7 +9,12 @@
 (function () {
   const QUIZ_STORE_KEY = 'tamn_course_quiz_v24';
   const MEDIA_BASE_KEY = 'tamn_courses_media_base_v24';
+  const MEDIA_OVERRIDES_KEY = 'tamn_courses_media_overrides_v24';
+  const MEDIA_SYNC_TS_KEY = 'tamn_courses_media_ts_v24';
   const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
+
+  const _localBlobMap = {};
+  let _localFileInput = null;
 
   const uiState = {
     filter: 'ALL',
@@ -85,6 +90,30 @@
     try { localStorage.setItem(QUIZ_STORE_KEY, JSON.stringify(store)); } catch {}
   }
 
+  function loadMediaOverrides() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(MEDIA_OVERRIDES_KEY) || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveMediaOverrides(map) {
+    try { localStorage.setItem(MEDIA_OVERRIDES_KEY, JSON.stringify(map && typeof map === 'object' ? map : {})); } catch {}
+  }
+
+  function getStoredMediaBase() {
+    let custom = '';
+    try { custom = String(localStorage.getItem(MEDIA_BASE_KEY) || '').trim(); } catch {}
+    const cfg = (window.TAMN_CLOUD_CONFIG && String(window.TAMN_CLOUD_CONFIG.coursesMediaBase || '').trim()) || '';
+    return (custom || cfg || '').replace(/\/+$/, '');
+  }
+
+  function getStoredMediaSyncTs() {
+    try { return Number(localStorage.getItem(MEDIA_SYNC_TS_KEY) || 0) || 0; } catch { return 0; }
+  }
+
   function getLessonKey(slug, lessonId) {
     return `${slug}_${lessonId}`;
   }
@@ -97,35 +126,243 @@
     return state.currentUser.completedCourseLessons;
   }
 
+  function classifyVideoSourceV24(rawUrl) {
+    const url = String(rawUrl || '').trim();
+    if (!url) return { kind: 'video', src: '' };
+    const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
+    if (ytMatch) {
+      return { kind: 'iframe', src: `https://www.youtube-nocookie.com/embed/${ytMatch[1]}?rel=0&modestbranding=1` };
+    }
+    const vmMatch = url.match(/(?:player\.)?vimeo\.com\/(?:video\/)?(\d{6,})/i);
+    if (vmMatch) {
+      return { kind: 'iframe', src: `https://player.vimeo.com/video/${vmMatch[1]}` };
+    }
+    const gdMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+    if (gdMatch) {
+      return { kind: 'iframe', src: `https://drive.google.com/file/d/${gdMatch[1]}/preview` };
+    }
+    if (/iframe\.mediadelivery\.net|cloudflarestream\.com\/[^/]+\/iframe|\/embed\//i.test(url)) {
+      return { kind: 'iframe', src: url };
+    }
+    return { kind: 'video', src: url };
+  }
+
+  let _localMediaSetCache = null;
+  function getLocalMediaSetV25() {
+    if (_localMediaSetCache) return _localMediaSetCache;
+    const arr = Array.isArray(window.COURSES_LOCAL_MEDIA_V25) ? window.COURSES_LOCAL_MEDIA_V25 : [];
+    _localMediaSetCache = new Set(arr.map(x => String(x || '').replace(/^\/+/, '')));
+    return _localMediaSetCache;
+  }
+
+  function decodeStreamTokenV25(relPath) {
+    const map = window.COURSES_STREAM_TOKENS_V25;
+    if (!map || typeof map !== 'object') return '';
+    const tok = map[String(relPath || '').trim().replace(/^\/+/, '')];
+    if (!tok || typeof tok !== 'string') return '';
+    try {
+      const id = atob(tok).trim();
+      return /^[A-Za-z0-9_-]{12,80}$/.test(id) ? id : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function buildShieldedPreviewSrc(driveId) {
+    return 'https://drive.' + 'google.com/file/d/' + encodeURIComponent(driveId) + '/preview?rm=minimal';
+  }
+
+  function resolveCoursePlaySpecV25(item) {
+    const f = String((item && item.f) || '').trim().replace(/^\/+/, '');
+    const k = String((item && item.k) || 'v');
+    if (!f) return { mode: 'native', kind: k, src: '' };
+    if (_localBlobMap[f]) return { mode: 'native', kind: k, src: _localBlobMap[f], isLocal: true };
+    const overrides = loadMediaOverrides();
+    if (overrides[f]) {
+      const rawOv = String(overrides[f]).trim();
+      const gdMatch = rawOv.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+      if (gdMatch) {
+        return { mode: 'shielded_drive', kind: k, src: buildShieldedPreviewSrc(gdMatch[1]) };
+      }
+      const cls = classifyVideoSourceV24(rawOv);
+      return { mode: cls.kind === 'iframe' ? 'iframe' : 'native', kind: k, src: cls.src };
+    }
+    const customBase = getStoredMediaBase();
+    if (customBase) {
+      return { mode: 'native', kind: k, src: `${customBase}/${f}` };
+    }
+    if (getLocalMediaSetV25().has(f)) {
+      return { mode: 'native', kind: k, src: `./courses_media/${f}`, isLocal: true };
+    }
+    const streamId = decodeStreamTokenV25(f);
+    if (streamId) {
+      return { mode: 'shielded_drive', kind: k, src: buildShieldedPreviewSrc(streamId) };
+    }
+    return { mode: 'native', kind: k, src: window.resolveCourseMediaUrlV24(f) };
+  }
+
+  function renderShieldedDriveStageHtml(curMedia, previewSrc) {
+    const sizeCls = curMedia.k === 'a'
+      ? 'h-[150px] sm:h-[170px]'
+      : curMedia.k === 'd'
+        ? 'h-[68vh] min-h-[420px] max-h-[580px]'
+        : 'aspect-video';
+    const icon = curMedia.k === 'a' ? '🎧' : curMedia.k === 'd' ? '📄' : '🎬';
+    return `
+      <div class="space-y-3 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="course-media-title" class="font-extrabold text-sm text-[var(--color-text-primary)] truncate min-w-0 flex-1">${icon} ${esc(curMedia.t)}</div>
+          ${isAdmUser() ? `
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="setSingleCourseMediaOverrideV24(${jsArg(curMedia.f)},${jsArg(curMedia.t)})" class="min-h-[34px] px-2.5 py-1 rounded-xl bg-[var(--content)] text-[var(--color-text-primary)] border border-[var(--border)] text-[11px] font-bold cursor-pointer hover:border-teal-500">🔗 Gắn link</button>
+              <button type="button" onclick="configureCourseMediaBaseV24()" class="min-h-[34px] px-2.5 py-1 rounded-xl bg-[var(--content)] text-[var(--color-text-secondary)] border border-[var(--border)] text-[11px] font-bold cursor-pointer hover:border-teal-500">⚙️ CDN</button>
+            </div>` : ''}
+        </div>
+        <div id="course-video-wrap" data-astryx-media="dark" oncontextmenu="return false" class="tamn-drive-player-wrap relative w-full ${sizeCls} rounded-2xl overflow-hidden bg-[#090f1d] border border-[var(--border)] select-none">
+          <div class="tamn-drive-shield-top" aria-hidden="true">
+            <span class="min-w-0 truncate text-xs sm:text-[13px] font-bold text-slate-100">${icon} ${esc(curMedia.t)}</span>
+            <span class="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-extrabold text-slate-100">🔒 Chỉ xem</span>
+          </div>
+          <div class="tamn-drive-popout-blocker" aria-hidden="true"></div>
+          <iframe id="course-video-iframe" src="${esc(previewSrc)}" title="${esc(curMedia.t)}" sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="no-referrer" class="w-full h-full border-0 bg-[#090f1d]"></iframe>
+        </div>
+      </div>`;
+  }
+
   window.getCourseMediaBaseV24 = function () {
-    let custom = '';
-    try { custom = String(localStorage.getItem(MEDIA_BASE_KEY) || '').trim(); } catch {}
-    const cfg = (window.TAMN_CLOUD_CONFIG && String(window.TAMN_CLOUD_CONFIG.coursesMediaBase || '').trim()) || '';
-    return (custom || cfg || './courses_media').replace(/\/+$/, '');
+    return (getStoredMediaBase() || './courses_media').replace(/\/+$/, '');
+  };
+
+  window.getCourseMediaConfigV24 = function () {
+    return {
+      baseUrl: getStoredMediaBase(),
+      overrides: loadMediaOverrides(),
+      updatedAt: getStoredMediaSyncTs(),
+    };
+  };
+
+  window.onCloudCourseMediaSyncV24 = function (rec) {
+    if (!rec || typeof rec !== 'object') return false;
+    const remoteTs = Number(rec.updatedAt || 0);
+    const localTs = getStoredMediaSyncTs();
+    if (remoteTs < localTs) return false;
+    try {
+      const nextBase = String(rec.baseUrl || '').trim().replace(/\/+$/, '');
+      if (nextBase) localStorage.setItem(MEDIA_BASE_KEY, nextBase);
+      else if (rec.baseUrl !== undefined) localStorage.removeItem(MEDIA_BASE_KEY);
+      if (rec.overrides && typeof rec.overrides === 'object') {
+        saveMediaOverrides(rec.overrides);
+      }
+      localStorage.setItem(MEDIA_SYNC_TS_KEY, String(remoteTs || Date.now()));
+    } catch {}
+    if (typeof state !== 'undefined' && state && state.nav === 'courses') {
+      rerenderCourses();
+    }
+    return true;
   };
 
   window.resolveCourseMediaUrlV24 = function (relPath) {
     const p = String(relPath || '').trim();
     if (!p) return '';
+    if (_localBlobMap[p]) return _localBlobMap[p];
+    const overrides = loadMediaOverrides();
+    if (overrides[p]) return String(overrides[p]).trim();
     if (/^https?:\/\//i.test(p)) return p;
     return `${window.getCourseMediaBaseV24()}/${p.replace(/^\/+/, '')}`;
   };
+
+  function syncMediaConfigToCloud(cfg) {
+    if (typeof window.pushCourseMediaConfigToCloudV24 === 'function') {
+      Promise.resolve(window.pushCourseMediaConfigToCloudV24(cfg)).catch(() => {});
+    }
+  }
 
   window.configureCourseMediaBaseV24 = function () {
     if (!isAdmUser()) {
       toastMsg('⛔ Chỉ Quản trị viên mới đổi được nguồn máy chủ media.');
       return false;
     }
-    const cur = window.getCourseMediaBaseV24();
-    const next = window.prompt('Nhập URL CDN/R2/VPS trung lập chứa thư mục courses_media (để trống = dùng ./courses_media nội bộ):', cur === './courses_media' ? '' : cur);
+    const cur = getStoredMediaBase();
+    const next = window.prompt('Nhập URL CDN/R2/VPS trung lập chứa thư mục courses_media (để trống = dùng ./courses_media nội bộ):', cur);
     if (next === null) return false;
     const cleaned = String(next).trim().replace(/\/+$/, '');
+    const ts = Date.now();
     try {
       if (cleaned) localStorage.setItem(MEDIA_BASE_KEY, cleaned);
       else localStorage.removeItem(MEDIA_BASE_KEY);
+      localStorage.setItem(MEDIA_SYNC_TS_KEY, String(ts));
     } catch {}
-    toastMsg(cleaned ? `✅ Đã chuyển nguồn media sang: ${cleaned}` : '✅ Đã đặt lại nguồn media nội bộ (./courses_media).');
+    syncMediaConfigToCloud({ baseUrl: cleaned, overrides: loadMediaOverrides(), updatedAt: ts });
+    toastMsg(cleaned ? `✅ Đã chuyển & đồng bộ kho media tới mọi thiết bị: ${cleaned}` : '✅ Đã đặt lại kho media nội bộ (./courses_media) và đồng bộ.');
     rerenderCourses();
+    return true;
+  };
+
+  window.setSingleCourseMediaOverrideV24 = function (relPath, title) {
+    if (!isAdmUser()) {
+      toastMsg('⛔ Chỉ Quản trị viên mới gắn được link video bài học.');
+      return false;
+    }
+    const p = String(relPath || '').trim();
+    if (!p) return false;
+    const overrides = loadMediaOverrides();
+    const cur = overrides[p] || '';
+    const next = window.prompt(
+      `Dán link video cho "${title || p}"\n(Hỗ trợ: link MP4/R2/CDN, YouTube Unlisted, Vimeo hoặc embed; để trống để gỡ):`,
+      cur
+    );
+    if (next === null) return false;
+    const cleaned = String(next).trim();
+    if (cleaned) overrides[p] = cleaned;
+    else delete overrides[p];
+    const ts = Date.now();
+    saveMediaOverrides(overrides);
+    try { localStorage.setItem(MEDIA_SYNC_TS_KEY, String(ts)); } catch {}
+    syncMediaConfigToCloud({ baseUrl: getStoredMediaBase(), overrides, updatedAt: ts });
+    toastMsg(cleaned ? '✅ Đã gắn link video & đồng bộ lên mọi thiết bị!' : '🗑️ Đã gỡ link video tùy chỉnh của bài này.');
+    rerenderCourses();
+    return true;
+  };
+
+  window.previewLocalCourseVideoV24 = function (relPath) {
+    if (!isAdmUser()) {
+      toastMsg('⛔ Chỉ Quản trị viên mới mở thử file nội bộ.');
+      return false;
+    }
+    const p = String(relPath || '').trim();
+    if (!p) return false;
+    if (!_localFileInput) {
+      _localFileInput = document.createElement('input');
+      _localFileInput.type = 'file';
+      _localFileInput.accept = 'video/*,audio/*';
+      _localFileInput.className = 'hidden';
+      document.body.appendChild(_localFileInput);
+    }
+    _localFileInput.value = '';
+    _localFileInput.onchange = () => {
+      const file = _localFileInput.files && _localFileInput.files[0];
+      if (!file) return;
+      if (_localBlobMap[p]) {
+        try { URL.revokeObjectURL(_localBlobMap[p]); } catch {}
+      }
+      _localBlobMap[p] = URL.createObjectURL(file);
+      toastMsg(`📂 Đang phát thử file từ máy (chỉ phiên này): ${file.name}`);
+      rerenderCourses();
+    };
+    _localFileInput.click();
+    return true;
+  };
+
+  window.copyCourseMediaPathV24 = function (relPath) {
+    const target = `courses_media/${String(relPath || '').replace(/^\/+/, '')}`;
+    const done = () => toastMsg(`📋 Đã copy tên file: ${target}`);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(target).then(done).catch(() => {
+        window.prompt('Copy tên file:', target);
+      });
+    } else {
+      window.prompt('Copy tên file:', target);
+    }
     return true;
   };
 
@@ -231,7 +468,10 @@
     if (wrap) {
       wrap.classList.remove('hidden');
       const pathEl = document.getElementById('course-media-fallback-path');
-      if (pathEl) pathEl.textContent = relPath || '';
+      if (pathEl) {
+        const clean = String(relPath || '').replace(/^\/+/, '');
+        pathEl.textContent = clean && !/^https?:\/\//i.test(clean) && !clean.startsWith('courses_media/') ? `courses_media/${clean}` : clean;
+      }
     }
   };
 
@@ -513,11 +753,12 @@
         </summary>
         <div class="px-4 pb-3 pt-1 border-t border-[var(--border)] flex flex-col sm:flex-row sm:flex-wrap gap-2">
           ${c.docs.map(d => {
-            const url = window.resolveCourseMediaUrlV24(d.f);
+            const dSpec = resolveCoursePlaySpecV25(d);
+            const allowDownload = dSpec.isLocal || Boolean(getStoredMediaBase());
             return `
               <div class="flex items-center justify-between gap-2 rounded-xl bg-[var(--content)] border border-[var(--border)] px-3 py-2 text-xs min-w-0 sm:max-w-[300px]">
                 <button type="button" onclick="selectCourseVideoV24(${jsArg(d.f)},${jsArg(d.k || 'd')},${jsArg(d.t)})" class="font-bold text-[var(--color-text-primary)] hover:text-teal-700 cursor-pointer text-left truncate min-w-0 flex-1">📄 ${esc(d.t)}</button>
-                <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" download class="text-sky-700 font-extrabold hover:underline shrink-0 px-1" aria-label="Tải tài liệu">⬇️</a>
+                ${allowDownload ? `<a href="${esc(dSpec.src)}" target="_blank" rel="noopener noreferrer" download class="text-sky-700 font-extrabold hover:underline shrink-0 px-1" aria-label="Tải tài liệu">⬇️</a>` : `<span class="text-[10px] font-bold text-[var(--color-text-secondary)] shrink-0">🔒</span>`}
               </div>`;
           }).join('')}
         </div>
@@ -525,13 +766,30 @@
 
     let mediaStageHtml = '';
     if (curMedia && curMedia.f) {
-      const mediaUrl = window.resolveCourseMediaUrlV24(curMedia.f);
-      const fallbackHtml = `
-        <div id="course-media-fallback" class="hidden rounded-2xl p-5 bg-[var(--content)] border border-[var(--border)] text-center space-y-2.5">
+      const playSpec = resolveCoursePlaySpecV25(curMedia);
+      const mediaUrl = playSpec.src || window.resolveCourseMediaUrlV24(curMedia.f);
+      const videoSpec = curMedia.k === 'v' ? classifyVideoSourceV24(mediaUrl) : null;
+      const fallbackHtml = isAdmUser()
+        ? `
+        <div id="course-media-fallback" class="hidden rounded-2xl p-5 bg-[var(--content)] border border-[var(--border)] text-center space-y-3">
           <div class="text-2xl">📦</div>
-          <div class="font-black text-sm text-[var(--color-text-primary)]">Nội dung đang chờ tải lên máy chủ riêng</div>
-          <p class="text-xs text-[var(--color-text-secondary)] leading-relaxed">Để bảo mật tuyệt đối và không lộ tài khoản cá nhân, video/audio được phát trực tiếp từ kho media trung lập (<code id="course-media-fallback-path" class="font-mono text-[11px]">${esc(curMedia.f)}</code>).</p>
-          ${isAdmUser() ? `<button type="button" onclick="configureCourseMediaBaseV24()" class="min-h-[40px] px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-extrabold cursor-pointer">⚙️ Cấu hình CDN/R2 cho Admin</button>` : ''}
+          <div class="font-black text-sm text-[var(--color-text-primary)]">Chưa tìm thấy file video cho bài học này</div>
+          <p class="text-xs text-[var(--color-text-secondary)] leading-relaxed max-w-xl mx-auto">
+            Đường dẫn mặc định: <code id="course-media-fallback-path" class="font-mono text-[11px] break-all">courses_media/${esc(curMedia.f)}</code>
+            <button type="button" onclick="copyCourseMediaPathV24(${jsArg(curMedia.f)})" class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--color-text-primary)] text-[11px] font-bold cursor-pointer hover:border-teal-500">📋 Copy tên file</button>
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button type="button" onclick="setSingleCourseMediaOverrideV24(${jsArg(curMedia.f)},${jsArg(curMedia.t)})" class="min-h-[40px] px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold cursor-pointer">🔗 Gắn link video bài này</button>
+            <button type="button" onclick="configureCourseMediaBaseV24()" class="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--card)] text-[var(--color-text-primary)] border border-[var(--border)] hover:border-teal-500 text-xs font-extrabold cursor-pointer">⚙️ Cấu hình kho CDN/R2 chung</button>
+            <button type="button" onclick="previewLocalCourseVideoV24(${jsArg(curMedia.f)})" class="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--card)] text-[var(--color-text-primary)] border border-[var(--border)] hover:border-teal-500 text-xs font-extrabold cursor-pointer">📂 Mở thử file MP4 từ máy</button>
+          </div>
+          <p class="text-[11px] text-[var(--color-text-secondary)]">Gắn link hoặc đặt kho CDN/R2 sẽ tự động đồng bộ tới mọi thiết bị học viên (hỗ trợ MP4/R2, YouTube Unlisted, Vimeo).</p>
+        </div>`
+        : `
+        <div id="course-media-fallback" class="hidden rounded-2xl p-5 bg-[var(--content)] border border-[var(--border)] text-center space-y-2">
+          <div class="text-2xl">🎬</div>
+          <div class="font-black text-sm text-[var(--color-text-primary)]">Video bài giảng đang được đồng bộ lên máy chủ</div>
+          <p class="text-xs text-[var(--color-text-secondary)] leading-relaxed max-w-md mx-auto">Bạn có thể làm Bài Tập Tự Luyện bên dưới để ghi nhận tiến độ ngay!</p>
         </div>`;
 
       const switcherHtml = allLessonMedia.length > 1 ? `
@@ -543,7 +801,9 @@
           `).join('')}
         </div>` : '';
 
-      if (curMedia.k === 'a') {
+      if (playSpec.mode === 'shielded_drive') {
+        mediaStageHtml = `${renderShieldedDriveStageHtml(curMedia, playSpec.src)}${switcherHtml}`;
+      } else if (curMedia.k === 'a') {
         mediaStageHtml = `
           <div class="space-y-3 min-w-0">
             <div class="rounded-2xl p-4 bg-[var(--content)] border border-[var(--border)] space-y-3">
@@ -576,16 +836,39 @@
             ${fallbackHtml}
             ${switcherHtml}
           </div>`;
-      } else {
+      } else if (playSpec.mode === 'iframe' || (videoSpec && videoSpec.kind === 'iframe')) {
+        const iframeSrc = playSpec.mode === 'iframe' ? playSpec.src : videoSpec.src;
         mediaStageHtml = `
           <div class="space-y-3 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div id="course-media-title" class="font-extrabold text-sm text-[var(--color-text-primary)] truncate min-w-0 flex-1">🎬 ${esc(curMedia.t)}</div>
-              ${isAdmUser() ? `<button type="button" onclick="configureCourseMediaBaseV24()" class="min-h-[34px] px-2.5 py-1 rounded-xl bg-[var(--content)] text-[var(--color-text-secondary)] border border-[var(--border)] text-[11px] font-bold cursor-pointer shrink-0">⚙️ CDN</button>` : ''}
+              ${isAdmUser() ? `
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="setSingleCourseMediaOverrideV24(${jsArg(curMedia.f)},${jsArg(curMedia.t)})" class="min-h-[34px] px-2.5 py-1 rounded-xl bg-[var(--content)] text-[var(--color-text-primary)] border border-[var(--border)] text-[11px] font-bold cursor-pointer hover:border-teal-500">🔗 Gắn link</button>
+                  <button type="button" onclick="configureCourseMediaBaseV24()" class="min-h-[34px] px-2.5 py-1 rounded-xl bg-[var(--content)] text-[var(--color-text-secondary)] border border-[var(--border)] text-[11px] font-bold cursor-pointer hover:border-teal-500">⚙️ CDN</button>
+                </div>` : ''}
+            </div>
+            <div id="course-video-wrap" class="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-[var(--border)]">
+              <iframe id="course-video-iframe" src="${esc(iframeSrc)}" title="${esc(curMedia.t)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="no-referrer" class="w-full h-full border-0 bg-black"></iframe>
+            </div>
+            ${fallbackHtml}
+            ${switcherHtml}
+          </div>`;
+      } else {
+        const videoSrc = (videoSpec && videoSpec.src) ? videoSpec.src : mediaUrl;
+        mediaStageHtml = `
+          <div class="space-y-3 min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="course-media-title" class="font-extrabold text-sm text-[var(--color-text-primary)] truncate min-w-0 flex-1">🎬 ${esc(curMedia.t)}</div>
+              ${isAdmUser() ? `
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="setSingleCourseMediaOverrideV24(${jsArg(curMedia.f)},${jsArg(curMedia.t)})" class="min-h-[34px] px-2.5 py-1 rounded-xl bg-[var(--content)] text-[var(--color-text-primary)] border border-[var(--border)] text-[11px] font-bold cursor-pointer hover:border-teal-500">🔗 Gắn link</button>
+                  <button type="button" onclick="configureCourseMediaBaseV24()" class="min-h-[34px] px-2.5 py-1 rounded-xl bg-[var(--content)] text-[var(--color-text-secondary)] border border-[var(--border)] text-[11px] font-bold cursor-pointer hover:border-teal-500">⚙️ CDN</button>
+                </div>` : ''}
             </div>
             <div id="course-video-wrap" class="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-[var(--border)]">
               <video id="course-video-player" controls controlsList="nodownload" playsinline preload="metadata" onloadedmetadata="this.playbackRate=${uiState.playbackRate}" onerror="onCourseMediaErrorV24(${jsArg(curMedia.f)})" class="w-full h-full object-contain bg-black">
-                <source src="${esc(mediaUrl)}" type="video/mp4" onerror="onCourseMediaErrorV24(${jsArg(curMedia.f)})" />
+                <source src="${esc(videoSrc)}" type="video/mp4" onerror="onCourseMediaErrorV24(${jsArg(curMedia.f)})" />
               </video>
             </div>
             ${fallbackHtml}

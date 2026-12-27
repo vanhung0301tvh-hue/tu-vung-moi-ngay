@@ -871,9 +871,9 @@ function renderReadingV13(v) {
         </div>
 
         <!-- Khung AI Tạo Bài Đọc Nhanh -->
-        <form onsubmit="generateAiReadingPassage(event)" class="travel-card p-4 flex flex-wrap gap-2 items-center text-xs border border-orange-300 bg-orange-50/30">
-          <span class="font-extrabold text-orange-800">✨ AI Gemini Hydrogen Tạo Đề Đọc Mới:</span>
-          <input id="ai-rd-topic" required placeholder="Nhập chủ đề bất kỳ (VD: Space Tourism, Electric Cars, Ocean Plastic)..." class="flex-1 min-w-52 px-3.5 py-2 rounded-xl bg-white border border-[var(--border)]" />
+        <form onsubmit="generateAiReadingPassage(event)" class="travel-card p-4 flex flex-wrap gap-2 items-center text-xs border border-amber-200 bg-amber-50">
+          <span class="font-extrabold text-amber-800">✨ AI Gemini Hydrogen Tạo Đề Đọc Mới:</span>
+          <input id="ai-rd-topic" required placeholder="Nhập chủ đề bất kỳ (VD: Space Tourism, Electric Cars, Ocean Plastic)..." class="flex-1 min-w-52 px-3.5 py-2 rounded-xl bg-white border border-[var(--border)] text-base sm:text-xs" />
           <select id="ai-rd-lvl" class="px-3 py-2 rounded-xl bg-white border border-[var(--border)] font-bold">
             <option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option>
             <option value="B2" selected>B2</option><option value="C1">C1</option><option value="C2">C2</option>
@@ -929,7 +929,7 @@ function renderReadingV13(v) {
           <input id="rd-mode-search" type="text" value="${escapeHtml(state.readingQuery)}"
             oninput="state.readingQuery=this.value;state.readingPage=1;render()"
             placeholder="${mode === 'article' ? 'Tìm bài báo...' : mode === 'toeic' ? 'Tìm đề TOEIC...' : 'Tìm đề đọc...'}"
-            class="px-4 py-2 rounded-xl bg-white border border-[var(--border)] text-xs w-64 focus:outline-none focus:border-teal-500" />
+            class="px-4 py-2 rounded-xl bg-white border border-[var(--border)] text-base sm:text-xs w-full sm:w-64 focus:outline-none focus:border-teal-500" />
         </div>
 
         <!-- Bộ lọc Chủ đề & Trình độ cho Đọc báo song ngữ / Đọc hiểu A1-A2 (Y hệt Ảnh chụp 2!) -->
@@ -949,12 +949,12 @@ function renderReadingV13(v) {
           </div>
         ` : ''}
 
-        <!-- Bộ lọc Bộ Đề (Collections) cho TOEIC / IELTS / THPT (Y hệt Ảnh chụp 6, 7, 8, 9!) -->
+        <!-- Bộ lọc Bộ Đề (Collections) cho TOEIC / IELTS / THPT -->
         ${collections.length ? `
-          <div class="flex flex-wrap gap-1.5 text-xs">
-            <button onclick="state.rdCollectionFilter='ALL';state.readingPage=1;render()" class="px-3.5 py-2 rounded-full font-extrabold cursor-pointer ${(!state.rdCollectionFilter || state.rdCollectionFilter==='ALL') ? 'bg-emerald-500 text-white shadow-sm' : 'bg-white border border-[var(--border)] text-slate-700'}">Tất cả (${rawList.length})</button>
+          <div class="flex flex-nowrap sm:flex-wrap gap-1.5 text-xs overflow-x-auto tamn-no-scrollbar pb-1">
+            <button onclick="state.rdCollectionFilter='ALL';state.readingPage=1;render()" class="shrink-0 whitespace-nowrap min-h-[40px] px-3.5 py-2 rounded-full font-extrabold cursor-pointer ${(!state.rdCollectionFilter || state.rdCollectionFilter==='ALL') ? 'bg-emerald-500 text-white shadow-sm' : 'bg-white border border-[var(--border)] text-slate-700'}">Tất cả (${rawList.length})</button>
             ${collections.map(col => `
-              <button onclick="state.rdCollectionFilter='${col.replace(/'/g, "\\'")}';state.readingPage=1;render()" class="px-3.5 py-2 rounded-full font-bold cursor-pointer ${state.rdCollectionFilter===col ? 'bg-emerald-500 text-white shadow-sm' : 'bg-white border border-[var(--border)] text-slate-700 hover:border-emerald-400'}">${escapeHtml(col)}</button>`).join('')}
+              <button onclick="state.rdCollectionFilter='${col.replace(/'/g, "\\'")}';state.readingPage=1;render()" class="shrink-0 whitespace-nowrap min-h-[40px] px-3.5 py-2 rounded-full font-bold cursor-pointer ${state.rdCollectionFilter===col ? 'bg-emerald-500 text-white shadow-sm' : 'bg-white border border-[var(--border)] text-slate-700 hover:border-emerald-400'}">${escapeHtml(col)}</button>`).join('')}
           </div>
         ` : ''}
 
@@ -980,19 +980,19 @@ function renderReadingV13(v) {
             }).join('')}
           </div>
         ` : mode === 'thpt' ? `
-          <!-- Lưới 5 cột thẻ xanh nhạt THPT Quốc Gia (Y hệt Ảnh chụp 3!) -->
+          <!-- Lưới 5 cột thẻ THPT Quốc Gia (Astryx Light/Dark) -->
           <div class="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
             ${pageItems.map(it => {
               const isDone = Boolean(doneMap[it.id]);
               return `
                 <div onclick="launchReadingItem('${it.id}','step','all',50)"
-                  class="rounded-2xl p-4 cursor-pointer border transition hover:-translate-y-1 hover:shadow-lg flex flex-col justify-between min-h-[175px] relative overflow-hidden ${isDone ? 'bg-emerald-50 border-emerald-500' : 'bg-[#e6efe9] border-[#c5d8cc] hover:border-emerald-600'}">
+                  class="rounded-2xl p-4 cursor-pointer border transition hover:-translate-y-1 hover:shadow-lg flex flex-col justify-between min-h-[175px] relative overflow-hidden ${isDone ? 'bg-emerald-50 border-emerald-500' : 'bg-[var(--card)] border-[var(--border)] hover:border-emerald-500'}">
                   <div class="flex justify-between items-center">
                     <span class="px-2.5 py-0.5 rounded-md bg-[#2f6f4e] text-white text-[10px] font-black">THPT</span>
                     <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${isDone ? 'bg-emerald-600 text-white' : 'bg-slate-400/35 text-white'}">✓</span>
                   </div>
-                  <div class="my-3 font-extrabold text-xs sm:text-[13px] text-slate-800 line-clamp-3 leading-snug">${escapeHtml(it.title)}</div>
-                  <div><span class="px-2.5 py-1 rounded-full bg-white/80 border border-slate-300/70 text-[10px] font-bold text-slate-600">${it.qCount} câu hỏi</span></div>
+                  <div class="my-3 font-extrabold text-xs sm:text-[13px] text-[var(--color-text-primary)] line-clamp-3 leading-snug">${escapeHtml(it.title)}</div>
+                  <div><span class="px-2.5 py-1 rounded-full bg-[var(--content)] border border-[var(--border)] text-[10px] font-bold text-[var(--color-text-secondary)]">${it.qCount} câu hỏi</span></div>
                 </div>`;
             }).join('')}
           </div>
@@ -1215,7 +1215,7 @@ function renderReadingV13(v) {
             ${(rd.paragraphs || []).map(p => `
               <div class="space-y-1.5">
                 <div class="${p.isHeading ? 'font-extrabold text-teal-800 pt-2' : ''}">${renderHighlightedReadingText(p.en || '', rd.id)}</div>
-                ${(state.readingMode === 'bilingual' || state.readingGraded) && p.vi ? `<div class="text-xs text-teal-900 bg-teal-50/75 p-2.5 rounded-xl border border-teal-100">${escapeHtml(p.vi)}</div>` : ''}
+                ${(state.readingMode === 'bilingual' || state.readingGraded) && p.vi ? `<div class="text-xs text-teal-900 bg-teal-50 p-2.5 rounded-xl border border-teal-100">${escapeHtml(p.vi)}</div>` : ''}
               </div>`).join('')}
           </div>
         </div>
@@ -1233,7 +1233,7 @@ function renderReadingV13(v) {
 
             return `
               ${qu.groupInst ? `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-semibold leading-relaxed">${escapeHtml(qu.groupInst)}</div>` : ''}
-              <div id="rd-q-card-${i}" class="p-4 rounded-2xl border ${flagged ? 'border-amber-400 bg-amber-50/20' : 'border-slate-200 bg-white'} space-y-3 shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
+              <div id="rd-q-card-${i}" class="p-4 rounded-2xl border ${flagged ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white'} space-y-3 shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
                 <div class="flex justify-between items-start gap-2">
                   <div class="font-extrabold text-sm text-slate-900 leading-snug">${escapeHtml(qu.q)}</div>
                   <button type="button" onclick="state.readingFlaggedQs['${key}']=!state.readingFlaggedQs['${key}'];render()"
@@ -1283,7 +1283,7 @@ function renderReadingV13(v) {
                 `}
 
                 ${instantShow && qu.explain ? `
-                  <div class="p-3 rounded-xl bg-teal-50/80 border border-teal-200 text-teal-950 leading-relaxed">
+                  <div class="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-950 leading-relaxed">
                     💡 <strong>Giải thích:</strong> ${escapeHtml(qu.explain)}
                   </div>` : ''}
               </div>`;

@@ -408,22 +408,28 @@
 
 /* shortcut: unlayered legacy Tailwind v3 dark bridge until M2-M5 migrate off hardcoded light utility classes, remove after M5 */
 html[data-theme="dark"] .bg-white:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: var(--color-background-card); }
+html[data-theme="dark"] :is(.bg-white\/80, .bg-white\/90):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: var(--color-background-card); }
 html[data-theme="dark"] .bg-slate-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: var(--color-background-surface); }
 html[data-theme="dark"] .bg-slate-100:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: var(--color-background-muted); }
 html[data-theme="dark"] .bg-slate-200:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #24344D; }
 html[data-theme="dark"] .bg-teal-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #113240; }
 html[data-theme="dark"] .bg-sky-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #102C46; }
+html[data-theme="dark"] .bg-blue-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #102C46; }
 html[data-theme="dark"] .bg-emerald-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #0F332B; }
 html[data-theme="dark"] .bg-amber-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #332712; }
+html[data-theme="dark"] .bg-orange-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #332214; }
+html[data-theme="dark"] .bg-red-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #381820; }
+html[data-theme="dark"] .bg-pink-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #381826; }
 html[data-theme="dark"] .bg-rose-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #381826; }
+html[data-theme="dark"] .bg-gradient-to-br:is(.from-amber-50, .from-emerald-50, .from-pink-50, .from-sky-50, .from-red-50):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-image: none; background-color: var(--color-background-card); border-color: var(--color-border); }
 
 html[data-theme="dark"] :is(.text-slate-900, .text-slate-800, .text-slate-700):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: var(--color-text-primary); }
 html[data-theme="dark"] :is(.text-slate-600, .text-slate-500):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: var(--color-text-secondary); }
-html[data-theme="dark"] :is(.text-teal-700, .text-teal-800, .text-teal-900):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #5EEAD4; }
+html[data-theme="dark"] :is(.text-teal-700, .text-teal-800, .text-teal-900, .text-teal-950):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #5EEAD4; }
 html[data-theme="dark"] :is(.text-sky-700, .text-sky-800, .text-sky-900):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #7DD3FC; }
-html[data-theme="dark"] :is(.text-emerald-700, .text-emerald-800):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #6EE7B7; }
-html[data-theme="dark"] :is(.text-amber-700, .text-amber-800):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #FCD34D; }
-html[data-theme="dark"] :is(.text-rose-700, .text-rose-800):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #FDA4AF; }
+html[data-theme="dark"] :is(.text-emerald-700, .text-emerald-800, .text-emerald-900, .text-emerald-950):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #6EE7B7; }
+html[data-theme="dark"] :is(.text-amber-700, .text-amber-800, .text-amber-900, .text-orange-700, .text-orange-800):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #FCD34D; }
+html[data-theme="dark"] :is(.text-rose-700, .text-rose-800, .text-rose-900):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #FDA4AF; }
 
 html[data-theme="dark"] :is(.border-slate-100, .border-slate-200):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { border-color: var(--color-border); }
 html[data-theme="dark"] .border-slate-300:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { border-color: var(--color-border-control); }
@@ -438,22 +444,28 @@ html[data-theme="dark"] .hover\:bg-teal-50:hover:not([data-astryx-media="light"]
 
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) .bg-white:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: var(--color-background-card); }
+  html:not([data-theme]) :is(.bg-white\/80, .bg-white\/90):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: var(--color-background-card); }
   html:not([data-theme]) .bg-slate-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: var(--color-background-surface); }
   html:not([data-theme]) .bg-slate-100:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: var(--color-background-muted); }
   html:not([data-theme]) .bg-slate-200:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #24344D; }
   html:not([data-theme]) .bg-teal-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #113240; }
   html:not([data-theme]) .bg-sky-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #102C46; }
+  html:not([data-theme]) .bg-blue-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #102C46; }
   html:not([data-theme]) .bg-emerald-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #0F332B; }
   html:not([data-theme]) .bg-amber-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #332712; }
+  html:not([data-theme]) .bg-orange-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #332214; }
+  html:not([data-theme]) .bg-red-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #381820; }
+  html:not([data-theme]) .bg-pink-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #381826; }
   html:not([data-theme]) .bg-rose-50:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-color: #381826; }
+  html:not([data-theme]) .bg-gradient-to-br:is(.from-amber-50, .from-emerald-50, .from-pink-50, .from-sky-50, .from-red-50):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { background-image: none; background-color: var(--color-background-card); border-color: var(--color-border); }
 
   html:not([data-theme]) :is(.text-slate-900, .text-slate-800, .text-slate-700):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: var(--color-text-primary); }
   html:not([data-theme]) :is(.text-slate-600, .text-slate-500):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: var(--color-text-secondary); }
-  html:not([data-theme]) :is(.text-teal-700, .text-teal-800, .text-teal-900):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #5EEAD4; }
+  html:not([data-theme]) :is(.text-teal-700, .text-teal-800, .text-teal-900, .text-teal-950):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #5EEAD4; }
   html:not([data-theme]) :is(.text-sky-700, .text-sky-800, .text-sky-900):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #7DD3FC; }
-  html:not([data-theme]) :is(.text-emerald-700, .text-emerald-800):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #6EE7B7; }
-  html:not([data-theme]) :is(.text-amber-700, .text-amber-800):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #FCD34D; }
-  html:not([data-theme]) :is(.text-rose-700, .text-rose-800):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #FDA4AF; }
+  html:not([data-theme]) :is(.text-emerald-700, .text-emerald-800, .text-emerald-900, .text-emerald-950):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #6EE7B7; }
+  html:not([data-theme]) :is(.text-amber-700, .text-amber-800, .text-amber-900, .text-orange-700, .text-orange-800):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #FCD34D; }
+  html:not([data-theme]) :is(.text-rose-700, .text-rose-800, .text-rose-900):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { color: #FDA4AF; }
 
   html:not([data-theme]) :is(.border-slate-100, .border-slate-200):not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { border-color: var(--color-border); }
   html:not([data-theme]) .border-slate-300:not([data-astryx-media="light"]):not([data-astryx-media="light"] *) { border-color: var(--color-border-control); }
