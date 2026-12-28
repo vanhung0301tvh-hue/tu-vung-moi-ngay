@@ -243,7 +243,7 @@
       durationSeconds: 1320,
       introSkipSec: 42,
       poster: 'https://img.vsmov.com/friends-poster.jpg',
-      embed: 'https://v9.streamvsmov.com/video/28194fae-bd35-45d8-a7fe-13e02bc0c86d',
+      embed: '',
       m3u8: 'https://s1.phim1280.tv/20231229/zx2qLYOu/index.m3u8',
       lines: [
         { t: '00:42', en: 'Welcome to the real world! It sucks, and you are gonna love it.', vi: 'Chào mừng đến với thế giới thực! Hơi khắc nghiệt nhưng cậu sẽ thích thôi.', ipa: '/ˈwelkəm tə ðə riːəl wɜːrld/' },
@@ -615,57 +615,128 @@
       : [...KHOPHIM_CURATED_16_V23];
   }
 
-  async function fetchEpisodesAndStreams(movieId, slug) {
+  function hasPlayableStreamUrl(row) {
+    if (!row || typeof row !== 'object') return false;
+    return Boolean(
+      sanitizeExternalMediaUrl(row.stream_url || row.link_m3u8 || '') ||
+      sanitizeExternalMediaUrl(row.embed_url || row.link_embed || '')
+    );
+  }
+
+  function normalizeTitleKey(s) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  async function fetchPhimApiBySlug(targetSlug) {
+    const s = String(targetSlug || '').trim();
+    if (!s) return [];
+    const out = [];
+    try {
+      const r = await fetch(`${PHIMAPI_BASE}/phim/${encodeURIComponent(s)}`);
+      if (!r.ok) return out;
+      const data = await r.json();
+      if (data && data.status === false) return out;
+      const packs = Array.isArray(data && data.episodes) ? data.episodes : [];
+      for (const pack of packs) {
+        const sName = pack.server_name || 'Vietsub';
+        const serverData = Array.isArray(pack.server_data) ? pack.server_data : [];
+        serverData.forEach((ep, i) => {
+          const row = {
+            episode_number: i + 1,
+            episode_name: ep.name || `Tập ${i + 1}`,
+            episode_slug: ep.slug || `tap-0${i + 1}`,
+            server_name: sName,
+            link_m3u8: ep.link_m3u8 || '',
+            link_embed: ep.link_embed || '',
+            audio_type: /thuyet|long/i.test(sName) ? 'thuyetminh' : 'vietsub'
+          };
+          if (hasPlayableStreamUrl(row)) out.push(row);
+        });
+      }
+    } catch {}
+    return out;
+  }
+
+  async function searchBestPhimApiSlug(titleEn, fallbackSlug, year) {
+    const kw = String(titleEn || fallbackSlug || '').trim();
+    if (!kw) return '';
+    const targetTitle = normalizeTitleKey(titleEn || fallbackSlug);
+    const targetYear = Number(year) || 0;
+    try {
+      const r = await fetch(`${PHIMAPI_BASE}/v1/api/tim-kiem?keyword=${encodeURIComponent(kw)}&limit=10`);
+      if (!r.ok) return '';
+      const payload = await r.json();
+      const items = (payload && payload.data && Array.isArray(payload.data.items)) ? payload.data.items : [];
+      let bestSlug = '';
+      let bestScore = -1;
+      for (const it of items) {
+        if (!it || !it.slug) continue;
+        const orig = normalizeTitleKey(it.origin_name);
+        const name = normalizeTitleKey(it.name);
+        const itYear = Number(it.year) || 0;
+        let score = 0;
+        if (targetTitle && orig === targetTitle) score += 100;
+        else if (targetTitle && name === targetTitle) score += 90;
+        else if (targetTitle && (orig.startsWith(targetTitle + ' ') || name.startsWith(targetTitle + ' '))) score += 45;
+        else if (targetTitle && (orig.includes(targetTitle) || name.includes(targetTitle))) score += 20;
+        if (score < 45) continue; // bắt buộc khớp sát tên phim, tránh phát nhầm phim khác
+        if (targetYear && itYear === targetYear) score += 50;
+        else if (targetYear && itYear && Math.abs(itYear - targetYear) === 1) score += 20;
+        else if (targetYear && itYear && Math.abs(itYear - targetYear) >= 3) score -= 25;
+        if (score > bestScore) {
+          bestScore = score;
+          bestSlug = String(it.slug);
+        }
+      }
+      return bestScore >= 45 ? bestSlug : '';
+    } catch {
+      return '';
+    }
+  }
+
+  async function fetchEpisodesAndStreams(movieId, slug, titleEn = '', year = 0) {
     const mid = String(movieId || '').trim();
     const s = String(slug || '').trim();
     let collected = [];
 
-    // 1. Query song song movie_episodes & streams từ PostgREST
-    try {
-      const [epResp, stResp] = await Promise.all([
-        fetch(`${SUPABASE_URL}/movie_episodes?movie_id=eq.${encodeURIComponent(mid)}&order=episode_number.asc`, { headers: sbHeaders() }).catch(() => null),
-        fetch(`${SUPABASE_URL}/streams?movie_id=eq.${encodeURIComponent(mid)}&order=playback_score.desc`, { headers: sbHeaders() }).catch(() => null)
-      ]);
-      if (epResp && epResp.ok) {
-        const epRows = await epResp.json();
-        if (Array.isArray(epRows)) collected = collected.concat(epRows);
-      }
-      if (stResp && stResp.ok) {
-        const stRows = await stResp.json();
-        if (Array.isArray(stRows)) collected = collected.concat(stRows);
-      }
-    } catch {}
+    // 1. Ưu tiên stream có sẵn hợp lệ trong catalog cục bộ của đúng phim (tức thì, không nhầm phim)
+    const extraCatalog = Array.isArray(window.TAMN_MOVIE_SCENES_V14) ? window.TAMN_MOVIE_SCENES_V14 : [];
+    const exactLocal = [...KHOPHIM_CURATED_16_V23, ...extraCatalog].find(m =>
+      m && (m.id === mid || m.movieUuid === mid || m.khophimSlug === s || m.slug === s)
+    );
+    if (exactLocal && Array.isArray(exactLocal.episodes)) {
+      collected = collected.concat(exactLocal.episodes.filter(hasPlayableStreamUrl));
+    }
 
-    // 2. Fallback phimapi.com nếu PostgREST chưa trả stream
-    if (!collected.length && s) {
+    // 2. Query song song movie_episodes & streams từ PostgREST (chỉ giữ link phát hợp lệ!)
+    if (!collected.length && mid) {
       try {
-        const r = await fetch(`${PHIMAPI_BASE}/phim/${encodeURIComponent(s)}`);
-        if (r.ok) {
-          const data = await r.json();
-          const packs = Array.isArray(data.episodes) ? data.episodes : [];
-          for (const pack of packs) {
-            const sName = pack.server_name || 'Vietsub';
-            const serverData = Array.isArray(pack.server_data) ? pack.server_data : [];
-            serverData.forEach((ep, i) => {
-              collected.push({
-                episode_number: i + 1,
-                episode_name: ep.name || `Tập ${i + 1}`,
-                episode_slug: ep.slug || `tap-0${i + 1}`,
-                server_name: sName,
-                link_m3u8: ep.link_m3u8 || '',
-                link_embed: ep.link_embed || '',
-                audio_type: /thuyet|long/i.test(sName) ? 'thuyetminh' : 'vietsub'
-              });
-            });
-          }
+        const [epResp, stResp] = await Promise.all([
+          fetch(`${SUPABASE_URL}/movie_episodes?movie_id=eq.${encodeURIComponent(mid)}&order=episode_number.asc`, { headers: sbHeaders() }).catch(() => null),
+          fetch(`${SUPABASE_URL}/streams?movie_id=eq.${encodeURIComponent(mid)}&order=playback_score.desc`, { headers: sbHeaders() }).catch(() => null)
+        ]);
+        if (epResp && epResp.ok) {
+          const epRows = await epResp.json();
+          if (Array.isArray(epRows)) collected = collected.concat(epRows.filter(hasPlayableStreamUrl));
+        }
+        if (stResp && stResp.ok) {
+          const stRows = await stResp.json();
+          if (Array.isArray(stRows)) collected = collected.concat(stRows.filter(hasPlayableStreamUrl));
         }
       } catch {}
     }
 
-    // 3. Offline curated fallback
-    const curated = KHOPHIM_CURATED_16_V23.find(m => m.id === mid || m.movieUuid === mid || m.khophimSlug === s || m.slug === s);
-    if (!collected.length && curated && Array.isArray(curated.episodes)) {
-      collected = curated.episodes;
+    // 3. Fallback phimapi.com theo slug gốc -> nếu 404/status:false thì tìm đúng theo tên tiếng Anh + năm
+    if (!collected.length && s) {
+      collected = await fetchPhimApiBySlug(s);
+    }
+    if (!collected.length) {
+      const refTitle = titleEn || (exactLocal && (exactLocal.title_en || exactLocal.origin_name)) || '';
+      const refYear = year || (exactLocal && exactLocal.year) || 0;
+      const matchedSlug = await searchBestPhimApiSlug(refTitle, s, refYear);
+      if (matchedSlug) {
+        collected = await fetchPhimApiBySlug(matchedSlug);
+      }
     }
 
     const rankedAll = rankServers(collected);
@@ -732,8 +803,41 @@
     });
   }
 
+  const VIDEO_SUB_OVERLAY_KEY = 'tamn_ls_sub_overlay_v25';
+
+  function isVideoSubOverlayEnabled() {
+    try { return localStorage.getItem(VIDEO_SUB_OVERLAY_KEY) === '1'; } catch { return false; }
+  }
+
+  function stripLeadingBracketTag(text) {
+    return String(text || '').replace(/^\s*\[[^\]]{1,60}\]\s*/, '').trim();
+  }
+
+  function syncSubOverlayToggleBtn() {
+    const btn = document.getElementById('kp23-sub-overlay-btn');
+    if (!btn) return;
+    const on = isVideoSubOverlayEnabled();
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? '💬 Chữ nổi: Bật' : '💬 Chữ nổi: Tắt';
+    btn.className = `px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${on ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-800 border-slate-300'}`;
+  }
+
+  function toggleVideoSubOverlayV25() {
+    const next = !isVideoSubOverlayEnabled();
+    try { localStorage.setItem(VIDEO_SUB_OVERLAY_KEY, next ? '1' : '0'); } catch {}
+    syncSubOverlayToggleBtn();
+    const sess = state.khophimSession;
+    if (sess) sess.lastActiveCueIdx = -1;
+    updateLiveSubtitleOverlayV23((sess && (sess.iframeClockSec || sess.segStart)) || 0);
+    if (typeof notify === 'function') {
+      notify(next ? '💬 Đã bật thanh phụ đề bên dưới khung phim.' : '🙈 Đã tắt thanh phụ đề nổi.');
+    }
+    return next;
+  }
+
+  // Không bao giờ chèn hộp chữ đè lên mặt video hay nút play/tua!
   function buildSubOverlayHtml() {
-    return `<div id="ls-live-sub-overlay" class="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-1 text-center transition-opacity"></div>`;
+    return '';
   }
 
   function updateLiveSubtitleOverlayV23(currentSec) {
@@ -750,8 +854,17 @@
       clockEl.textContent = `${fmtCueClock(currentSec)} / ${fmtCueClock(segEnd)}`;
     }
 
-    const overlay = document.getElementById('ls-live-sub-overlay');
-    if (!overlay || !vid || !Array.isArray(vid.lines) || !vid.lines.length) return;
+    // Dọn nếu có overlay cũ bên trong khung video
+    const legacyOverlay = document.getElementById('ls-live-sub-overlay');
+    if (legacyOverlay) legacyOverlay.innerHTML = '';
+
+    const bar = document.getElementById('ls-live-sub-bar');
+    if (!bar) return;
+    if (!isVideoSubOverlayEnabled() || !vid || !Array.isArray(vid.lines) || !vid.lines.length) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
 
     const timed = ensureCueTimings(vid.lines, segStart, segEnd);
     let activeIdx = timed.findIndex(c => t >= c.s && t <= c.e);
@@ -762,27 +875,28 @@
     }
     if (activeIdx === -1) activeIdx = 0;
     const cue = timed[activeIdx];
-    if (!cue || !cue.en) {
-      overlay.innerHTML = '';
+    const cleanEn = stripLeadingBracketTag(cue && cue.en);
+    if (!cue || !cleanEn) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
       return;
     }
 
-    if (sess && sess.lastActiveCueIdx === activeIdx && overlay.dataset.cueText === cue.en && overlay.dataset.cueVi === (cue.vi || '')) {
+    if (sess && sess.lastActiveCueIdx === activeIdx && bar.dataset.cueText === cleanEn && bar.dataset.cueVi === (cue.vi || '') && !bar.classList.contains('hidden')) {
       return;
     }
     if (sess) sess.lastActiveCueIdx = activeIdx;
-    overlay.dataset.cueText = cue.en;
-    overlay.dataset.cueVi = cue.vi || '';
+    bar.dataset.cueText = cleanEn;
+    bar.dataset.cueVi = cue.vi || '';
 
     const showIpa = Boolean(state.listeningShowIpa && cue.ipa);
     const showVi = Boolean(state.listeningShowVi !== false && cue.vi);
     const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || '').replace(/[<>&"]/g, ''));
-    overlay.innerHTML = `
-      <div class="max-w-xl px-3.5 py-2 rounded-xl bg-slate-950/85 text-white shadow-lg border border-white/15 backdrop-blur-xs">
-        <div class="text-xs sm:text-sm font-extrabold leading-snug">${esc(cue.en)}</div>
-        ${showIpa ? `<div class="text-[10px] font-mono text-sky-300 mt-0.5">${esc(cue.ipa)}</div>` : ''}
-        ${showVi ? `<div class="text-[11px] font-semibold text-amber-200 mt-0.5">${esc(cue.vi)}</div>` : ''}
-      </div>`;
+    bar.classList.remove('hidden');
+    bar.innerHTML = `
+      <div class="text-xs sm:text-sm font-extrabold leading-snug text-slate-900">${esc(cleanEn)}</div>
+      ${showIpa ? `<div class="text-[11px] font-mono text-sky-700 mt-0.5">${esc(cue.ipa)}</div>` : ''}
+      ${showVi ? `<div class="text-[11px] font-semibold text-amber-700 mt-0.5">${esc(cue.vi)}</div>` : ''}`;
   }
 
   async function autoTranslateCuesViV23(cues) {
@@ -965,13 +1079,24 @@
     if (rawEmbed) return rawEmbed;
     const rawM3u8 = sanitizeExternalMediaUrl(srv && (srv.stream_url || srv.link_m3u8));
     if (rawM3u8) return `https://player.phimapi.com/player/?url=${encodeURIComponent(rawM3u8)}`;
-    return 'https://v9.streamvsmov.com/video/28194fae-bd35-45d8-a7fe-13e02bc0c86d';
+    return '';
   }
 
   function renderIframeFallbackInto(slot, srv) {
     destroyHlsInstanceOnly();
     const safeSrc = buildSafeIframeSrc(srv);
-    slot.innerHTML = `<div class="relative w-full h-full"><iframe id="ls-khophim-iframe" src="${safeSrc}" class="w-full h-full border-0 rounded-2xl" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>${buildSubOverlayHtml()}</div>`;
+    if (!safeSrc) {
+      const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || '').replace(/[<>&"']/g, ''));
+      const curId = esc((typeof state !== 'undefined' && state.listeningId) || '');
+      slot.innerHTML = `<div class="w-full h-full min-h-[220px] rounded-2xl bg-slate-950 text-white flex flex-col items-center justify-center gap-3 p-6 text-center border border-white/10">
+        <div class="text-3xl">🎬</div>
+        <div class="text-sm font-black">Không tìm thấy nguồn phát hợp lệ cho phim này</div>
+        <div class="text-xs text-slate-300 max-w-sm">Hệ thống đã chặn phát nhầm sang phim khác. Hãy bấm tải lại hoặc chọn phim khác trong danh sách.</div>
+        <button type="button" onclick="if(window.openKhophimMovieLesson)window.openKhophimMovieLesson('${curId}')" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold cursor-pointer">🔄 Tải lại nguồn phim</button>
+      </div>`;
+      return;
+    }
+    slot.innerHTML = `<div class="relative w-full h-full"><iframe id="ls-khophim-iframe" src="${safeSrc}" class="w-full h-full border-0 rounded-2xl" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe></div>`;
     const sess = state.khophimSession;
     updateLiveSubtitleOverlayV23((sess && (sess.iframeClockSec || sess.segStart)) || 0);
   }
@@ -1116,7 +1241,12 @@
     state.dictationResult = null;
     state.pronResult = null;
 
-    const loaded = await fetchEpisodesAndStreams(movie.movieUuid || movie.id, movie.khophimSlug || movie.slug);
+    const loaded = await fetchEpisodesAndStreams(
+      movie.movieUuid || movie.id,
+      movie.khophimSlug || movie.slug,
+      movie.title_en || movie.origin_name || '',
+      movie.year || 0
+    );
     state.khophimSession = {
       movieId: movie.id,
       movieUuid: movie.movieUuid || movie.id,
@@ -1237,6 +1367,8 @@
     toggleIframeSubClockV23,
     loadLocalSubtitleFileV23,
     updateLiveSubtitleOverlayV23,
+    isVideoSubOverlayEnabledV25: isVideoSubOverlayEnabled,
+    toggleVideoSubOverlayV25,
     autoTranslateCuesViV23
   };
 
@@ -1257,4 +1389,6 @@
   window.toggleIframeSubClockV23 = toggleIframeSubClockV23;
   window.loadLocalSubtitleFileV23 = loadLocalSubtitleFileV23;
   window.updateLiveSubtitleOverlayV23 = updateLiveSubtitleOverlayV23;
+  window.isVideoSubOverlayEnabledV25 = isVideoSubOverlayEnabled;
+  window.toggleVideoSubOverlayV25 = toggleVideoSubOverlayV25;
 })();

@@ -12,16 +12,29 @@
     --card: var(--color-background-card, #FFFFFF);
     --content: var(--color-background-muted, #E3EDF7);
     --border: var(--color-border, #0A16281A);
-    --primary: light-dark(#0064E0, #0D73CE);
-    --primary-dark: light-dark(#004FB3, #0959A3);
+    --primary: #0064E0;
+    --primary-dark: #004FB3;
     --primary-foreground: #FFFFFF;
     --muted-foreground: var(--color-text-secondary, #425468);
     --shadow-card: var(--shadow-low);
     --tamn-header-h: 58px;
   }
 
+  html[data-theme="dark"] {
+    --primary: #0D73CE;
+    --primary-dark: #0959A3;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) {
+      --primary: #0D73CE;
+      --primary-dark: #0959A3;
+    }
+  }
+
   html {
     max-width: 100%;
+    overflow-x: hidden;
     overflow-x: clip;
     scroll-behavior: smooth;
   }
@@ -30,14 +43,17 @@
     font-family: var(--font-family-body);
     background: var(--color-background-body);
     color: var(--color-text-primary);
+    min-height: 100vh;
     min-height: 100dvh;
     max-width: 100%;
+    overflow-x: hidden;
     overflow-x: clip;
   }
 
   #view {
     width: 100%;
     max-width: 100%;
+    overflow-x: hidden;
     overflow-x: clip;
   }
 
@@ -141,6 +157,7 @@
       inset-block-start: var(--tamn-header-h, 58px);
       inset-block-end: auto;
       inset-inline-start: auto;
+      height: calc(100vh - var(--tamn-header-h, 58px));
       height: calc(100dvh - var(--tamn-header-h, 58px));
       inline-size: 264px;
       max-inline-size: 264px;
@@ -148,6 +165,7 @@
       transform: none !important;
       z-index: 20;
       box-shadow: none;
+      background: var(--color-background-surface);
       background: color-mix(in srgb, var(--color-background-surface) 94%, transparent);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
@@ -226,6 +244,7 @@
     .hover-box:hover {
       transform: translateY(-2px);
       border-color: var(--color-border-emphasized) !important;
+      background-color: var(--color-background-card);
       background-color: color-mix(in srgb, var(--hc) 7%, var(--color-background-card)) !important;
       box-shadow: var(--shadow-med);
     }
@@ -309,6 +328,7 @@
   }
   .dt-video-card.is-completed {
     border-color: var(--color-border-success);
+    background: var(--color-success-muted);
     background: color-mix(in srgb, var(--color-success-muted) 45%, var(--color-background-card));
   }
   .dt-mode-option {
@@ -362,6 +382,7 @@
   }
   .sp-card-lnp.is-completed {
     border-color: var(--color-border-success);
+    background: var(--color-success-muted);
     background: color-mix(in srgb, var(--color-success-muted) 45%, var(--color-background-card));
   }
 
@@ -522,6 +543,7 @@
   }
   .sp-lesson-card.is-completed {
     border-color: var(--color-border-success);
+    background: var(--color-success-muted);
     background: color-mix(in srgb, var(--color-success-muted) 45%, var(--color-background-card));
   }
   .sp-lesson-image {
@@ -608,6 +630,7 @@
   }
   .sp-practice-shell.is-savage {
     border-color: var(--color-border-warning);
+    background: var(--color-background-card);
     background: color-mix(in srgb, var(--color-warning-muted) 16%, var(--color-background-card));
   }
   .sp-practice-header {

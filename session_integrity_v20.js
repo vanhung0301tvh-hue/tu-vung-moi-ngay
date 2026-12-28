@@ -860,21 +860,24 @@
       videoEl.muted = true;
       videoEl.playsInline = true;
       videoEl.autoplay = true;
-      videoEl.setAttribute('playsinline', '');
-      videoEl.style.cssText = 'position:fixed !important;left:-9999px !important;top:-9999px !important;width:2px !important;height:2px !important;opacity:0 !important;pointer-events:none !important;';
+      videoEl.setAttribute('playsinline', 'true');
+      videoEl.setAttribute('webkit-playsinline', 'true');
+      videoEl.setAttribute('muted', '');
+      videoEl.setAttribute('autoplay', '');
+      videoEl.style.cssText = 'position:fixed !important;right:0 !important;bottom:0 !important;width:32px !important;height:24px !important;opacity:0.01 !important;pointer-events:none !important;z-index:-1 !important;';
       videoEl.srcObject = stream;
       (document.body || document.documentElement).appendChild(videoEl);
       await videoEl.play().catch(() => {});
 
       const waitStart = Date.now();
-      while (Date.now() - waitStart < 1800) {
+      while (Date.now() - waitStart < 3000) {
         if (videoEl.videoWidth >= 120 && videoEl.videoHeight >= 90 && videoEl.readyState >= 2) break;
         await new Promise(r => setTimeout(r, 50));
       }
       if (videoEl.videoWidth < 80 || videoEl.readyState < 2) {
         return { ok: false, reason: 'no_face' };
       }
-      await new Promise(r => setTimeout(r, 90));
+      await new Promise(r => setTimeout(r, 280));
 
       const c160 = document.createElement('canvas');
       c160.width = 160;

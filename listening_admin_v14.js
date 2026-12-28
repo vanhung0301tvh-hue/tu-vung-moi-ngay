@@ -318,10 +318,12 @@
           const segLoop = Boolean(sess && sess.segLoop);
           const clockRun = Boolean(sess && sess.iframeClockRunning);
           const fmtSec = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+          const subOn = Boolean(typeof window.isVideoSubOverlayEnabledV25 === 'function' && window.isVideoSubOverlayEnabledV25());
           const ctrlBar = document.createElement('div');
           ctrlBar.id = 'kp14-controls-bar';
           ctrlBar.className = 'mt-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs';
           ctrlBar.innerHTML = `
+            <div id="ls-live-sub-bar" class="hidden rounded-xl px-3.5 py-2 bg-white border border-slate-200 text-center"></div>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="font-extrabold text-slate-700">📺 Chọn Tập:</span>
@@ -370,6 +372,7 @@
                 `).join('')}
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" id="kp23-sub-overlay-btn" aria-pressed="${subOn ? 'true' : 'false'}" onclick="if(window.toggleVideoSubOverlayV25)window.toggleVideoSubOverlayV25()" class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${subOn ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-800 border-slate-300'}">${subOn ? '💬 Chữ nổi: Bật' : '💬 Chữ nổi: Tắt'}</button>
                 <button type="button" id="kp23-clock-btn" onclick="if(window.toggleIframeSubClockV23)window.toggleIframeSubClockV23()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold cursor-pointer">${clockRun ? '⏸ Tạm dừng phụ đề' : '▶ Chạy phụ đề'}</button>
                 <button type="button" onclick="if(window.nudgeSubtitleOffsetV23)window.nudgeSubtitleOffsetV23(-2)" class="px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold cursor-pointer">-2s</button>
                 <button type="button" onclick="if(window.nudgeSubtitleOffsetV23)window.nudgeSubtitleOffsetV23(2)" class="px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold cursor-pointer">+2s</button>

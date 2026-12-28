@@ -99,41 +99,97 @@
   }
 
   // -------------------------------------------------------------------------
-  // TẦNG 1: TEXTDB PERMANENT CLOUD (KHÔNG GIỚI HẠN DUNG LƯỢNG & LƯỢT TRUY CẬP)
+  // TẦNG 1: RESTFUL-API SMART VAULT (CÓ CORS ĐẦY ĐỦ, ĐỌC/GHI CÓ KIỂM SOÁT LƯỢT)
   // -------------------------------------------------------------------------
-  async function textDbGet(key, timeoutMs = 6500) {
-    const base = getCfg().textDbBase || 'https://textdb.dev/api/data';
+  let _vaultFetchedOnce = false;
+  let _lastVaultFetchMs = 0;
+  let _cachedVaultData = null;
+
+  function getVaultBase() {
+    return String(getCfg().autoCloudApiBase || 'https://api.restful-api.dev/objects').replace(/\/+$/, '');
+  }
+
+  function getCoreVaultId() {
+    const cfg = getCfg();
+    return String(cfg.autoCloudVaultId || cfg.autoCloudMasterId || '').trim();
+  }
+
+  async function restfulVaultGet(objId, timeoutMs = 6500) {
+    if (!objId) return { ok: false, data: null };
     const ctrl = new AbortController();
     const tm = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetch(`${base}/${encodeURIComponent(key)}?t=${Date.now()}`, {
+      const res = await fetch(`${getVaultBase()}/${encodeURIComponent(objId)}?t=${Date.now()}`, {
         method: 'GET',
         cache: 'no-store',
         signal: ctrl.signal
       });
       clearTimeout(tm);
-      if (!res.ok) return null;
-      const txt = (await res.text()).trim();
-      if (!txt) return null;
-      return JSON.parse(txt);
+      if (!res.ok) return { ok: false, data: null };
+      const json = await res.json();
+      const data = (json && typeof json.data === 'object' && json.data !== null) ? json.data : {};
+      return { ok: true, data };
     } catch {
       clearTimeout(tm);
-      return null;
+      return { ok: false, data: null };
     }
   }
 
-  async function textDbPut(key, obj, timeoutMs = 7000) {
-    if (isLocalSandboxHost()) return false;
-    const base = getCfg().textDbBase || 'https://textdb.dev/api/data';
+  async function restfulVaultPut(objId, name, dataObj, timeoutMs = 7500) {
+    if (isLocalSandboxHost() || !objId) return false;
     const ctrl = new AbortController();
     const tm = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetch(`${base}/${encodeURIComponent(key)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        body: JSON.stringify(obj),
+      const res = await fetch(`${getVaultBase()}/${encodeURIComponent(objId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name || 'tamn_vault_v25', data: dataObj }),
         signal: ctrl.signal
       });
+      clearTimeout(tm);
+      if (res.ok && objId === getCoreVaultId()) {
+        _vaultFetchedOnce = true;
+        _lastVaultFetchMs = Date.now();
+        _cachedVaultData = dataObj;
+      }
+      return res.ok;
+    } catch {
+      clearTimeout(tm);
+      return false;
+    }
+  }
+
+  function ensureVaultShape(raw) {
+    const d = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? { ...raw } : {};
+    if (!d.users || typeof d.users !== 'object' || Array.isArray(d.users)) d.users = {};
+    if (!d.orders || typeof d.orders !== 'object' || Array.isArray(d.orders)) d.orders = {};
+    if (!d.progress || typeof d.progress !== 'object' || Array.isArray(d.progress)) d.progress = {};
+    if (!Array.isArray(d.del)) d.del = [];
+    if (!Array.isArray(d.delOrders)) d.delOrders = [];
+    d.v = 25;
+    return d;
+  }
+
+  // Expose helper for app.js avatar sync
+  window._tamnRestfulVaultGetV25 = restfulVaultGet;
+  window._tamnRestfulVaultPutV25 = restfulVaultPut;
+
+  // -------------------------------------------------------------------------
+  // TẦNG 2: IMMANUEL KEYVALUE CLOUD (SIMPLE-CORS POST body:'' — KHÔNG LỖI 411)
+  // -------------------------------------------------------------------------
+  async function kvPutRaw(key, valStr, timeoutMs = 5500) {
+    if (isLocalSandboxHost()) return false;
+    const appKey = getCfg().kvAppKey;
+    const safeVal = String(valStr ?? '');
+    if (!appKey || !key || safeVal.length > 185) return false;
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      // KHÔNG đặt headers tùy chỉnh để trình duyệt/iOS Safari gửi CORS simple request với Content-Length: 0
+      const res = await fetch(
+        `https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${encodeURIComponent(appKey)}/${encodeURIComponent(key)}/${encodeURIComponent(safeVal)}`,
+        { method: 'POST', body: '', signal: ctrl.signal }
+      );
       clearTimeout(tm);
       return res.ok;
     } catch {
@@ -142,13 +198,66 @@
     }
   }
 
-  // -------------------------------------------------------------------------
-  // TẦNG 2: IMMANUEL KEYVALUE CLOUD (ĐÁM MÂY ĐỘC LẬP THỨ 2 — TUPLE GỌN <140 KÝ TỰ)
-  // -------------------------------------------------------------------------
+  async function kvGetRaw(key, timeoutMs = 5000) {
+    const appKey = getCfg().kvAppKey;
+    if (!appKey || !key) return { ok: false, value: null };
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(
+        `https://keyvalue.immanuel.co/api/KeyVal/GetValue/${encodeURIComponent(appKey)}/${encodeURIComponent(key)}?t=${Date.now()}`,
+        { method: 'GET', cache: 'no-store', signal: ctrl.signal }
+      );
+      clearTimeout(tm);
+      if (!res.ok) return { ok: false, value: null };
+      const val = await res.json();
+      return { ok: true, value: typeof val === 'string' ? val : '' };
+    } catch {
+      clearTimeout(tm);
+      return { ok: false, value: null };
+    }
+  }
+
+  async function kvPutSeason(payload) {
+    if (!payload || !payload.id) return false;
+    const ts = Number(payload.updatedAt) || Date.now();
+    const val = `${String(payload.id).replace(/[^a-z0-9]/gi, '')}_${ts}`;
+    return kvPutRaw('tamn_season_v24', val);
+  }
+
+  async function kvGetSeason() {
+    const res = await kvGetRaw('tamn_season_v24', 4500);
+    if (!res.ok) return { ok: false, data: null };
+    const raw = String(res.value || '').trim();
+    const m = raw.match(/^([a-z0-9]+)_(\d+)$/i);
+    if (!m) return { ok: true, data: null };
+    const ts = Number(m[2]) || 0;
+    if (ts <= 0) return { ok: true, data: null };
+    return { ok: true, data: { id: m[1].toLowerCase(), updatedAt: ts, updatedBy: 'admin' } };
+  }
+
+  async function kvGetUserIndex() {
+    const res = await kvGetRaw('tamn_u13_idx', 4500);
+    if (!res.ok || !res.value) return [];
+    return res.value.split(',').map(s => s.trim()).filter(Boolean);
+  }
+
+  async function kvAppendUserIndex(slug) {
+    if (isLocalSandboxHost() || !slug) return false;
+    try {
+      const list = await kvGetUserIndex();
+      if (list.includes(slug)) return true;
+      const next = [...list, slug];
+      while (next.join(',').length > 175 && next.length > 1) next.shift();
+      return await kvPutRaw('tamn_u13_idx', next.join(','));
+    } catch {
+      return false;
+    }
+  }
+
   async function kvPutUserTuple(u) {
     if (isLocalSandboxHost()) return false;
-    const appKey = getCfg().kvAppKey;
-    if (!appKey || !u || !u.username) return false;
+    if (!getCfg().kvAppKey || !u || !u.username) return false;
     try {
       const isTempTopUltra = Boolean(u.ultraFromTop && !u.adminGrantedPlan);
       const persistedTier = isTempTopUltra ? (u.basePlanTier || 'free') : (u.planTier || 'free');
@@ -168,37 +277,21 @@
       ];
       const enc = toUrlSafeB64(tup);
       if (enc.length > 185) return false;
-      const key = `u13_${cloudUserSlug(u.username)}`;
-      const ctrl = new AbortController();
-      const tm = setTimeout(() => ctrl.abort(), 5500);
-      const res = await fetch(`https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${appKey}/${key}/${enc}`, {
-        method: 'POST',
-        signal: ctrl.signal
-      });
-      clearTimeout(tm);
-      return res.ok;
+      const slug = cloudUserSlug(u.username);
+      const ok = await kvPutRaw(`u13_${slug}`, enc);
+      if (ok) kvAppendUserIndex(slug).catch(() => {});
+      return ok;
     } catch {
       return false;
     }
   }
 
   async function kvGetUserTuple(rawUsername) {
-    const appKey = getCfg().kvAppKey;
-    if (!appKey || !rawUsername) return null;
+    if (!getCfg().kvAppKey || !rawUsername) return null;
     try {
-      const key = `u13_${cloudUserSlug(rawUsername)}`;
-      const ctrl = new AbortController();
-      const tm = setTimeout(() => ctrl.abort(), 5000);
-      const res = await fetch(`https://keyvalue.immanuel.co/api/KeyVal/GetValue/${appKey}/${key}?t=${Date.now()}`, {
-        method: 'GET',
-        cache: 'no-store',
-        signal: ctrl.signal
-      });
-      clearTimeout(tm);
-      if (!res.ok) return null;
-      const raw = await res.json();
-      if (!raw) return null;
-      const tup = fromUrlSafeB64(raw);
+      const res = await kvGetRaw(`u13_${cloudUserSlug(rawUsername)}`, 5000);
+      if (!res.ok || !res.value) return null;
+      const tup = fromUrlSafeB64(res.value);
       if (!Array.isArray(tup) || tup.length < 7) return null;
       const codeNum = String(tup[2] || '100001');
       const fullCode = codeNum.startsWith('TAMN-') ? codeNum : `TAMN-${codeNum}`;
@@ -249,7 +342,16 @@
   async function ntfyReadUserStream() {
     const topic = getCfg().ntfyUserStreamTopic;
     const out = {};
-    if (!topic) return out;
+    let latestSeason = null;
+    let streamOk = false;
+    const finalize = () => {
+      try {
+        Object.defineProperty(out, '__latestSeason', { value: latestSeason, enumerable: false, configurable: true });
+        Object.defineProperty(out, '__ok', { value: streamOk, enumerable: false, configurable: true });
+      } catch {}
+      return out;
+    };
+    if (!topic) return finalize();
     try {
       const ctrl = new AbortController();
       const tm = setTimeout(() => ctrl.abort(), 4500);
@@ -258,7 +360,8 @@
         signal: ctrl.signal
       });
       clearTimeout(tm);
-      if (!res.ok) return out;
+      if (!res.ok) return finalize();
+      streamOk = true;
       const lines = (await res.text()).trim().split('\n').filter(Boolean);
       const streamDelCodes = new Set(REVOKED_BOT_CODES);
       const streamDelUsers = new Set(REVOKED_BOT_USERS);
@@ -271,6 +374,13 @@
           const ev = JSON.parse(line);
           if (ev.event !== 'message' || !ev.message) return;
           const msg = JSON.parse(ev.message);
+          if (msg && msg.tp === 'season_v24' && msg.id) {
+            const ts = Number(msg.ts) || (Number(ev.time || 0) * 1000) || 0;
+            if (!latestSeason || ts >= latestSeason.updatedAt) {
+              latestSeason = { id: String(msg.id).toLowerCase(), updatedAt: ts, updatedBy: 'admin' };
+            }
+            return;
+          }
           if (msg && msg.tp === 'del_u13') {
             const dc = String(msg.c || '').trim().toUpperCase();
             const du = String(msg.u || '').trim().toLowerCase();
@@ -303,7 +413,7 @@
         }
       });
     } catch {}
-    return out;
+    return finalize();
   }
 
   // -------------------------------------------------------------------------
@@ -394,34 +504,29 @@
     u.updatedAt = Date.now();
     u.passwordNeedsHydrate = false;
 
-    const cfg = getCfg();
     const compact = compactUserForAutoCloud(u);
-    const slug = cloudUserSlug(u.username);
-    const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
+    const vaultId = getCoreVaultId();
+    const hasFb = Boolean(getActiveCloudDbUrl());
 
-    // Chạy song song tất cả các kênh lưu trữ để nhanh nhất (<300ms) & an toàn tuyệt đối
-    const updateVaultPromise = (async () => {
-      const curVault = (await textDbGet(vaultKey)) || { v: 13, users: {}, del: [], orders: {} };
-      if (!curVault.users || typeof curVault.users !== 'object') curVault.users = {};
-      curVault.users[u.username] = compact;
-      if (Array.isArray(curVault.del)) {
-        curVault.del = curVault.del.filter(c => String(c).toUpperCase() !== u.accountCode && String(c).toLowerCase() !== u.username);
-      }
-      curVault.updatedAt = Date.now();
-      return await textDbPut(vaultKey, curVault);
-    })();
+    const updateVaultPromise = vaultId
+      ? (async () => {
+          const got = await restfulVaultGet(vaultId, 6000);
+          const curVault = ensureVaultShape(got.ok ? got.data : _cachedVaultData);
+          curVault.users[u.username] = compact;
+          curVault.del = curVault.del.filter(c => String(c).toUpperCase() !== u.accountCode && String(c).toLowerCase() !== u.username);
+          curVault.updatedAt = Date.now();
+          return await restfulVaultPut(vaultId, 'tamn_vault_v25', curVault, 7500);
+        })()
+      : Promise.resolve(false);
 
     const results = await Promise.allSettled([
-      textDbPut(`tamn-u13-${slug}`, compact, 4000),
-      textDbPut(`tamn-id13-${u.accountCode.toLowerCase()}`, compact, 4000),
+      hasFb ? fbRequest(`users/${safeFbKey(u.accountCode)}`, 'PUT', u).then(() => true).catch(() => false) : Promise.resolve(false),
       updateVaultPromise,
-      ntfyPublishUserEvent(compact),
-      getActiveCloudDbUrl() ? fbRequest(`users/${safeFbKey(u.accountCode)}`, 'PUT', u) : Promise.resolve(false)
+      kvPutUserTuple(u)
     ]);
 
-    // Tầng dự phòng thứ cấp chạy nền không làm chậm nút Đăng ký của người dùng
-    kvPutUserTuple(u).catch(() => {});
-    if (opts.alsoColdBackup) upsertAutoCloudSingleUser(u).catch(() => {});
+    // Kênh sự kiện tức thì chạy song song (không tính là kho lưu bền vững)
+    ntfyPublishUserEvent(compact).catch(() => {});
 
     const anyPermanentOk = results.some(r => r.status === 'fulfilled' && Boolean(r.value));
     if (anyPermanentOk) {
@@ -434,22 +539,27 @@
   };
 
   // -------------------------------------------------------------------------
-  // TÌM TRỰC TIẾP O(1) TÀI KHOẢN TỪ ĐÁM MÂY KHI ĐĂNG NHẬP TRÊN MÁY MỚI (<250ms)
+  // TÌM TRỰC TIẾP TÀI KHOẢN TỪ ĐÁM MÂY KHI ĐĂNG NHẬP TRÊN MÁY MỚI (iOS / LAPTOP)
   // -------------------------------------------------------------------------
   window.fetchDirectUserFromCloud = async function (rawInput) {
     const q = String(rawInput || '').trim().toLowerCase();
     if (!q || REVOKED_BOT_USERS.has(q) || REVOKED_BOT_CODES.has(q.toUpperCase())) return null;
-    const cfg = getCfg();
-    const slug = cloudUserSlug(q);
-    const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
+    const vaultId = getCoreVaultId();
+    const hasFb = Boolean(getActiveCloudDbUrl());
 
-    const [directByUser, directById, kvUser, vaultObj, streamMap] = await Promise.all([
-      textDbGet(`tamn-u13-${slug}`, 4000),
-      q.startsWith('tamn-') ? textDbGet(`tamn-id13-${q}`, 4000) : Promise.resolve(null),
+    const [fbUsers, vaultRes, kvUser, streamMap] = await Promise.all([
+      hasFb ? fbRequest('users', 'GET').catch(() => null) : Promise.resolve(null),
+      vaultId ? restfulVaultGet(vaultId, 5500) : Promise.resolve({ ok: false, data: null }),
       kvGetUserTuple(q),
-      textDbGet(vaultKey, 4500),
       ntfyReadUserStream()
     ]);
+
+    const vaultObj = vaultRes && vaultRes.ok ? vaultRes.data : _cachedVaultData;
+    if (vaultRes && vaultRes.ok) {
+      _vaultFetchedOnce = true;
+      _lastVaultFetchMs = Date.now();
+      _cachedVaultData = vaultRes.data;
+    }
 
     const delSet = getDeletedUserCodes();
     REVOKED_BOT_CODES.forEach(c => delSet.add(c));
@@ -469,14 +579,13 @@
       if (match) candidate = mergeTwoUserRecords(candidate, expanded);
     };
 
-    consider(directByUser);
-    consider(directById);
+    if (fbUsers && typeof fbUsers === 'object') Object.values(fbUsers).forEach(consider);
     consider(kvUser);
     if (vaultObj && vaultObj.users && typeof vaultObj.users === 'object') {
-      Object.values(vaultObj.users).forEach(cu => consider(cu));
+      Object.values(vaultObj.users).forEach(consider);
     }
     if (streamMap && typeof streamMap === 'object') {
-      Object.values(streamMap).forEach(su => consider(su));
+      Object.values(streamMap).forEach(consider);
     }
 
     if (candidate) {
@@ -485,7 +594,6 @@
         state.users[idx] = mergeTwoUserRecords(state.users[idx], candidate);
         candidate = state.users[idx];
       } else {
-        // Tránh trùng accountCode với tài khoản cục bộ khác
         const codeTaken = state.users.some(x => x.username !== candidate.username && x.accountCode === candidate.accountCode);
         if (codeTaken) candidate.accountCode = generateUniqueAccountCode();
         state.users.push(candidate);
@@ -496,7 +604,7 @@
   };
 
   // -------------------------------------------------------------------------
-  // ĐỒNG BỘ TIẾN ĐỘ HỌC TẬP ĐA THIẾT BỊ (LAPTOP <-> ĐIỆN THOẠI) QUA TEXTDB
+  // ĐỒNG BỘ TIẾN ĐỘ HỌC TẬP ĐA THIẾT BỊ (FIREBASE TẦNG 0 / RESTFUL VAULT)
   // -------------------------------------------------------------------------
   let _v13ProgTimer = null;
   window.pushProgressToCloudDebounced = function (snap) {
@@ -505,14 +613,22 @@
     const uname = String(state.currentUser.username || '').trim().toLowerCase();
     if (!uname) return;
     clearTimeout(_v13ProgTimer);
-    _v13ProgTimer = setTimeout(() => {
+    _v13ProgTimer = setTimeout(async () => {
       if (isLocalSandboxHost()) return;
       const payload = { ...snap, updatedAtMs: Number(snap.updatedAtMs) || Date.now(), username: uname };
-      textDbPut(`tamn-prog13-${cloudUserSlug(uname)}`, payload).catch(() => {});
       if (getActiveCloudDbUrl()) {
         fbRequest(`progress/${safeFbKey(state.currentUser.accountCode)}`, 'PUT', payload).catch(() => {});
+        return;
       }
-    }, 1200);
+      const vaultId = getCoreVaultId();
+      if (!vaultId) return;
+      const got = await restfulVaultGet(vaultId, 5500);
+      if (!got.ok) return;
+      const nextVault = ensureVaultShape(got.data);
+      nextVault.progress[uname] = payload;
+      nextVault.updatedAt = Date.now();
+      await restfulVaultPut(vaultId, 'tamn_vault_v25', nextVault, 7000);
+    }, 2500);
   };
 
   window.pullProgressFromCloudForCurrentUser = async function (onlyMergeCompleted = false) {
@@ -520,10 +636,15 @@
     const uname = String(state.currentUser.username || '').trim().toLowerCase();
     if (!uname) return false;
     try {
-      const remote = await textDbGet(`tamn-prog13-${cloudUserSlug(uname)}`, 5500);
+      let remote = null;
+      if (getActiveCloudDbUrl()) {
+        remote = await fbRequest(`progress/${safeFbKey(state.currentUser.accountCode)}`, 'GET').catch(() => null);
+      }
+      if (!remote && _cachedVaultData && _cachedVaultData.progress && _cachedVaultData.progress[uname]) {
+        remote = _cachedVaultData.progress[uname];
+      }
       if (!remote || typeof remote !== 'object') return false;
 
-      // Luôn gộp cộng dồn huy hiệu bài đã hoàn thành (không bao giờ ghi đè làm nhảy về Bài 1 khi đang học!)
       if (remote.completedItems && typeof remote.completedItems === 'object') {
         if (!state.completedItems) state.completedItems = {};
         ['grammar', 'reading', 'listening', 'writing', 'speaking'].forEach(k => {
@@ -548,12 +669,11 @@
   };
 
   // -------------------------------------------------------------------------
-  // ĐỒNG BỘ TOÀN BỘ DANH SÁCH TÀI KHOẢN + TỰ ĐỘNG ĐẨY TÀI KHOẢN CŨ LÊN MÂY
+  // ĐỒNG BỘ TOÀN BỘ TÀI KHOẢN + CHỦ ĐỀ MÙA ADMIN + ĐƠN HÀNG (FIREBASE + VAULT + KV + NTFY)
   // -------------------------------------------------------------------------
   let _v13SyncBusy = false;
-  let _coldBackupFetchedOnce = false;
 
-  window.syncCloudAll = async function (showToast = false) {
+  window.syncCloudAll = async function (showToast = false, opts = {}) {
     if (!isCloudEnabled()) return false;
     if (_v13SyncBusy) return false;
     _v13SyncBusy = true;
@@ -561,34 +681,61 @@
     updateCloudPillUi();
 
     try {
-      const cfg = getCfg();
-      const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
+      const vaultId = getCoreVaultId();
+      const hasFb = Boolean(getActiveCloudDbUrl());
+      const needVault = Boolean(!_vaultFetchedOnce || showToast || (opts && opts.forceVault) || (Date.now() - _lastVaultFetchMs > 180000));
 
-      // Đọc song song từ TextDB Vault + Ntfy Stream + Chủ đề Mùa/Lễ + Cấu hình Media Khóa học (+ Cold Backup chỉ đọc 1 lần đầu phiên!)
-      const [vaultData, streamUsers, remoteThemeDoc, remoteCourseMediaDoc, coldData] = await Promise.all([
-        textDbGet(vaultKey, 6500),
-        ntfyReadUserStream(),
-        textDbGet('tamn-theme-v24', 5000),
-        textDbGet('tamn-course-media-v24', 5000),
-        !_coldBackupFetchedOnce ? fetchAutoCloudDataset().catch(() => null) : Promise.resolve(null)
+      const [fbRes, vaultRes, kvSeasonRes, streamUsers] = await Promise.all([
+        hasFb
+          ? fbRequest('', 'GET').then(d => ({ ok: true, data: d })).catch(() => ({ ok: false, data: null }))
+          : Promise.resolve({ ok: false, data: null }),
+        (needVault && vaultId)
+          ? restfulVaultGet(vaultId, 6500)
+          : Promise.resolve({ ok: false, data: null, skipped: true }),
+        kvGetSeason(),
+        ntfyReadUserStream()
       ]);
-      if (coldData) _coldBackupFetchedOnce = true;
 
-      // Đồng bộ chủ đề Mùa & Lễ do Admin đặt (ưu tiên bản cập nhật mới nhất)
+      const fbRoot = (fbRes.ok && fbRes.data && typeof fbRes.data === 'object') ? fbRes.data : null;
+      if (vaultRes.ok) {
+        _vaultFetchedOnce = true;
+        _lastVaultFetchMs = Date.now();
+        _cachedVaultData = ensureVaultShape(vaultRes.data);
+      }
+      const vaultData = vaultRes.ok ? _cachedVaultData : _cachedVaultData;
+      const anyRemoteReadOk = Boolean(fbRes.ok || vaultRes.ok || kvSeasonRes.ok || (streamUsers && streamUsers.__ok));
+
+      // Đồng bộ chủ đề Mùa & Lễ do Admin đặt (lấy bản updatedAt mới nhất từ cả 4 tầng)
       let latestSeasonRec = null;
-      const candSeasons = [remoteThemeDoc, vaultData && vaultData.seasonalTheme].filter(x => x && typeof x === 'object' && x.id);
+      const candSeasons = [
+        fbRoot && fbRoot.siteConfig && fbRoot.siteConfig.seasonalTheme,
+        vaultData && vaultData.seasonalTheme,
+        kvSeasonRes && kvSeasonRes.data,
+        streamUsers && streamUsers.__latestSeason
+      ].filter(x => x && typeof x === 'object' && x.id);
       candSeasons.forEach(s => {
         if (!latestSeasonRec || Number(s.updatedAt || 0) >= Number(latestSeasonRec.updatedAt || 0)) {
-          latestSeasonRec = { id: String(s.id), updatedAt: Number(s.updatedAt || 0), updatedBy: String(s.updatedBy || 'admin') };
+          latestSeasonRec = {
+            id: String(s.id).toLowerCase(),
+            updatedAt: Number(s.updatedAt || 0),
+            updatedBy: String(s.updatedBy || 'admin')
+          };
         }
       });
-      if (latestSeasonRec && typeof window.onCloudSeasonSyncV24 === 'function') {
-        window.onCloudSeasonSyncV24(latestSeasonRec);
+      if (latestSeasonRec) {
+        if (typeof window.onCloudSeasonSyncV24 === 'function') {
+          window.onCloudSeasonSyncV24(latestSeasonRec);
+        } else {
+          window.__TAMN_PENDING_SEASON_V24 = latestSeasonRec;
+        }
       }
 
-      // Đồng bộ cấu hình nguồn video Khóa học do Admin đặt (CDN/R2 + link từng bài)
+      // Đồng bộ cấu hình nguồn video Khóa học do Admin đặt
       let latestCourseMediaRec = null;
-      const candMedia = [remoteCourseMediaDoc, vaultData && vaultData.courseMediaConfig].filter(x => x && typeof x === 'object' && (x.baseUrl !== undefined || x.overrides));
+      const candMedia = [
+        fbRoot && fbRoot.siteConfig && fbRoot.siteConfig.courseMediaConfig,
+        vaultData && vaultData.courseMediaConfig
+      ].filter(x => x && typeof x === 'object' && (x.baseUrl !== undefined || x.overrides));
       candMedia.forEach(m => {
         if (!latestCourseMediaRec || Number(m.updatedAt || 0) >= Number(latestCourseMediaRec.updatedAt || 0)) {
           latestCourseMediaRec = {
@@ -605,11 +752,11 @@
 
       const delSet = getDeletedUserCodes();
       REVOKED_BOT_CODES.forEach(c => delSet.add(c));
+      if (fbRoot && fbRoot.deletedUsers && typeof fbRoot.deletedUsers === 'object') {
+        Object.keys(fbRoot.deletedUsers).forEach(c => delSet.add(String(c).toUpperCase()));
+      }
       if (vaultData && Array.isArray(vaultData.del)) {
         vaultData.del.forEach(c => delSet.add(String(c).toUpperCase()));
-      }
-      if (coldData && coldData.deletedUsers) {
-        Object.keys(coldData.deletedUsers).forEach(c => delSet.add(String(c).toUpperCase()));
       }
       saveJson('tamn_deleted_codes_v1', Array.from(delSet));
 
@@ -624,14 +771,38 @@
         byUsername.set(uname, mergeTwoUserRecords(byUsername.get(uname), u));
       };
 
-      // 1. Nạp từ Cold Backup (nếu có)
-      if (coldData && coldData.users) Object.values(coldData.users).forEach(ingest);
-      // 2. Nạp từ TextDB Master Vault
-      if (vaultData && vaultData.users) Object.values(vaultData.users).forEach(ingest);
-      // 3. Nạp từ Ntfy Event Stream
+      // 1. Nạp từ Firebase (Tầng 0 ưu tiên)
+      if (fbRoot && fbRoot.users && typeof fbRoot.users === 'object') Object.values(fbRoot.users).forEach(ingest);
+      // 2. Nạp từ Restful Smart Vault (Tầng 1)
+      if (vaultData && vaultData.users && typeof vaultData.users === 'object') Object.values(vaultData.users).forEach(ingest);
+      // 3. Nạp từ Ntfy Event Stream (Tầng 3)
       if (streamUsers) Object.values(streamUsers).forEach(ingest);
+      // 3b. Dự phòng khi Firebase chưa gắn và Restful Vault lỗi/hết lượt: đọc danh sách user từ Immanuel KV index
+      if (!fbRes.ok && !vaultRes.ok && !vaultRes.skipped) {
+        try {
+          const kvSlugs = await kvGetUserIndex();
+          if (kvSlugs.length) {
+            const kvResList = await Promise.allSettled(kvSlugs.slice(-15).map(s => kvGetRaw(`u13_${s}`, 4000)));
+            kvResList.forEach(r => {
+              if (r.status !== 'fulfilled' || !r.value || !r.value.ok || !r.value.value) return;
+              try {
+                const tup = fromUrlSafeB64(r.value.value);
+                if (!Array.isArray(tup) || tup.length < 7) return;
+                const codeNum = String(tup[2] || '100001');
+                const fullCode = codeNum.startsWith('TAMN-') ? codeNum : `TAMN-${codeNum}`;
+                ingest({
+                  i: Date.now(), u: tup[0], n: tup[1], c: fullCode, p: tup[3], h: tup[4],
+                  t: tup[5], ag: (tup[5] === 'pro' || tup[5] === 'ultra') ? tup[5] : '',
+                  s: tup[6], st: tup[7] || 0, co: tup[8] || 0, gp: tup[9] || 0,
+                  dt: tup[10] || '26/11/2026', ts: Number(tup[11] || 0) * 1000
+                });
+              } catch {}
+            });
+          }
+        } catch {}
+      }
 
-      // 4. Hợp nhất toàn bộ tài khoản trên máy hiện tại & phát hiện tài khoản cục bộ chưa có trên TextDB Vault
+      // 4. Hợp nhất với tài khoản trên máy hiện tại & phát hiện delta cần đẩy lên
       const vaultUsersMap = (vaultData && vaultData.users && typeof vaultData.users === 'object') ? vaultData.users : {};
       const localNeedPush = [];
 
@@ -645,12 +816,15 @@
         byUsername.set(uname, merged);
 
         const inVault = vaultUsersMap[uname];
-        if (!inVault || Number(merged.updatedAt || 0) > Number(inVault.ts || 0) || (inVault.h && !merged.passwordNeedsHydrate)) {
+        const inFb = fbRoot && fbRoot.users && fbRoot.users[safeFbKey(merged.accountCode)];
+        const newerThanVault = vaultRes.ok && (!inVault || Number(merged.updatedAt || 0) > Number(inVault.ts || 0) || (inVault.h && !merged.passwordNeedsHydrate));
+        const newerThanFb = fbRes.ok && (!inFb || Number(merged.updatedAt || 0) > Number(inFb.updatedAt || 0));
+        if (newerThanVault || newerThanFb) {
           localNeedPush.push(merged);
         }
       });
 
-      // Đảm bảo không có 2 username khác nhau bị trùng mã TAMN-XXXXXX
+      // Tránh trùng mã TAMN-XXXXXX giữa 2 tài khoản khác nhau
       const seenCodes = new Set();
       const finalUsers = [];
       for (const u of byUsername.values()) {
@@ -668,13 +842,13 @@
       state.users = finalUsers;
       saveJson('tamn_used_ids_v1', Array.from(seenCodes));
 
-      // Hợp nhất đơn hàng VietQR theo updatedAt mới nhất + LOẠI BỎ VĨNH VIỄN MỌI ĐƠN ĐÃ BỊ ADMIN XÓA (delOrders)!
+      // Hợp nhất đơn hàng VietQR & tombstones delOrders
       const delOrdSet = window.getDeletedOrderCodesSetV18();
+      if (fbRoot && Array.isArray(fbRoot.delOrders)) {
+        fbRoot.delOrders.forEach(c => { if (c) delOrdSet.add(String(c).toUpperCase()); });
+      }
       if (vaultData && Array.isArray(vaultData.delOrders)) {
         vaultData.delOrders.forEach(c => { if (c) delOrdSet.add(String(c).toUpperCase()); });
-      }
-      if (coldData && Array.isArray(coldData.delOrders)) {
-        coldData.delOrders.forEach(c => { if (c) delOrdSet.add(String(c).toUpperCase()); });
       }
       window.saveDeletedOrderCodesSetV18(delOrdSet);
 
@@ -683,56 +857,63 @@
         if (!o || !o.code) return;
         if (delOrdSet.has(String(o.code).trim().toUpperCase())) return;
         const prev = ordMap.get(o.code);
-        if (!prev || Number(o.updatedAt || 0) >= Number(prev.updatedAt || 0)) {
-          ordMap.set(o.code, o);
-        }
+        if (!prev || Number(o.updatedAt || 0) >= Number(prev.updatedAt || 0)) ordMap.set(o.code, o);
       };
-      if (coldData && coldData.orders) Object.values(coldData.orders).forEach(putOrd);
-      if (vaultData && vaultData.orders) Object.values(vaultData.orders).forEach(putOrd);
+      if (fbRoot && fbRoot.orders && typeof fbRoot.orders === 'object') Object.values(fbRoot.orders).forEach(putOrd);
+      if (vaultData && vaultData.orders && typeof vaultData.orders === 'object') Object.values(vaultData.orders).forEach(putOrd);
       const vaultOrdersMap = (vaultData && vaultData.orders && typeof vaultData.orders === 'object') ? vaultData.orders : {};
-      let ordersNeedPush = Object.keys(vaultOrdersMap).some(k => delOrdSet.has(String(k).toUpperCase()));
+      let ordersNeedPush = vaultRes.ok && Object.keys(vaultOrdersMap).some(k => delOrdSet.has(String(k).toUpperCase()));
       state.orders.forEach(lo => {
         if (!lo || !lo.code) return;
         if (delOrdSet.has(String(lo.code).trim().toUpperCase())) return;
         const inV = vaultOrdersMap[lo.code];
-        if (!inV || Number(lo.updatedAt || 0) > Number(inV.updatedAt || 0)) ordersNeedPush = true;
+        if (vaultRes.ok && (!inV || Number(lo.updatedAt || 0) > Number(inV.updatedAt || 0))) ordersNeedPush = true;
         putOrd(lo);
       });
       state.orders = Array.from(ordMap.values()).sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
       saveJson('tamn_orders_v1', state.orders);
 
-      // Nếu máy này có cập nhật hoặc vừa xóa đơn VietQR -> đẩy bản sạch lên TextDB Vault (giữ nguyên delOrders)!
-      if ((localNeedPush.length > 0 || ordersNeedPush || !vaultData) && !isLocalSandboxHost()) {
-        const nextVaultUsers = {};
-        Object.keys(vaultUsersMap).forEach(k => {
-          const vu = vaultUsersMap[k];
-          const vc = String((vu && vu.c) || '').toUpperCase();
-          if (vu && !isRevokedBotAccount(vu) && !(vc && delSet.has(vc))) {
-            nextVaultUsers[k] = vu;
+      // Chỉ đẩy lên khi thực sự có dữ liệu mới cục bộ (tiết kiệm quota & không ghi đè rác)
+      if ((localNeedPush.length > 0 || ordersNeedPush) && !isLocalSandboxHost()) {
+        if (hasFb) {
+          const fbPatch = {};
+          localNeedPush.forEach(u => { fbPatch[safeFbKey(u.accountCode)] = u; });
+          if (Object.keys(fbPatch).length) await fbRequest('users', 'PATCH', fbPatch).catch(() => {});
+          if (ordersNeedPush) {
+            const ordPatch = {};
+            state.orders.slice(0, 60).forEach(o => { if (o && o.code) ordPatch[safeFbKey(o.code)] = o; });
+            if (Object.keys(ordPatch).length) await fbRequest('orders', 'PATCH', ordPatch).catch(() => {});
+            await fbRequest('delOrders', 'PUT', Array.from(delOrdSet).slice(-500)).catch(() => {});
           }
-        });
-        finalUsers.forEach(u => { nextVaultUsers[u.username] = compactUserForAutoCloud(u); });
-        const nextOrdersObj = {};
-        state.orders.slice(0, 60).forEach(o => {
-          if (o && o.code && !delOrdSet.has(String(o.code).toUpperCase())) nextOrdersObj[o.code] = o;
-        });
-        const preservedSeason = latestSeasonRec || (vaultData && vaultData.seasonalTheme) || (typeof window.getGlobalSeasonRecordV24 === 'function' ? window.getGlobalSeasonRecordV24() : null);
-        const preservedCourseMedia = latestCourseMediaRec || (vaultData && vaultData.courseMediaConfig) || (typeof window.getCourseMediaConfigV24 === 'function' ? window.getCourseMediaConfigV24() : null);
-        await textDbPut(vaultKey, {
-          v: 13,
-          updatedAt: Date.now(),
-          users: nextVaultUsers,
-          del: Array.from(delSet),
-          delOrders: Array.from(delOrdSet).slice(-500),
-          orders: nextOrdersObj,
-          seasonalTheme: preservedSeason && preservedSeason.id ? preservedSeason : null,
-          courseMediaConfig: preservedCourseMedia && (preservedCourseMedia.baseUrl !== undefined || preservedCourseMedia.overrides) ? preservedCourseMedia : null
-        });
-        await Promise.allSettled(localNeedPush.map(u => Promise.allSettled([
-          textDbPut(`tamn-u13-${cloudUserSlug(u.username)}`, compactUserForAutoCloud(u)),
-          textDbPut(`tamn-id13-${u.accountCode.toLowerCase()}`, compactUserForAutoCloud(u)),
-          kvPutUserTuple(u)
-        ])));
+        }
+        if (vaultId && vaultRes.ok) {
+          const nextVault = ensureVaultShape(vaultData);
+          const nextVaultUsers = {};
+          Object.keys(nextVault.users).forEach(k => {
+            const vu = nextVault.users[k];
+            const vc = String((vu && vu.c) || '').toUpperCase();
+            if (vu && !isRevokedBotAccount(vu) && !(vc && delSet.has(vc))) nextVaultUsers[k] = vu;
+          });
+          finalUsers.forEach(u => { nextVaultUsers[u.username] = compactUserForAutoCloud(u); });
+          const nextOrdersObj = {};
+          state.orders.slice(0, 60).forEach(o => {
+            if (o && o.code && !delOrdSet.has(String(o.code).toUpperCase())) nextOrdersObj[o.code] = o;
+          });
+          const preservedSeason = latestSeasonRec || nextVault.seasonalTheme || (typeof window.getGlobalSeasonRecordV24 === 'function' ? window.getGlobalSeasonRecordV24() : null);
+          const preservedCourseMedia = latestCourseMediaRec || nextVault.courseMediaConfig || (typeof window.getCourseMediaConfigV24 === 'function' ? window.getCourseMediaConfigV24() : null);
+          await restfulVaultPut(vaultId, 'tamn_vault_v25', {
+            v: 25,
+            updatedAt: Date.now(),
+            users: nextVaultUsers,
+            del: Array.from(delSet),
+            delOrders: Array.from(delOrdSet).slice(-500),
+            orders: nextOrdersObj,
+            seasonalTheme: preservedSeason && preservedSeason.id ? preservedSeason : null,
+            courseMediaConfig: preservedCourseMedia && (preservedCourseMedia.baseUrl !== undefined || preservedCourseMedia.overrides) ? preservedCourseMedia : null,
+            progress: nextVault.progress
+          });
+        }
+        await Promise.allSettled(localNeedPush.map(u => kvPutUserTuple(u)));
       }
 
       // Cập nhật phiên đăng nhập hiện tại
@@ -749,13 +930,23 @@
       backupVaultAsync();
       await pullProgressFromCloudForCurrentUser(true);
 
-      state.cloud.status = 'connected';
-      state.cloud.lastSyncAt = new Date().toLocaleTimeString('vi-VN');
-      state.cloud.lastError = '';
+      // Trung thực trạng thái Cloud — KHÔNG báo xanh giả khi tất cả máy chủ lỗi!
+      if (anyRemoteReadOk) {
+        state.cloud.status = 'connected';
+        state.cloud.lastSyncAt = new Date().toLocaleTimeString('vi-VN');
+        state.cloud.lastError = '';
+      } else {
+        state.cloud.status = 'error';
+        state.cloud.lastError = 'Không kết nối được máy chủ đồng bộ — kiểm tra mạng hoặc gắn Firebase trong Admin → Cloud';
+      }
       updateCloudPillUi();
 
       if (showToast) {
-        notify(`🟢 Đã đồng bộ Đám mây đa thiết bị! Hiện có ${state.users.length} tài khoản đăng nhập được trên mọi Điện thoại & Laptop.`);
+        if (anyRemoteReadOk) {
+          notify(`🟢 Đã đồng bộ Đám mây (${hasFb ? 'Firebase + Đa tầng' : 'Cloud Tự Động'})! Hiện có ${state.users.length} tài khoản dùng chung mọi thiết bị.`);
+        } else {
+          notify(`⚠️ ${state.cloud.lastError}`);
+        }
       }
       if (JSON.stringify(state.users) !== prevJson) {
         const safeFullRenderNavs = new Set(['home', 'leaderboard', 'admin', 'pricing', 'settings']);
@@ -763,41 +954,47 @@
         if (safeFullRenderNavs.has(state.nav) || (state.nav === 'duel' && !typingDuel)) render();
         else if (typeof syncChromeUi === 'function') syncChromeUi();
       }
-      if (typeof window.syncAvatarsWithCloudV19 === 'function') {
+      if (typeof window.syncAvatarsWithCloudV19 === 'function' && (showToast || (opts && opts.forceVault))) {
         window.syncAvatarsWithCloudV19().catch(() => {});
       }
       _v13SyncBusy = false;
-      return true;
+      return anyRemoteReadOk;
     } catch (err) {
       state.cloud.status = 'error';
-      state.cloud.lastError = String(err && err.message || err);
+      state.cloud.lastError = String((err && err.message) || err);
       updateCloudPillUi();
       _v13SyncBusy = false;
       return false;
     }
   };
 
-  // Xóa tài khoản đồng bộ trên cả TextDB Vault + Ntfy Stream tombstone
-  const _origPushDelete = window.pushDeleteUserToCloud;
+  // Xóa tài khoản đồng bộ trên Firebase + Restful Vault + Ntfy Stream tombstone
   window.pushDeleteUserToCloud = async function (accountCode) {
     if (isLocalSandboxHost()) return false;
     const code = String(accountCode || '').toUpperCase();
     const target = state.users.find(x => x.accountCode === code);
     const cfg = getCfg();
-    const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
+    const vaultId = getCoreVaultId();
     try {
-      const curVault = await textDbGet(vaultKey);
-      if (curVault && curVault.users) {
-        Object.keys(curVault.users).forEach(uname => {
-          if (curVault.users[uname] && String(curVault.users[uname].c).toUpperCase() === code) {
-            delete curVault.users[uname];
-          }
-        });
-        curVault.del = Array.from(new Set([...(curVault.del || []), code]));
-        await textDbPut(vaultKey, curVault);
+      if (getActiveCloudDbUrl()) {
+        await Promise.allSettled([
+          fbRequest(`deletedUsers/${safeFbKey(code)}`, 'PUT', true),
+          fbRequest(`users/${safeFbKey(code)}`, 'DELETE')
+        ]);
       }
-      if (target && target.username) {
-        await textDbPut(`tamn-u13-${cloudUserSlug(target.username)}`, {});
+      if (vaultId) {
+        const got = await restfulVaultGet(vaultId, 5500);
+        if (got.ok) {
+          const curVault = ensureVaultShape(got.data);
+          Object.keys(curVault.users).forEach(uname => {
+            if (curVault.users[uname] && String(curVault.users[uname].c).toUpperCase() === code) {
+              delete curVault.users[uname];
+            }
+          });
+          curVault.del = Array.from(new Set([...curVault.del, code]));
+          curVault.updatedAt = Date.now();
+          await restfulVaultPut(vaultId, 'tamn_vault_v25', curVault, 7000);
+        }
       }
       if (cfg.ntfyUserStreamTopic) {
         await fetch(`https://ntfy.sh/${cfg.ntfyUserStreamTopic}`, {
@@ -805,13 +1002,14 @@
           body: JSON.stringify({ tp: 'del_u13', c: code, u: target && target.username ? target.username : '', ts: Date.now() })
         }).catch(() => {});
       }
-    } catch {}
-    if (typeof _origPushDelete === 'function') await _origPushDelete(accountCode);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
-    // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
   // DANH SÁCH ĐƠN VIETQR ĐÃ XÓA VĨNH VIỄN (TOMBSTONE ĐỒNG BỘ ĐA TẦNG)
-  // Đảm bảo khi Admin xóa 1 đơn hoặc Xóa tất cả đơn, thoát ra vào lại KHÔNG BAO GIỜ hiện lại!
   // -------------------------------------------------------------------------
   window.getDeletedOrderCodesSetV18 = function () {
     const arr = loadJson('tamn_deleted_orders_v1', []);
@@ -847,25 +1045,27 @@
   window.purgeDeletedOrdersFromCloud = async function (codes) {
     const delOrdSet = window.markOrderCodesDeletedV18(codes);
     if (isLocalSandboxHost() || !isCloudEnabled()) return true;
-    const vaultKey = getCfg().textDbVaultKey || 'tamn-vault13-1939eb1958fd';
+    const vaultId = getCoreVaultId();
     try {
-      const curVault = (await textDbGet(vaultKey, 4500)) || { v: 13, users: {}, del: [], delOrders: [], orders: {} };
-      const mergedDelOrd = new Set([...delOrdSet, ...((curVault.delOrders || []).map(x => String(x).toUpperCase()))]);
-      window.saveDeletedOrderCodesSetV18(mergedDelOrd);
-      if (curVault.orders && typeof curVault.orders === 'object') {
-        Object.keys(curVault.orders).forEach(k => {
-          if (mergedDelOrd.has(String(k).toUpperCase())) delete curVault.orders[k];
-        });
-      }
-      curVault.delOrders = Array.from(mergedDelOrd).slice(-500);
-      curVault.updatedAt = Date.now();
-      await textDbPut(vaultKey, curVault, 5000);
-
       if (getActiveCloudDbUrl()) {
-        await Promise.allSettled((codes || []).map(c => fbRequest(`orders/${safeFbKey(c)}`, 'DELETE')));
+        await Promise.allSettled([
+          ...(codes || []).map(c => fbRequest(`orders/${safeFbKey(c)}`, 'DELETE')),
+          fbRequest('delOrders', 'PUT', Array.from(delOrdSet).slice(-500))
+        ]);
       }
-      if (typeof pushAutoCloudFullSnapshot === 'function') {
-        pushAutoCloudFullSnapshot().catch(() => {});
+      if (vaultId) {
+        const got = await restfulVaultGet(vaultId, 5500);
+        if (got.ok) {
+          const curVault = ensureVaultShape(got.data);
+          const mergedDelOrd = new Set([...delOrdSet, ...curVault.delOrders.map(x => String(x).toUpperCase())]);
+          window.saveDeletedOrderCodesSetV18(mergedDelOrd);
+          Object.keys(curVault.orders).forEach(k => {
+            if (mergedDelOrd.has(String(k).toUpperCase())) delete curVault.orders[k];
+          });
+          curVault.delOrders = Array.from(mergedDelOrd).slice(-500);
+          curVault.updatedAt = Date.now();
+          await restfulVaultPut(vaultId, 'tamn_vault_v25', curVault, 7000);
+        }
       }
       if (getCfg().realtimePushTopic) {
         fetch(`https://ntfy.sh/${getCfg().realtimePushTopic}`, {
@@ -882,23 +1082,30 @@
   window.pushOrderToCloud = async function (ord) {
     if (isLocalSandboxHost() || !isCloudEnabled() || !ord || !ord.code) return false;
     ord.updatedAt = Number(ord.updatedAt || Date.now());
-    const vaultKey = getCfg().textDbVaultKey || 'tamn-vault13-1939eb1958fd';
+    const vaultId = getCoreVaultId();
     try {
-      const curVault = (await textDbGet(vaultKey, 4500)) || { v: 13, users: {}, del: [], orders: {} };
-      if (!curVault.orders || typeof curVault.orders !== 'object') curVault.orders = {};
-      curVault.orders[ord.code] = ord;
-      curVault.updatedAt = Date.now();
-      await textDbPut(vaultKey, curVault, 5000);
+      const jobs = [];
       if (getActiveCloudDbUrl()) {
-        await fbRequest(`orders/${safeFbKey(ord.code)}`, 'PUT', ord).catch(() => {});
+        jobs.push(fbRequest(`orders/${safeFbKey(ord.code)}`, 'PUT', ord).then(() => true).catch(() => false));
       }
+      if (vaultId) {
+        jobs.push((async () => {
+          const got = await restfulVaultGet(vaultId, 5500);
+          if (!got.ok) return false;
+          const curVault = ensureVaultShape(got.data);
+          curVault.orders[ord.code] = ord;
+          curVault.updatedAt = Date.now();
+          return await restfulVaultPut(vaultId, 'tamn_vault_v25', curVault, 7000);
+        })());
+      }
+      const res = await Promise.allSettled(jobs);
       if (getCfg().realtimePushTopic) {
         fetch(`https://ntfy.sh/${getCfg().realtimePushTopic}`, {
           method: 'POST',
           body: JSON.stringify({ sender: CLIENT_INSTANCE_ID, ts: Date.now(), ord: ord.code })
         }).catch(() => {});
       }
-      return true;
+      return res.some(r => r.status === 'fulfilled' && Boolean(r.value));
     } catch {
       return false;
     }
@@ -907,41 +1114,67 @@
   window.pushGlobalSeasonToCloudV24 = async function (rec) {
     if (!rec || !rec.id) return false;
     if (typeof isAdmin === 'function' && !isAdmin()) return false;
-    if (isLocalSandboxHost() || !isCloudEnabled()) return false;
+    if (isLocalSandboxHost() || !isCloudEnabled()) {
+      window.__TAMN_LAST_SEASON_SYNC_V25 = { ok: false, channels: [], localOnly: true, ts: Date.now() };
+      return false;
+    }
     const cfg = getCfg();
     const payload = {
-      id: String(rec.id),
+      id: String(rec.id).toLowerCase(),
       updatedAt: Number(rec.updatedAt) || Date.now(),
       updatedBy: 'admin'
     };
-    const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
-    try {
-      await textDbPut('tamn-theme-v24', payload, 5000);
-      const curVault = await textDbGet(vaultKey, 4500);
-      if (curVault && typeof curVault === 'object') {
-        curVault.seasonalTheme = payload;
-        curVault.updatedAt = Date.now();
-        await textDbPut(vaultKey, curVault, 5000);
-      }
-      if (typeof getActiveCloudDbUrl === 'function' && getActiveCloudDbUrl()) {
-        await fbRequest('siteConfig/seasonalTheme', 'PUT', payload).catch(() => {});
-      }
-      if (cfg.realtimePushTopic) {
-        fetch(`https://ntfy.sh/${cfg.realtimePushTopic}`, {
-          method: 'POST',
-          body: JSON.stringify({ sender: CLIENT_INSTANCE_ID, ts: payload.updatedAt, season: payload.id })
-        }).catch(() => {});
-      }
-      if (cfg.ntfyUserStreamTopic) {
-        fetch(`https://ntfy.sh/${cfg.ntfyUserStreamTopic}`, {
-          method: 'POST',
-          body: JSON.stringify({ tp: 'season_v24', id: payload.id, ts: payload.updatedAt })
-        }).catch(() => {});
-      }
-      return true;
-    } catch {
-      return false;
+    const vaultId = getCoreVaultId();
+    const hasFb = Boolean(getActiveCloudDbUrl());
+    const channels = [];
+
+    const vaultJob = vaultId
+      ? (async () => {
+          const got = await restfulVaultGet(vaultId, 5500);
+          const curVault = ensureVaultShape(got.ok ? got.data : _cachedVaultData);
+          const prevTs = Number((curVault.seasonalTheme && curVault.seasonalTheme.updatedAt) || 0);
+          if (payload.updatedAt >= prevTs) {
+            curVault.seasonalTheme = payload;
+            curVault.updatedAt = Date.now();
+            return await restfulVaultPut(vaultId, 'tamn_vault_v25', curVault, 7000);
+          }
+          return true;
+        })()
+      : Promise.resolve(false);
+
+    const [fbRes, vaultRes, kvRes] = await Promise.allSettled([
+      hasFb ? fbRequest('siteConfig/seasonalTheme', 'PUT', payload).then(() => true).catch(() => false) : Promise.resolve(false),
+      vaultJob,
+      kvPutSeason(payload)
+    ]);
+
+    if (fbRes.status === 'fulfilled' && fbRes.value) channels.push('firebase');
+    if (vaultRes.status === 'fulfilled' && vaultRes.value) channels.push('vault');
+    if (kvRes.status === 'fulfilled' && kvRes.value) channels.push('kv');
+
+    // Bắn thông báo tức thì tới mọi máy đang mở
+    if (cfg.realtimePushTopic) {
+      fetch(`https://ntfy.sh/${cfg.realtimePushTopic}`, {
+        method: 'POST',
+        body: JSON.stringify({ sender: CLIENT_INSTANCE_ID, ts: payload.updatedAt, season: payload.id })
+      }).catch(() => {});
     }
+    if (cfg.ntfyUserStreamTopic) {
+      fetch(`https://ntfy.sh/${cfg.ntfyUserStreamTopic}`, {
+        method: 'POST',
+        body: JSON.stringify({ tp: 'season_v24', id: payload.id, ts: payload.updatedAt })
+      }).catch(() => {});
+    }
+
+    const persistentOk = channels.length > 0;
+    window.__TAMN_LAST_SEASON_SYNC_V25 = { ok: persistentOk, channels, ts: Date.now() };
+    if (persistentOk) {
+      state.cloud.status = 'connected';
+      state.cloud.lastSyncAt = new Date().toLocaleTimeString('vi-VN');
+      state.cloud.lastError = '';
+      updateCloudPillUi();
+    }
+    return persistentOk;
   };
 
   window.pushCourseMediaConfigToCloudV24 = async function (rec) {
@@ -962,29 +1195,35 @@
       updatedAt: Number(rec.updatedAt) || Date.now(),
       updatedBy: 'admin'
     };
-    const vaultKey = cfg.textDbVaultKey || 'tamn-vault13-1939eb1958fd';
+    const vaultId = getCoreVaultId();
     try {
-      await textDbPut('tamn-course-media-v24', payload, 5000);
-      const curVault = await textDbGet(vaultKey, 4500);
-      if (curVault && typeof curVault === 'object') {
-        curVault.courseMediaConfig = payload;
-        curVault.updatedAt = Date.now();
-        await textDbPut(vaultKey, curVault, 5000);
+      const jobs = [];
+      if (getActiveCloudDbUrl()) {
+        jobs.push(fbRequest('siteConfig/courseMediaConfig', 'PUT', payload).then(() => true).catch(() => false));
       }
-      if (typeof getActiveCloudDbUrl === 'function' && getActiveCloudDbUrl()) {
-        await fbRequest('siteConfig/courseMediaConfig', 'PUT', payload).catch(() => {});
+      if (vaultId) {
+        jobs.push((async () => {
+          const got = await restfulVaultGet(vaultId, 5500);
+          if (!got.ok) return false;
+          const curVault = ensureVaultShape(got.data);
+          curVault.courseMediaConfig = payload;
+          curVault.updatedAt = Date.now();
+          return await restfulVaultPut(vaultId, 'tamn_vault_v25', curVault, 7000);
+        })());
       }
+      const res = await Promise.allSettled(jobs);
       if (cfg.realtimePushTopic) {
         fetch(`https://ntfy.sh/${cfg.realtimePushTopic}`, {
           method: 'POST',
           body: JSON.stringify({ sender: CLIENT_INSTANCE_ID, ts: payload.updatedAt, courseMedia: true })
         }).catch(() => {});
       }
-      return true;
+      return res.some(r => r.status === 'fulfilled' && Boolean(r.value));
     } catch {
       return false;
     }
   };
+
 
   // -------------------------------------------------------------------------
   // GHI ĐÈ ĐĂNG KÝ & ĐĂNG NHẬP: CHỜ XÁC NHẬN ĐÁM MÂY & TÌM TRỰC TIẾP O(1)
@@ -1165,12 +1404,40 @@
     }
   }
 
-  // Khởi chạy đồng bộ ngay lập tức với cơ chế mới (hủy vòng lặp 6s cũ để không bao giờ bị chặn IP)
+  // Khởi chạy đồng bộ ngay lập tức + mở SSE Push + tự nối lại khi mở app trên iOS Safari
+  function ensureSseAliveV25() {
+    try {
+      const deadNtfy = !state.cloud.sse || state.cloud.sse.readyState === 2;
+      const deadFb = Boolean(getActiveCloudDbUrl()) && (!state.cloud.fbSse || state.cloud.fbSse.readyState === 2);
+      if ((deadNtfy || deadFb) && typeof startRealtimeCloudSse === 'function') {
+        startRealtimeCloudSse();
+      }
+    } catch {}
+  }
+
+  function onResumeCloudSyncV25() {
+    if (!isCloudEnabled()) return;
+    ensureSseAliveV25();
+    window.syncCloudAll(false, { forceVault: (Date.now() - _lastVaultFetchMs > 90000) });
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') onResumeCloudSyncV25();
+  });
+  window.addEventListener('pageshow', (ev) => {
+    if (ev && ev.persisted) onResumeCloudSyncV25();
+  });
+  window.addEventListener('online', onResumeCloudSyncV25);
+
   if (typeof startCloudAutoSyncLoop === 'function') {
     if (state.cloud && state.cloud.timer) clearInterval(state.cloud.timer);
-    window.syncCloudAll(false);
+    window.syncCloudAll(false, { forceVault: true });
+    if (typeof startRealtimeCloudSse === 'function') startRealtimeCloudSse();
     state.cloud.timer = setInterval(() => {
-      if (document.visibilityState === 'visible') window.syncCloudAll(false);
-    }, Math.max(25000, Number(getCfg().syncIntervalMs) || 35000));
+      if (document.visibilityState === 'visible') {
+        ensureSseAliveV25();
+        window.syncCloudAll(false);
+      }
+    }, Math.max(20000, Number(getCfg().syncIntervalMs) || 25000));
   }
 })();

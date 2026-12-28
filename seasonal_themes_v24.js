@@ -8,8 +8,23 @@
   'use strict';
 
   var STORAGE_KEY = 'tamn_global_season_theme_v24';
+  var PARTICLES_OFF_KEY = 'tamn_season_particles_off_v25';
   var _defaultCrestText = null;
   var _activeActorIdx = 0;
+
+  function isSeasonParticlesMuted() {
+    try { return localStorage.getItem(PARTICLES_OFF_KEY) === '1'; } catch (e) { return false; }
+  }
+  function applyParticlesPref() {
+    var muted = isSeasonParticlesMuted();
+    document.documentElement.setAttribute('data-season-fx', muted ? 'off' : 'on');
+    var btn = document.getElementById('tamn-fx-toggle-btn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', muted ? 'false' : 'true');
+      btn.textContent = muted ? '🚫 Hạt rơi: Tắt' : '❄️ Hạt rơi: Bật';
+    }
+    return muted;
+  }
 
   var SEASONAL_THEMES_V24 = [
     {
@@ -358,6 +373,11 @@
       if (sky && sky.parentNode) sky.parentNode.insertBefore(layer, sky.nextSibling);
       else document.body.insertBefore(layer, document.body.firstChild);
     }
+    applyParticlesPref();
+    if (isSeasonParticlesMuted()) {
+      layer.innerHTML = '';
+      return;
+    }
     layer.innerHTML = buildParticlesHtml(theme);
   }
 
@@ -452,15 +472,31 @@
       return false;
     }
     var theme = findTheme(themeId);
-    var rec = { id: theme.id, updatedAt: Date.now(), updatedBy: 'admin' };
+    var prevTs = Number(readStoredRecord().updatedAt) || 0;
+    var rec = { id: theme.id, updatedAt: Math.max(Date.now(), prevTs + 1), updatedBy: 'admin' };
     _activeActorIdx = 0;
     writeStoredRecord(rec);
     applyGlobalSeasonThemeV24(theme.id);
-    burstAt(window.innerWidth * 0.5, Math.min(240, window.innerHeight * 0.35), theme.burstGlyphs, 14);
-    if (typeof window.pushGlobalSeasonToCloudV24 === 'function') {
-      Promise.resolve(window.pushGlobalSeasonToCloudV24(rec)).catch(function () {});
+    if (!isSeasonParticlesMuted()) {
+      burstAt(window.innerWidth * 0.5, Math.min(240, window.innerHeight * 0.35), theme.burstGlyphs, 14);
     }
-    toast(theme.icon + ' Đã đổi toàn bộ web sang "' + theme.name + '" (Bé Hà Mã: ' + theme.costumeLabel + ')!');
+    var isLocal = typeof window.isLocalSandboxHost === 'function' && window.isLocalSandboxHost();
+    if (typeof window.pushGlobalSeasonToCloudV24 === 'function') {
+      toast(theme.icon + ' Đang áp dụng "' + theme.name + '" & đồng bộ Cloud...');
+      Promise.resolve(window.pushGlobalSeasonToCloudV24(rec)).then(function (ok) {
+        if (ok) {
+          toast('☁️ Đã đồng bộ chủ đề "' + theme.name + '" tới mọi thiết bị!');
+        } else if (isLocal) {
+          toast(theme.icon + ' Đã đổi cục bộ "' + theme.name + '" (bản xem trước localhost).');
+        } else {
+          toast('⚠️ Đã đổi trên máy này nhưng CHƯA lưu lên Cloud — kiểm tra mạng hoặc gắn Firebase trong Admin → Cloud!');
+        }
+      }).catch(function () {
+        toast('⚠️ Đã đổi trên máy này nhưng CHƯA lưu lên Cloud — kiểm tra mạng hoặc gắn Firebase trong Admin → Cloud!');
+      });
+    } else {
+      toast(theme.icon + ' Đã đổi "' + theme.name + '" trên máy này.');
+    }
     var st = getAppState();
     if (st && (st.nav === 'admin' || st.nav === 'home') && typeof window.render === 'function') {
       window.render();
@@ -473,16 +509,18 @@
     var remoteTheme = findTheme(remoteRec.id);
     var remoteTs = Number(remoteRec.updatedAt) || 0;
     var local = readStoredRecord();
-    if (remoteTs < local.updatedAt && local.updatedAt > 0) return false;
-    if (remoteTheme.id === local.id && remoteTs === local.updatedAt) return false;
+    if (local.updatedAt > 0 && remoteTs < local.updatedAt) return false;
+    if (remoteTheme.id === local.id && remoteTs <= local.updatedAt && local.updatedAt > 0) return false;
 
     _activeActorIdx = 0;
     writeStoredRecord({ id: remoteTheme.id, updatedAt: remoteTs || Date.now(), updatedBy: String(remoteRec.updatedBy || 'admin') });
     applyGlobalSeasonThemeV24(remoteTheme.id);
 
     var existingStrip = document.getElementById('tamn-season-home-strip');
+    var adminStudio = document.getElementById('admin-season-studio');
     var st = getAppState();
     if (existingStrip) existingStrip.outerHTML = renderSeasonHomeStripV24();
+    else if (adminStudio && typeof renderAdminSeasonStudioV24 === 'function') adminStudio.outerHTML = renderAdminSeasonStudioV24();
     else if (st && st.nav === 'home' && typeof window.render === 'function') window.render();
     return true;
   }
@@ -548,7 +586,10 @@
             '<strong class="text-sm sm:text-base font-black tracking-tight">' + escHtml(theme.name) + '</strong>' +
             '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/15 border border-white/25">' + escHtml(theme.travelRoute) + '</span>' +
           '</div>' +
-          '<button type="button" onclick="window.previewGlobalSeasonBurstV24()" class="min-h-[36px] px-3 py-1 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold cursor-pointer shrink-0">✨ Hiệu ứng bay</button>' +
+          '<div class="flex flex-wrap items-center gap-1.5 shrink-0">' +
+            '<button id="tamn-fx-toggle-btn" type="button" onclick="window.toggleSeasonParticlesV25()" aria-pressed="' + (isSeasonParticlesMuted() ? 'false' : 'true') + '" class="min-h-[36px] px-3 py-1 rounded-xl bg-black/25 hover:bg-black/35 border border-white/25 text-white text-xs font-bold cursor-pointer shrink-0">' + (isSeasonParticlesMuted() ? '🚫 Hạt rơi: Tắt' : '❄️ Hạt rơi: Bật') + '</button>' +
+            '<button type="button" onclick="window.previewGlobalSeasonBurstV24()" class="min-h-[36px] px-3 py-1 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold cursor-pointer shrink-0">✨ Hiệu ứng bay</button>' +
+          '</div>' +
         '</div>' +
 
         '<div class="tamn-stage-track" aria-hidden="true">' +
@@ -681,6 +722,17 @@
   };
   window.renderSeasonHomeStripV24 = renderSeasonHomeStripV24;
   window.renderAdminSeasonStudioV24 = renderAdminSeasonStudioV24;
+  window.isSeasonParticlesMutedV25 = isSeasonParticlesMuted;
+  window.toggleSeasonParticlesV25 = function () {
+    var nextMuted = !isSeasonParticlesMuted();
+    try { localStorage.setItem(PARTICLES_OFF_KEY, nextMuted ? '1' : '0'); } catch (e) {}
+    applyParticlesPref();
+    mountFxLayer(getActiveTheme());
+    toast(nextMuted ? '🚫 Đã tắt hiệu ứng hạt rơi (vẫn giữ màu & linh vật theo Admin).' : '❄️ Đã bật lại hiệu ứng hạt rơi theo chủ đề!');
+    var st = getAppState();
+    if (st && st.nav === 'settings' && typeof window.render === 'function') window.render();
+    return nextMuted;
+  };
   window.previewGlobalSeasonBurstV24 = function () {
     var t = getActiveTheme();
     burstAt(window.innerWidth * 0.5, Math.min(260, window.innerHeight * 0.36), t.burstGlyphs, 14);
@@ -688,9 +740,18 @@
 
   window.addEventListener('storage', function (ev) {
     if (ev && ev.key === STORAGE_KEY) applyGlobalSeasonThemeV24(readStoredRecord().id);
+    if (ev && ev.key === PARTICLES_OFF_KEY) { applyParticlesPref(); mountFxLayer(getActiveTheme()); }
   });
 
-  function boot() { applyGlobalSeasonThemeV24(readStoredRecord().id); }
+  function boot() {
+    applyParticlesPref();
+    applyGlobalSeasonThemeV24(readStoredRecord().id);
+    if (window.__TAMN_PENDING_SEASON_V24 && window.__TAMN_PENDING_SEASON_V24.id) {
+      var pending = window.__TAMN_PENDING_SEASON_V24;
+      window.__TAMN_PENDING_SEASON_V24 = null;
+      onCloudSeasonSyncV24(pending);
+    }
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();

@@ -558,7 +558,8 @@ function fmtVnd(n) { return Number(n || 0).toLocaleString('vi-VN') + 'đ'; }
 function setSessionCookie(val) {
   try {
     const exp = new Date(Date.now() + 365 * 86400000).toUTCString();
-    document.cookie = `tamn_session_user=${encodeURIComponent(val || '')}; expires=${exp}; path=/; SameSite=Lax`;
+    const sec = location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `tamn_session_user=${encodeURIComponent(val || '')}; expires=${exp}; path=/; SameSite=Lax${sec}`;
   } catch {}
 }
 function getSessionCookie() {
@@ -679,7 +680,7 @@ function getActiveCloudDbUrl() {
 
 function isAutoCloudReady() {
   const cfg = window.TAMN_CLOUD_CONFIG || {};
-  return Boolean(cfg.autoCloudEnabled !== false && cfg.autoCloudMasterId);
+  return Boolean(cfg.autoCloudEnabled !== false && (cfg.autoCloudVaultId || cfg.kvAppKey || cfg.autoCloudMasterId));
 }
 
 function isCloudEnabled() {
@@ -1312,28 +1313,82 @@ async function syncCloudAll(showToast = false) {
   }
 }
 
+let _sseRetryTmV25 = null;
 function startRealtimeCloudSse() {
   const cfg = window.TAMN_CLOUD_CONFIG || {};
-  if (!cfg.realtimePushTopic || typeof EventSource === 'undefined') return;
+  if (typeof EventSource === 'undefined') return;
+  if (_sseRetryTmV25) { clearTimeout(_sseRetryTmV25); _sseRetryTmV25 = null; }
   if (state.cloud.sse) { try { state.cloud.sse.close(); } catch {} state.cloud.sse = null; }
-  try {
-    const es = new EventSource(`https://ntfy.sh/${cfg.realtimePushTopic}/sse`);
-    es.onmessage = (ev) => {
-      try {
-        const d = JSON.parse(ev.data);
-        const msg = d.message ? JSON.parse(d.message) : d;
-        if (msg && msg.season && typeof window.onCloudSeasonSyncV24 === 'function') {
-          window.onCloudSeasonSyncV24({ id: String(msg.season), updatedAt: Number(msg.ts) || Date.now(), updatedBy: 'admin' });
+  if (state.cloud.fbSse) { try { state.cloud.fbSse.close(); } catch {} state.cloud.fbSse = null; }
+
+  const scheduleReconnect = () => {
+    if (_sseRetryTmV25 || document.visibilityState !== 'visible') return;
+    _sseRetryTmV25 = setTimeout(() => {
+      _sseRetryTmV25 = null;
+      if (document.visibilityState === 'visible') startRealtimeCloudSse();
+    }, 4500);
+  };
+
+  if (cfg.realtimePushTopic) {
+    try {
+      const es = new EventSource(`https://ntfy.sh/${cfg.realtimePushTopic}/sse`);
+      es.onmessage = (ev) => {
+        try {
+          const d = JSON.parse(ev.data);
+          const msg = d.message ? JSON.parse(d.message) : d;
+          if (msg && msg.season && typeof window.onCloudSeasonSyncV24 === 'function') {
+            window.onCloudSeasonSyncV24({ id: String(msg.season), updatedAt: Number(msg.ts) || Date.now(), updatedBy: 'admin' });
+          }
+          if (msg && msg.avUser && typeof window.syncAvatarsWithCloudV19 === 'function') {
+            window.syncAvatarsWithCloudV19(String(msg.avUser)).catch(() => {});
+          }
+          if (msg && msg.sender && msg.sender !== CLIENT_INSTANCE_ID) {
+            window.syncCloudAll(false, { forceVault: true });
+          }
+        } catch {
+          window.syncCloudAll(false, { forceVault: true });
         }
-        if (msg && msg.sender && msg.sender !== CLIENT_INSTANCE_ID) {
-          syncCloudAll(false);
-        }
-      } catch {
-        syncCloudAll(false);
-      }
-    };
-    state.cloud.sse = es;
-  } catch {}
+      };
+      es.onerror = () => {
+        try { es.close(); } catch {}
+        if (state.cloud.sse === es) state.cloud.sse = null;
+        scheduleReconnect();
+      };
+      state.cloud.sse = es;
+    } catch {}
+  }
+
+  const fbUrl = typeof getActiveCloudDbUrl === 'function' ? getActiveCloudDbUrl() : '';
+  if (fbUrl) {
+    try {
+      const fbEs = new EventSource(`${fbUrl}/tamn_v9/siteConfig.json`);
+      const handleFbSite = (ev) => {
+        try {
+          const payload = JSON.parse(ev.data || '{}');
+          const p = String(payload.path || '/');
+          const d = payload.data;
+          if (!d) return;
+          const themeObj = p === '/seasonalTheme' ? d : (p === '/' && d.seasonalTheme ? d.seasonalTheme : null);
+          if (themeObj && themeObj.id) {
+            if (typeof window.onCloudSeasonSyncV24 === 'function') window.onCloudSeasonSyncV24(themeObj);
+            else window.__TAMN_PENDING_SEASON_V24 = themeObj;
+          }
+          const mediaObj = p === '/courseMediaConfig' ? d : (p === '/' && d.courseMediaConfig ? d.courseMediaConfig : null);
+          if (mediaObj && typeof window.onCloudCourseMediaSyncV24 === 'function') {
+            window.onCloudCourseMediaSyncV24(mediaObj);
+          }
+        } catch {}
+      };
+      fbEs.addEventListener('put', handleFbSite);
+      fbEs.addEventListener('patch', handleFbSite);
+      fbEs.onerror = () => {
+        try { fbEs.close(); } catch {}
+        if (state.cloud.fbSse === fbEs) state.cloud.fbSse = null;
+        scheduleReconnect();
+      };
+      state.cloud.fbSse = fbEs;
+    } catch {}
+  }
 }
 
 function startCloudAutoSyncLoop() {
@@ -8973,31 +9028,36 @@ window.pushUserAvatarToCloudV19 = async function (username, avatarDataUrl) {
   saveLocalAvatarsMapV19(localMap);
   applyAvatarsMapToMemoryV19(localMap);
 
+  if (typeof window.isLocalSandboxHost === 'function' && window.isLocalSandboxHost()) return true;
   if (typeof isCloudEnabled === 'function' && !isCloudEnabled()) return true;
 
-  const slug = avatarUserSlugV19(uname);
-  const entry = { u: uname, d: compressed, ts: nowTs };
-  const mergeGlobalTask = (async () => {
-    const remoteMap = (await textDbGetJsonV19(AVATAR_CLOUD_MAP_KEY_V19, 4500)) || {};
-    const nextMap = (remoteMap && typeof remoteMap === 'object' && !Array.isArray(remoteMap)) ? remoteMap : {};
-    Object.entries(localMap).forEach(([k, v]) => {
-      if (!v || !v.d || v.d.length > 26000) return;
-      if (!nextMap[k] || Number(v.ts || 0) >= Number(nextMap[k].ts || 0)) {
-        nextMap[k] = { d: v.d, ts: Number(v.ts || nowTs) };
-      }
-    });
-    nextMap[uname] = { d: compressed, ts: nowTs };
-    saveLocalAvatarsMapV19(nextMap);
-    applyAvatarsMapToMemoryV19(nextMap);
-    return await textDbPutJsonV19(AVATAR_CLOUD_MAP_KEY_V19, nextMap, 5500);
-  })();
-
-  await Promise.allSettled([
-    textDbPutJsonV19(`tamn-av19-${slug}`, entry, 4500),
-    mergeGlobalTask
-  ]);
-
   const cfg = window.TAMN_CLOUD_CONFIG || {};
+  const fbUrl = typeof getActiveCloudDbUrl === 'function' ? getActiveCloudDbUrl() : '';
+  const avVaultId = String(cfg.autoCloudAvatarsId || '').trim();
+  const jobs = [];
+
+  if (fbUrl) {
+    jobs.push(fbRequest(`avatars/${safeFbKey(uname)}`, 'PUT', { d: compressed, ts: nowTs }).catch(() => false));
+  }
+  if (avVaultId && typeof window._tamnRestfulVaultGetV25 === 'function' && typeof window._tamnRestfulVaultPutV25 === 'function') {
+    jobs.push((async () => {
+      const got = await window._tamnRestfulVaultGetV25(avVaultId, 5000);
+      const nextMap = (got && got.ok && got.data && typeof got.data === 'object' && !Array.isArray(got.data)) ? { ...got.data } : {};
+      Object.entries(localMap).forEach(([k, v]) => {
+        if (!v || !v.d || v.d.length > 26000) return;
+        if (!nextMap[k] || Number(v.ts || 0) >= Number(nextMap[k].ts || 0)) {
+          nextMap[k] = { d: v.d, ts: Number(v.ts || nowTs) };
+        }
+      });
+      nextMap[uname] = { d: compressed, ts: nowTs };
+      saveLocalAvatarsMapV19(nextMap);
+      applyAvatarsMapToMemoryV19(nextMap);
+      return await window._tamnRestfulVaultPutV25(avVaultId, 'tamn_avatars_v25', nextMap, 6500);
+    })());
+  }
+
+  await Promise.allSettled(jobs);
+
   if (cfg.realtimePushTopic) {
     fetch(`https://ntfy.sh/${cfg.realtimePushTopic}`, {
       method: 'POST',
@@ -9008,15 +9068,16 @@ window.pushUserAvatarToCloudV19 = async function (username, avatarDataUrl) {
 };
 
 let _avSyncBusyV19 = false;
+let _avFetchedOnceV25 = false;
 window.syncAvatarsWithCloudV19 = async function (specificUsername = '') {
   if (_avSyncBusyV19 && !specificUsername) return false;
   if (typeof isCloudEnabled === 'function' && !isCloudEnabled()) return false;
+  if (_avFetchedOnceV25 && !specificUsername && !(typeof getActiveCloudDbUrl === 'function' && getActiveCloudDbUrl())) return false;
   _avSyncBusyV19 = true;
   try {
     const localMap = getLocalAvatarsMapV19();
     let needPushLocal = false;
 
-    // 1. Tự động nén & đưa mọi ảnh đại diện sẵn có trên máy (kể cả ảnh Admin trên điện thoại) vào kho đồng bộ!
     const allLocalCandidates = [...(state.users || [])];
     if (state.currentUser) allLocalCandidates.push(state.currentUser);
     for (const u of allLocalCandidates) {
@@ -9032,17 +9093,21 @@ window.syncAvatarsWithCloudV19 = async function (specificUsername = '') {
       }
     }
 
-    // 2. Tải bản đồ ảnh đại diện toàn hệ thống (cho BXH Top 1..N, Giao lưu, Đối kháng) + khóa riêng nếu mới đăng nhập
-    const tasks = [textDbGetJsonV19(AVATAR_CLOUD_MAP_KEY_V19, 4500)];
-    const specClean = String(specificUsername || (state.currentUser && state.currentUser.username) || '').trim().toLowerCase();
-    if (specClean) {
-      tasks.push(textDbGetJsonV19(`tamn-av19-${avatarUserSlugV19(specClean)}`, 4000));
-    }
-    const [remoteGlobal, remoteSingle] = await Promise.all(tasks);
+    const cfg = window.TAMN_CLOUD_CONFIG || {};
+    const fbUrl = typeof getActiveCloudDbUrl === 'function' ? getActiveCloudDbUrl() : '';
+    const avVaultId = String(cfg.autoCloudAvatarsId || '').trim();
+    const [fbAvatars, vaultRes] = await Promise.all([
+      fbUrl ? fbRequest('avatars', 'GET').catch(() => null) : Promise.resolve(null),
+      (avVaultId && typeof window._tamnRestfulVaultGetV25 === 'function')
+        ? window._tamnRestfulVaultGetV25(avVaultId, 5000)
+        : Promise.resolve({ ok: false, data: null })
+    ]);
+    if (vaultRes && vaultRes.ok) _avFetchedOnceV25 = true;
 
     const mergedMap = { ...localMap };
-    if (remoteGlobal && typeof remoteGlobal === 'object' && !Array.isArray(remoteGlobal)) {
-      Object.entries(remoteGlobal).forEach(([k, v]) => {
+    const mergeRemote = (remoteObj) => {
+      if (!remoteObj || typeof remoteObj !== 'object' || Array.isArray(remoteObj)) return;
+      Object.entries(remoteObj).forEach(([k, v]) => {
         if (!v || !v.d) return;
         const lk = String(k).trim().toLowerCase();
         if (!mergedMap[lk] || Number(v.ts || 0) >= Number(mergedMap[lk].ts || 0)) {
@@ -9051,22 +9116,22 @@ window.syncAvatarsWithCloudV19 = async function (specificUsername = '') {
           needPushLocal = true;
         }
       });
-    } else if (Object.keys(localMap).length > 0) {
-      needPushLocal = true;
-    }
+    };
 
-    if (remoteSingle && remoteSingle.u && remoteSingle.d) {
-      const sk = String(remoteSingle.u).trim().toLowerCase();
-      if (!mergedMap[sk] || Number(remoteSingle.ts || 0) >= Number(mergedMap[sk].ts || 0)) {
-        mergedMap[sk] = { d: remoteSingle.d, ts: Number(remoteSingle.ts || 0) };
-      }
+    mergeRemote(fbAvatars);
+    if (vaultRes && vaultRes.ok) mergeRemote(vaultRes.data);
+    if (!fbAvatars && !(vaultRes && vaultRes.ok) && Object.keys(localMap).length > 0) {
+      needPushLocal = false;
     }
 
     saveLocalAvatarsMapV19(mergedMap);
     const uiChanged = applyAvatarsMapToMemoryV19(mergedMap);
 
-    if (needPushLocal) {
-      textDbPutJsonV19(AVATAR_CLOUD_MAP_KEY_V19, mergedMap, 5000).catch(() => {});
+    if (needPushLocal && !(typeof window.isLocalSandboxHost === 'function' && window.isLocalSandboxHost())) {
+      if (fbUrl) fbRequest('avatars', 'PATCH', mergedMap).catch(() => {});
+      if (avVaultId && vaultRes && vaultRes.ok && typeof window._tamnRestfulVaultPutV25 === 'function') {
+        window._tamnRestfulVaultPutV25(avVaultId, 'tamn_avatars_v25', mergedMap, 6000).catch(() => {});
+      }
     }
 
     if (uiChanged && !(typeof _uMicV16 !== 'undefined' && _uMicV16.active)) {
@@ -9923,9 +9988,16 @@ function renderSettings(v) {
           <div><div class="font-bold">🎹 Hiệu ứng âm gõ phím (mỗi phím 1 nốt nhỏ êm tai)</div></div>
           <button onclick="toggleTypingSoundSetting()" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ${state.settings.typingSound?'bg-[var(--primary)] text-white':'bg-white border border-[var(--border)]'}">${state.settings.typingSound?'🔊 Đang BẬT':'🔇 Đang TẮT'}</button>
         </div>
-        <div class="flex justify-between items-center p-3 rounded-xl bg-[var(--content)]">
+        <div class="flex justify-between items-center gap-2 p-3 rounded-xl bg-[var(--content)]">
           <div><div class="font-bold">✨ Hiệu ứng chuyển động du lịch</div></div>
-          <button onclick="toggleAnimationsSetting()" class="px-4 py-2 rounded-xl font-extrabold cursor-pointer ${state.settings.animations?'bg-[var(--primary)] text-white':'bg-white border border-[var(--border)]'}">${state.settings.animations?'✨ Đang BẬT':'⏸️ Đang TẮT'}</button>
+          <button onclick="toggleAnimationsSetting()" class="shrink-0 px-4 py-2 rounded-xl font-extrabold cursor-pointer ${state.settings.animations?'bg-[var(--primary)] text-white':'bg-[var(--card)] border border-[var(--border)]'}">${state.settings.animations?'✨ Đang BẬT':'⏸️ Đang TẮT'}</button>
+        </div>
+        <div class="flex justify-between items-center gap-2 p-3 rounded-xl bg-[var(--content)]">
+          <div>
+            <div class="font-bold">❄️ Hiệu ứng hạt rơi chủ đề mùa</div>
+            <div class="text-[var(--muted-foreground)]">Tắt để nhẹ máy hơn (vẫn giữ màu nền &amp; linh vật theo Admin)</div>
+          </div>
+          <button type="button" onclick="if(window.toggleSeasonParticlesV25)window.toggleSeasonParticlesV25()" aria-pressed="${!(typeof window.isSeasonParticlesMutedV25==='function'&&window.isSeasonParticlesMutedV25())?'true':'false'}" class="shrink-0 px-4 py-2 rounded-xl font-extrabold cursor-pointer ${!(typeof window.isSeasonParticlesMutedV25==='function'&&window.isSeasonParticlesMutedV25())?'bg-[var(--primary)] text-white':'bg-[var(--card)] border border-[var(--border)]'}">${!(typeof window.isSeasonParticlesMutedV25==='function'&&window.isSeasonParticlesMutedV25())?'❄️ Đang BẬT':'🚫 Đang TẮT'}</button>
         </div>
         <div class="flex justify-between items-center p-3 rounded-xl bg-[var(--content)]">
           <div><div class="font-bold">🎥🎙️ Quyền Camera & Micro</div><div class="text-[var(--muted-foreground)]">${state.deviceCamOk&&state.deviceMicOk?'Đã cấp quyền Cam & Mic ✓':'Bấm để bật Cam & Mic'}</div></div>
@@ -10251,8 +10323,8 @@ function clearAdminCloudUrl() {
 
 function copyGeneratedConfigJs() {
   const url = getActiveCloudDbUrl() || normalizeFirebaseUrl(document.getElementById('adm-cloud-url-inp')?.value || '');
-  const cfg = window.TAMN_CLOUD_CONFIG || {};
-  const snippet = `window.TAMN_CLOUD_CONFIG = {\n  firebaseDbUrl: "${url}",\n  autoCloudEnabled: true,\n  autoCloudMasterId: "${cfg.autoCloudMasterId || ''}",\n  realtimePushTopic: "${cfg.realtimePushTopic || ''}",\n  snapshotTopic: "${cfg.snapshotTopic || ''}",\n  syncIntervalMs: 7000\n};`;
+  const cfg = { ...(window.TAMN_CLOUD_CONFIG || {}), firebaseDbUrl: url };
+  const snippet = `window.TAMN_CLOUD_CONFIG = ${JSON.stringify(cfg, null, 2)};`;
   copyText(snippet, 'Đã sao chép nội dung config.js để dán lên GitHub');
 }
 
@@ -10534,50 +10606,71 @@ function renderAdmin(v) {
         </div>
       ` : state.adminTab === 'cloud' ? `
         <div class="space-y-4 text-xs">
-          <div class="travel-card p-5 space-y-3 border ${isCloudEnabled()?'border-emerald-400 bg-emerald-50/30':'border-amber-300 bg-amber-50/30'}">
+          <div class="travel-card p-5 space-y-3 border ${state.cloud.status==='error'?'border-rose-400':isCloudEnabled()?'border-emerald-400':'border-amber-300'}">
             <div class="flex flex-wrap justify-between items-center gap-2">
-              <div class="font-black text-base ${isCloudEnabled()?'text-emerald-800':'text-amber-900'}">
-                ${isCloudEnabled() ? '🟢 Đã Bật Đám Mây Tự Động (Zero-Config Cloud + Live Push) — Laptop & Điện Thoại Dùng Chung 1 Kho Tài Khoản!' : '⚠️ Chưa Liên Kết Đám Mây — Tài Khoản Đang Lưu Riêng Từng Máy'}
+              <div class="font-black text-base ${state.cloud.status==='error'?'text-[var(--color-text-error)]':isCloudEnabled()?'text-[var(--color-text-success)]':'text-[var(--color-text-warning)]'}">
+                ${getActiveCloudDbUrl()
+                  ? '🔥 Đang Dùng Firebase Realtime Database Riêng + Dự Phòng Đa Tầng'
+                  : (state.cloud.status === 'error'
+                    ? '⚠️ Mất Kết Nối Đồng Bộ Đám Mây — Hãy Kiểm Tra Mạng Hoặc Gắn Firebase'
+                    : (isCloudEnabled()
+                      ? '☁️ Cloud Tự Động Đa Tầng (Restful Vault + KV + Live Push)'
+                      : '⚠️ Chưa Liên Kết Đám Mây — Tài Khoản Đang Lưu Riêng Từng Máy'))}
               </div>
-              <button onclick="syncCloudAll(true)" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">🔄 Đồng bộ ngay bây giờ</button>
+              <button onclick="syncCloudAll(true)" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">🔄 Đồng bộ ngay</button>
             </div>
-            <p class="text-slate-700 leading-relaxed">
-              Hệ thống <strong>Cloud Tự Động v12</strong> đã được kích hoạt sẵn trong <code>config.js</code> và gộp sẵn cả 3 tài khoản từ Laptop & Điện thoại của bạn (<code>vanhung123</code> 💎 ULTRA • <code>vanhung23</code> ⚡ PRO • <code>vanhung555</code> 🌱 FREE — tự động tách ID trùng <code>TAMN-100001</code> thành <code>TAMN-100003</code> và đồng bộ mật khẩu ngay khi bạn mở trình duyệt cũ). Mọi tài khoản đăng ký mới hay nâng gói trên bất kỳ thiết bị nào đều tự động cập nhật sang máy kia trong vài giây!
+            <p class="text-[var(--color-text-secondary)] leading-relaxed">
+              Mọi <strong>Tài khoản</strong>, <strong>Avatar</strong>, <strong>Tiến độ</strong> và <strong>Giao diện Mùa của Admin</strong> đều đồng bộ tự động giữa iPhone/iPad, Android và Laptop. Khuyên dùng gắn thêm <strong>Firebase Realtime Database riêng</strong> (miễn phí vĩnh viễn, độ trễ &lt;0.5s) để thuộc toàn quyền sở hữu của bạn.
             </p>
-            ${state.cloud.lastSyncAt ? `<div class="font-mono text-emerald-800 font-bold">Lần đồng bộ gần nhất: ${escapeHtml(state.cloud.lastSyncAt)} • Tổng ${state.users.length} tài khoản trên Cloud</div>` : ''}
-            ${state.cloud.lastError ? `<div class="p-2.5 rounded-xl bg-rose-100 text-rose-800 font-bold">Ghi chú kết nối: ${escapeHtml(state.cloud.lastError)}</div>` : ''}
+            <div class="flex flex-wrap gap-2 font-mono text-[11px]">
+              <span class="px-2.5 py-1 rounded-full bg-[var(--content)] text-[var(--color-text-primary)] border border-[var(--border)]">Trạng thái: ${state.cloud.status === 'connected' ? '🟢 Đã kết nối' : state.cloud.status === 'syncing' ? '🔄 Đang đồng bộ' : '🔴 Lỗi / Chưa kết nối'}</span>
+              <span class="px-2.5 py-1 rounded-full bg-[var(--content)] text-[var(--color-text-primary)] border border-[var(--border)]">👥 ${state.users.length} TK</span>
+              ${state.cloud.lastSyncAt ? `<span class="px-2.5 py-1 rounded-full bg-[var(--content)] text-[var(--color-text-success)] border border-[var(--border)]">🕒 ${escapeHtml(state.cloud.lastSyncAt)}</span>` : ''}
+            </div>
+            ${state.cloud.lastError ? `<div class="p-2.5 rounded-xl bg-[var(--color-error-muted)] text-[var(--color-text-error)] font-bold">Ghi chú kết nối: ${escapeHtml(state.cloud.lastError)}</div>` : ''}
 
-            <form onsubmit="saveAdminCloudUrl(event)" class="space-y-2.5 pt-2 border-t border-emerald-200">
-              <label class="block font-extrabold text-slate-800">🔗 Tùy chọn nâng cao — Gắn thêm Firebase Realtime Database riêng (không bắt buộc vì Cloud Tự Động đã bật):</label>
+            <form onsubmit="saveAdminCloudUrl(event)" class="space-y-2.5 pt-2 border-t border-[var(--border)]">
+              <label class="block font-extrabold text-[var(--color-text-primary)]">🔥 Gắn Firebase Realtime Database riêng (Ưu tiên số 1 — khuyến nghị):</label>
               <div class="flex flex-wrap gap-2">
                 <input id="adm-cloud-url-inp" type="url" required value="${escapeHtml(getActiveCloudDbUrl())}"
                   placeholder="https://ten-du-an-cua-ban-default-rtdb.asia-southeast1.firebasedatabase.app"
-                  class="flex-1 min-w-64 px-3.5 py-2.5 rounded-xl bg-white border border-[var(--border)] font-mono text-xs" />
+                  class="flex-1 min-w-64 px-3.5 py-2.5 rounded-xl bg-[var(--content)] text-[var(--color-text-primary)] border border-[var(--border-control)] font-mono text-xs" />
                 <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">✅ Lưu Firebase Riêng</button>
-                <button type="button" onclick="copyGeneratedConfigJs()" class="px-3.5 py-2.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer">📋 Copy mã config.js</button>
-                ${localStorage.getItem('tamn_cloud_db_url_v1') ? `<button type="button" onclick="clearAdminCloudUrl()" class="px-3 py-2.5 rounded-xl bg-rose-100 text-rose-700 font-bold cursor-pointer">Dùng Cloud Tự Động</button>` : ''}
+                <button type="button" onclick="copyGeneratedConfigJs()" class="px-3.5 py-2.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer">📋 Copy config.js</button>
+                ${localStorage.getItem('tamn_cloud_db_url_v1') ? `<button type="button" onclick="clearAdminCloudUrl()" class="px-3 py-2.5 rounded-xl bg-[var(--color-error-muted)] text-[var(--color-text-error)] font-bold cursor-pointer">Về Cloud Tự Động</button>` : ''}
               </div>
             </form>
+
+            <details class="rounded-xl bg-[var(--content)] border border-[var(--border)] p-3 space-y-2">
+              <summary class="cursor-pointer font-extrabold text-[var(--color-text-primary)]">📖 Hướng dẫn 3 bước tạo Firebase miễn phí (gắn 1 lần dùng vĩnh viễn)</summary>
+              <ol class="list-decimal pl-5 space-y-1.5 text-[var(--color-text-secondary)] leading-relaxed pt-2">
+                <li>Vào <strong>console.firebase.google.com</strong> → tạo Project mới → chọn <strong>Build → Realtime Database → Create Database</strong> (chọn vùng Singapore <code>asia-southeast1</code>, bật chế độ <em>Test mode</em>).</li>
+                <li>Ở tab <strong>Rules</strong>, dán đoạn quy tắc sau rồi bấm <strong>Publish</strong>:
+                  <pre class="mt-1 p-2.5 rounded-lg bg-[var(--color-background-card)] text-[var(--color-text-primary)] border border-[var(--border)] font-mono text-[11px] overflow-x-auto">{ "rules": { "tamn_v9": { ".read": true, ".write": true } } }</pre>
+                </li>
+                <li>Copy URL dạng <code>https://...-default-rtdb.asia-southeast1.firebasedatabase.app</code> dán vào ô trên → bấm <strong>Lưu Firebase Riêng</strong> → bấm <strong>Copy config.js</strong> dán đè vào file <code>config.js</code> trên kho mã nguồn để mọi thiết bị tự nhận.</li>
+              </ol>
+            </details>
           </div>
 
-          <div class="travel-card p-5 space-y-3 border border-[var(--border)] bg-sky-50/20">
-            <div class="font-black text-sm text-sky-900">⚡ Đồng Bộ Nhanh 1 Chạm Qua Link Zalo (Tự Tách Mã ID Trùng — Không Cần Tải File!)</div>
-            <p class="text-slate-700">Trên máy có tài khoản (VD: Điện thoại) bấm <strong>📋 Copy Link Đồng Bộ</strong> → gửi sang Zalo → bấm mở link đó trên Laptop là <strong>tự động gộp đủ 100% tài khoản & tự cấp ID riêng nếu trùng <code>TAMN-100001</code></strong>!</p>
+          <div class="travel-card p-5 space-y-3 border border-[var(--border)]">
+            <div class="font-black text-sm text-[var(--color-text-accent)]">⚡ Đồng Bộ Nhanh 1 Chạm Qua Link Chia Sẻ (Tự Tách Mã ID Trùng)</div>
+            <p class="text-[var(--color-text-secondary)]">Trên máy đang có tài khoản bấm <strong>📋 Copy Link Đồng Bộ</strong> → gửi sang máy khác → bấm mở link đó là <strong>tự động gộp đủ tài khoản &amp; tự cấp ID riêng nếu trùng <code>TAMN-100001</code></strong>.</p>
             <div class="flex flex-wrap gap-2">
               <button onclick="copyInstantSyncLink()" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold cursor-pointer">📋 Copy Link Đồng Bộ (${state.users.length} TK)</button>
             </div>
-            <input id="adm-sync-code-out" readonly placeholder="Link đồng bộ sẽ hiện ở đây sau khi bấm Copy..." class="w-full px-3 py-2 rounded-xl bg-white border border-[var(--border)] font-mono text-[11px] text-slate-600" />
-            <form onsubmit="applyManualSyncCode(event)" class="flex flex-wrap gap-2 pt-2 border-t border-sky-200">
-              <input id="adm-sync-code-inp" required placeholder="Hoặc dán Link / Mã đồng bộ từ máy kia vào đây..." class="flex-1 min-w-52 px-3 py-2 rounded-xl bg-white border border-[var(--border)] font-mono text-xs" />
+            <input id="adm-sync-code-out" readonly placeholder="Link đồng bộ sẽ hiện ở đây sau khi bấm Copy..." class="w-full px-3 py-2 rounded-xl bg-[var(--content)] text-[var(--color-text-primary)] border border-[var(--border)] font-mono text-[11px]" />
+            <form onsubmit="applyManualSyncCode(event)" class="flex flex-wrap gap-2 pt-2 border-t border-[var(--border)]">
+              <input id="adm-sync-code-inp" required placeholder="Hoặc dán Link / Mã đồng bộ từ máy kia vào đây..." class="flex-1 min-w-52 px-3 py-2 rounded-xl bg-[var(--content)] text-[var(--color-text-primary)] border border-[var(--border)] font-mono text-xs" />
               <button type="submit" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-white font-extrabold cursor-pointer">✅ Gộp Ngay</button>
             </form>
           </div>
 
           <div class="travel-card p-5 space-y-3">
-            <div class="font-extrabold text-sm text-slate-900">📦 Hoặc Xuất / Nhập File Dự Phòng (JSON)</div>
+            <div class="font-extrabold text-sm text-[var(--color-text-primary)]">📦 Hoặc Xuất / Nhập File Dự Phòng (JSON)</div>
             <div class="flex flex-wrap gap-2">
               <button onclick="exportBackupJsonFile()" class="px-4 py-2 rounded-xl bg-slate-800 text-white font-extrabold cursor-pointer">⬇️ Xuất file JSON</button>
-              <label class="px-4 py-2 rounded-xl bg-[var(--primary)] text-white font-extrabold cursor-pointer">⬆️ Nhập & Gộp JSON<input type="file" accept=".json,application/json" onchange="importMergeBackupJson(this)" class="hidden" /></label>
+              <label class="px-4 py-2 rounded-xl bg-[var(--primary)] text-white font-extrabold cursor-pointer">⬆️ Nhập &amp; Gộp JSON<input type="file" accept=".json,application/json" onchange="importMergeBackupJson(this)" class="hidden" /></label>
             </div>
           </div>
         </div>
