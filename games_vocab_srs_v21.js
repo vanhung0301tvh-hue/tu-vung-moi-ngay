@@ -446,6 +446,8 @@
 
       const gameId = cfg.gameId || state.nav || 'quiz_lt';
       const isArcade = Boolean(typeof ALL_ARCADE_GAMES_V13 !== 'undefined' && ALL_ARCADE_GAMES_V13.some(g => g.id === gameId));
+      const customCombatLoop = Boolean(cfg.customCombatLoop);
+      const endless = Boolean(cfg.endless || state.gmEndlessMode);
       const tierCfg = SURVIVAL_TIERS_V23[state.gmSurvivalTier] || SURVIVAL_TIERS_V23.captain;
 
       const sess = {
@@ -455,6 +457,8 @@
         gameName: cfg.gameName || 'Luyện Từ Vựng',
         icon: cfg.icon || '🎮',
         rewardCoins: Number(cfg.rewardCoins) || 10,
+        customCombatLoop,
+        endless,
         sourceKey: sk,
         sourceTitle: getActiveGameTitleV18(),
         words: [...batchWords],
@@ -470,7 +474,7 @@
         finished: false,
         intervals: [],
         survival: {
-          enabled: isArcade,
+          enabled: isArcade && !customCombatLoop,
           tier: tierCfg.id,
           tierLabel: tierCfg.label,
           coinMult: tierCfg.mult,
@@ -578,7 +582,12 @@
             if (qIdx >= 0) this.queue.splice(qIdx, 1);
             this.updateBadgeDom();
 
-            if (this.queue.length === 0 || this.masteredSet.size >= this.total) {
+            if (this.queue.length === 0 || (!this.endless && this.masteredSet.size >= this.total)) {
+              if (this.endless) {
+                this.queue = [...this.words].sort(() => Math.random() - 0.5);
+                this.updateBadgeDom();
+                return { finished: false, cycleWrapped: true };
+              }
               this.finishVictory();
               return { finished: true };
             }
@@ -674,6 +683,56 @@
           }
 
           renderBatchVictoryViewV18(this.v, this, { elapsedSec, acc, coinsBonus, totalPts, medal });
+        },
+
+        finishEndless(waveReached, score) {
+          if (this.finished) return;
+          this.finished = true;
+          this.cleanup();
+          const wv = Math.max(1, Number(waveReached) || 1);
+          const sc = Math.max(0, Number(score) || 0);
+          const isNewBest = Boolean(window.TamnStylized3D && window.TamnStylized3D.saveBestWave(this.gameId, wv));
+          const best = window.TamnStylized3D ? window.TamnStylized3D.loadBestWave(this.gameId) : wv;
+          const acc = Math.round((this.correctHits / Math.max(1, this.attempts)) * 100);
+          const coinsBonus = Math.max(10, Math.round(wv * 8 + this.correctHits * 2));
+          if (state.currentUser && typeof isAdmin === 'function' && !isAdmin()) {
+            state.currentUser.coins = (state.currentUser.coins || 0) + coinsBonus;
+            if (typeof saveUsers === 'function') saveUsers();
+            if (typeof syncChromeUi === 'function') syncChromeUi();
+          }
+          recordMatchHistoryEntryV18({
+            id: this.id,
+            ts: Date.now(),
+            gameId: this.gameId,
+            gameName: `${this.gameName} (Vô Tận)`,
+            icon: this.icon,
+            sourceTitle: `Wave ${wv}`,
+            batchCount: Math.max(1, this.correctHits),
+            accuracy: acc,
+            elapsedSec: Math.max(1, Math.round((Date.now() - this.startedAt) / 1000)),
+            pts: sc,
+            coinsEarned: coinsBonus,
+            coins: coinsBonus,
+            medal: wv >= 5 ? 'S+' : wv >= 3 ? 'A' : 'B'
+          });
+          this.v.innerHTML = `
+            <div class="max-w-lg mx-auto bg-white rounded-3xl p-6 sm:p-8 border border-sky-200 shadow-xl text-center space-y-4">
+              <div class="text-5xl">${isNewBest ? '🏆' : '♾️'}</div>
+              <div class="space-y-1">
+                <div class="inline-block px-3 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black">${isNewBest ? 'KỶ LỤC MỚI!' : 'TỔNG KẾT VÔ TẬN'}</div>
+                <h2 class="text-2xl font-black text-slate-900">${escapeHtml(this.gameName)}</h2>
+                <p class="text-xs font-bold text-slate-600">Đạt tới Wave <strong>${wv}</strong> (Kỷ lục: Wave ${best}) • ${sc} PTS • +${coinsBonus} 🪙</p>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-xs">
+                <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200"><div class="font-black text-lg text-sky-700">${wv}</div><div class="text-slate-600 font-bold">Wave đạt</div></div>
+                <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="font-black text-lg text-emerald-700">${this.correctHits}</div><div class="text-slate-600 font-bold">Từ đúng</div></div>
+                <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200"><div class="font-black text-lg text-amber-700">${acc}%</div><div class="text-slate-600 font-bold">Chính xác</div></div>
+              </div>
+              <div class="flex flex-wrap justify-center gap-2.5 pt-2">
+                <button type="button" onclick="go('${this.gameId}')" class="min-h-[44px] px-5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-black text-xs cursor-pointer shadow">🔄 Chơi lại Vô Tận</button>
+                <button type="button" onclick="go('games')" class="min-h-[44px] px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs cursor-pointer">← Kho Game</button>
+              </div>
+            </div>`;
         }
       };
 
@@ -1194,7 +1253,21 @@
     const doneMap = state.gmSetConquered[state.gameSourceKey] || {};
 
     v.innerHTML = `
-      <div class="space-y-4 sm:space-y-5 max-w-6xl mx-auto min-w-0 overflow-x-clip">
+      <div class="space-y-3 sm:space-y-4 max-w-6xl mx-auto min-w-0 overflow-x-clip">
+        <!-- THANH TÓM TẮT BỘ TỪ GỌN GÀNG (Bấm Đổi bộ từ để mở đầy đủ 2×2) -->
+        <div class="bg-[var(--card)] rounded-2xl px-3.5 py-2.5 border border-[var(--border)] shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs min-w-0">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/35 text-sky-700 font-black shrink-0">📚 Bộ từ</span>
+            <span class="font-extrabold text-[var(--color-text-primary)] truncate max-w-[200px] sm:max-w-[340px]">${escapeHtml(curTopic ? curTopic.name : getActiveGameTitleV18())}</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 font-extrabold shrink-0">${preview.batch.length} từ/ván</span>
+            <span class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-700 font-bold shrink-0">Xong ${setProg.conqueredInSet}/${setProg.totalInSet}</span>
+          </div>
+          <button type="button" id="gm26-toggle-cfg" onclick="state.gmConfigOpen=!state.gmConfigOpen;render()" class="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[var(--content)] border border-[var(--border)] hover:border-sky-500 text-[var(--color-text-primary)] font-black cursor-pointer shrink-0 transition">
+            ${state.gmConfigOpen ? '▲ Thu gọn bộ từ' : '⚙️ Đổi bộ từ'}
+          </button>
+        </div>
+
+        ${state.gmConfigOpen ? `
         <!-- KHUNG ĐIỀU KHIỂN 2×2 LUYỆN TẬP THÔNG MINH -->
         <div class="bg-[var(--card)] rounded-3xl p-4 sm:p-6 border border-[var(--border)] shadow-sm space-y-4 min-w-0">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -1327,10 +1400,14 @@
             </div>
           ` : ''}
         </div>
+        ` : ''}
 
-        <!-- THANH CHỌN DẠNG BÀI + ÂM LƯỢNG + X TỪ SẴN SÀNG -->
-        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-          <h2 class="text-base sm:text-lg font-black text-[var(--color-text-primary)]">Chọn dạng bài:</h2>
+        <!-- 2 TAB CHÍNH: 5 GAME 3D STYLIZED CHỦ LỰC & ÔN NHANH SRS -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+          <div class="flex flex-wrap gap-2 text-xs">
+            <button type="button" id="gm26-tab-flagship" onclick="state.gmHubTab='flagship';render()" class="min-h-[42px] px-4 py-2 rounded-2xl font-black cursor-pointer border transition ${(state.gmHubTab || 'flagship') === 'flagship' ? 'bg-sky-600 text-white border-transparent shadow-md' : 'bg-[var(--card)] border-[var(--border)] text-[var(--color-text-primary)] hover:border-sky-400'}">🎮 5 Game 3D Stylized</button>
+            <button type="button" id="gm26-tab-srs" onclick="state.gmHubTab='srs';render()" class="min-h-[42px] px-4 py-2 rounded-2xl font-black cursor-pointer border transition ${state.gmHubTab === 'srs' ? 'bg-teal-700 text-white border-transparent shadow-md' : 'bg-[var(--card)] border-[var(--border)] text-[var(--color-text-primary)] hover:border-teal-400'}">📚 Ôn nhanh SRS & Giải đố</button>
+          </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="state.gmChecklistOpen=!state.gmChecklistOpen;render()" title="Quản lý danh sách từ"
               class="w-10 h-10 rounded-full bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[var(--color-text-primary)] hover:border-teal-500 cursor-pointer">
@@ -1340,124 +1417,130 @@
               class="min-h-[40px] px-3 py-1.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-xs font-extrabold text-[var(--color-text-primary)] hover:border-teal-500 cursor-pointer">
               🔊 ${state.gmLtVoicePct}%
             </button>
-            <span class="px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 text-xs font-black tracking-wide">
+            <span class="px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 text-xs font-black tracking-wide">
               ${preview.batch.length} TỪ SẴN SÀNG
             </span>
           </div>
         </div>
 
-        <!-- 6 THẺ LUYỆN TẬP NHANH -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          ${FEATURED_VOCAB_MODE_CARDS_V18.map(card => `
-            <div onclick="go('${card.id}')"
-              class="tamn-game-card-3d p-4 sm:p-5 cursor-pointer flex items-center gap-4 group">
-              <div class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-md transform group-hover:scale-105 transition" style="background:${card.bgIcon};">
-                ${card.svg}
-              </div>
-              <div class="min-w-0 flex-1 space-y-1">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-black text-base text-[var(--color-text-primary)] truncate">${escapeHtml(card.name)}</span>
-                  <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-600 text-[11px] font-black shrink-0">${card.coins}</span>
-                </div>
-                <p class="text-xs text-[var(--color-text-secondary)] leading-snug line-clamp-2">${escapeHtml(card.desc)}</p>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-
-        <!-- THẺ SKY-TEAL ÔN TẬP NGẮT QUÃNG (SRS) -->
-        <div class="rounded-3xl p-5 sm:p-7 text-white shadow-xl relative overflow-hidden" data-astryx-media="dark"
-          style="background-color:#0369a1;background:linear-gradient(130deg,#0284c7 0%,#0d9488 52%,#0369a1 100%);">
-          <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="space-y-2 max-w-2xl">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-lg sm:text-xl font-black flex items-center gap-2">🔄 Ôn tập ngắt quãng (SRS)</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-extrabold">
-                  ${srsStats.dueCount > 0 ? `🔥 ${srsStats.dueCount} từ cần ôn ngay` : `Đang theo dõi ${srsStats.totalTracked} từ`}
-                </span>
-              </div>
-              <p class="text-xs sm:text-sm text-white/95 leading-relaxed">
-                Hệ thống tự động nhắc lại các từ vựng bạn sắp quên theo đường cong trí nhớ Ebbinghaus (5 Hộp: 10p → 1 ngày → 3 ngày → 7 ngày → 14 ngày). Học ít, nhớ lâu!
-              </p>
-              <div class="flex flex-wrap gap-1.5 pt-0.5 text-[11px] font-bold">
-                <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 1: ${srsStats.boxes[1]}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 2 (1d): ${srsStats.boxes[2]}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 3 (3d): ${srsStats.boxes[3]}</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 4–5: ${srsStats.boxes[4] + srsStats.boxes[5]}</span>
-              </div>
-            </div>
-
-            <button type="button" onclick="go('srs_review')"
-              class="min-h-[44px] self-start sm:self-center px-6 py-3 rounded-2xl bg-white hover:bg-sky-50 text-sky-800 font-black text-sm cursor-pointer shadow-lg shrink-0 flex items-center gap-2 transition">
-              <span>▷</span>
-              <span>Bắt đầu ôn tập${srsStats.dueCount > 0 ? ` (${srsStats.dueCount})` : ''}</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- KHO 24 TRÒ CHƠI ĐỒ HỌA 3D STUDIO -->
-        <div class="space-y-3 pt-1 min-w-0">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-            <div class="min-w-0">
-              <h1 class="text-lg sm:text-2xl font-black text-[var(--color-text-primary)] leading-tight">🕹️ Đấu Trường 24 Game Học Từ Vựng 3D</h1>
-              <p class="text-xs text-[var(--color-text-secondary)]">Đồ họa phối cảnh 3D • 60FPS • ${preview.batch.length} từ / ván — đúng hết kết thúc ngay!</p>
-            </div>
-            <input type="search" value="${escapeHtml(state.gmHubSearch || '')}" oninput="state.gmHubSearch=this.value;render()" placeholder="🔍 Tìm trò chơi..." class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--card)] border border-[var(--border)] text-base sm:text-xs font-semibold text-[var(--color-text-primary)] w-full sm:w-56" />
-          </div>
-
-          <div class="rounded-2xl p-3 sm:p-3.5 bg-[var(--card)] border border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0">
+        ${(state.gmHubTab || 'flagship') === 'flagship' ? (() => {
+          const flagship = Array.isArray(window.FLAGSHIP_3D_GAMES_V26) ? window.FLAGSHIP_3D_GAMES_V26 : [];
+          const isEndless = Boolean(state.gmEndlessMode);
+          return `
+        <div class="space-y-4 min-w-0">
+          <!-- THANH CHỌN ĐỘ KHÓ & CHẾ ĐỘ CHIẾN DỊCH / VÔ TẬN -->
+          <div class="rounded-3xl p-3.5 sm:p-4 bg-[var(--card)] border border-[var(--border)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shadow-sm min-w-0">
             <div class="space-y-0.5 min-w-0">
-              <div class="text-xs font-black text-[var(--color-text-primary)]">⚔️ Chế độ Sinh Tồn (Hardcore Survival — 24 game giải trí)</div>
-              <div class="text-[11px] text-[var(--color-text-secondary)] font-semibold">Mạng + Đếm ngược • <strong>[Q] 50/50</strong> • <strong>[W] +8s</strong> • <strong>[E] Khiên</strong> • Combo x3 hồi +1 ❤️</div>
+              <h1 class="text-base sm:text-xl font-black text-[var(--color-text-primary)] leading-tight">🎮 Đấu Trường 5 Game 3D Stylized Roguelike</h1>
+              <p class="text-[11px] sm:text-xs text-[var(--color-text-secondary)] font-semibold">Đồ họa Toon tươi sáng • Bullet-Time 0.3x khi ra chiêu từ vựng • Thẻ nâng cấp Roguelike & Boss nhiều Phase!</p>
             </div>
-            <div class="flex flex-nowrap gap-1.5 text-[11px] overflow-x-auto tamn-no-scrollbar pb-0.5">
-              ${Object.values(SURVIVAL_TIERS_V23).map(t => {
-                const active = (state.gmSurvivalTier || 'captain') === t.id;
-                return `<button type="button" id="gm23-tier-${t.id}" onclick="window.setSurvivalTierV23('${t.id}')" class="min-h-[40px] px-3 py-1.5 rounded-xl font-black cursor-pointer border shrink-0 whitespace-nowrap transition ${active ? 'bg-teal-700 text-white border-transparent shadow' : 'bg-[var(--content)] border-[var(--border)] text-[var(--color-text-primary)] hover:border-sky-500'}">${t.label} <span class="opacity-85">(${t.hp}❤️•${t.sec}s•${t.mult}x)</span></button>`;
-              }).join('')}
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-2xl p-1 bg-[var(--content)] border border-[var(--border)] text-[11px] font-black">
+                <button type="button" id="gm26-mode-campaign" onclick="state.gmEndlessMode=false;render()" class="min-h-[36px] px-3 rounded-xl cursor-pointer transition ${!isEndless ? 'bg-sky-600 text-white shadow' : 'text-[var(--color-text-primary)]'}">⚔️ Chiến Dịch</button>
+                <button type="button" id="gm26-mode-endless" onclick="state.gmEndlessMode=true;render()" class="min-h-[36px] px-3 rounded-xl cursor-pointer transition ${isEndless ? 'bg-amber-500 text-slate-950 shadow' : 'text-[var(--color-text-primary)]'}">♾️ Vô Tận</button>
+              </div>
+              <div class="flex flex-nowrap gap-1.5 text-[11px] overflow-x-auto tamn-no-scrollbar">
+                ${Object.values(SURVIVAL_TIERS_V23).map(t => {
+                  const active = (state.gmSurvivalTier || 'captain') === t.id;
+                  return `<button type="button" id="gm23-tier-${t.id}" onclick="window.setSurvivalTierV23('${t.id}')" class="min-h-[38px] px-3 rounded-xl font-black cursor-pointer border shrink-0 whitespace-nowrap transition ${active ? 'bg-teal-700 text-white border-transparent shadow' : 'bg-[var(--content)] border-[var(--border)] text-[var(--color-text-primary)] hover:border-sky-500'}">${t.label}</button>`;
+                }).join('')}
+              </div>
             </div>
           </div>
 
-          <div class="flex flex-nowrap gap-1.5 text-xs overflow-x-auto tamn-no-scrollbar pb-0.5">
-            ${[
-              ['all', `🔥 Tất cả (${shownGames.length})`],
-              ['action', '⚔️ 3D Hành Động 60FPS'],
-              ['puzzle', '🧠 Giải Đố Trí Tuệ'],
-              ['reflex', '⚡ Phản Xạ Tốc Độ']
-            ].map(([k, lbl]) => `
-              <button type="button" onclick="state.gmHubCat='${k}';render()" class="min-h-[40px] px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer border shrink-0 whitespace-nowrap ${curCat === k ? 'bg-teal-700 text-white border-transparent shadow' : 'bg-[var(--card)] border-[var(--border)] text-[var(--color-text-primary)] hover:border-teal-500'}">${lbl}</button>`).join('')}
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            ${shownGames.map((m, idx) => {
+          <!-- LƯỚI POSTER 5 GAME 3D CHỦ LỰC -->
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${flagship.map((m, idx) => {
               const medal = (state.gmArcadeMedals && state.gmArcadeMedals[m.id]) || '';
-              const is3D = m.cat === 'action';
+              const bestWave = window.TamnStylized3D ? window.TamnStylized3D.loadBestWave(m.id) : 0;
               return `
-              <div onclick="go('${m.id}')" class="tamn-game-card-3d cursor-pointer flex flex-col justify-between group">
-                <div>
-                  <div class="tamn-game-banner-3d p-4 text-white flex items-start justify-between gap-2" data-astryx-media="dark" style="background-color:#0b1e36;background-image:radial-gradient(ellipse 68% 46% at 18% 98%,rgba(125,211,252,0.28) 0%,rgba(125,211,252,0) 70%),radial-gradient(circle at 86% 10%,rgba(255,255,255,0.22) 0%,rgba(255,255,255,0) 48%),linear-gradient(135deg,${m.col} 0%,#0b1e36 82%),repeating-linear-gradient(90deg,rgba(255,255,255,0.09) 0 1px,transparent 1px 22px),repeating-linear-gradient(0deg,rgba(255,255,255,0.08) 0 1px,transparent 1px 18px);">
-                    <span class="tamn-turntable-ico"><span class="tamn-turntable-ico__glyph">${m.icon}</span><span class="tamn-turntable-ico__ao" aria-hidden="true"></span></span>
-                    <div class="text-right space-y-1">
-                      <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${is3D ? 'bg-amber-400 text-slate-950' : 'bg-white/20 text-white'}">${is3D ? '3D 60FPS' : `${preview.batch.length} TỪ / VÁN`}</span>
-                      <div class="flex items-center justify-end gap-1">
-                        ${medal ? `<span class="tamn-medal-badge" data-grade="${medal}">🏅 ${medal}</span>` : ''}
-                        <span class="text-[10px] font-mono opacity-90">${m.diff}</span>
-                      </div>
+              <div onclick="go('${m.id}')" class="tamn-flagship-card cursor-pointer flex flex-col justify-between group ${idx === 0 ? 'md:col-span-2 lg:col-span-2' : ''}">
+                <div class="tamn-flagship-poster p-5 text-white flex flex-col justify-between gap-5" data-astryx-media="dark" style="background:${m.posterBg};">
+                  <div class="flex items-start justify-between gap-2">
+                    <span class="px-2.5 py-1 rounded-full bg-white/95 text-slate-900 text-[10px] font-black tracking-wide shadow-sm">${escapeHtml(m.genre || m.badge)}</span>
+                    <div class="flex items-center gap-1.5">
+                      ${bestWave > 0 ? `<span class="px-2 py-0.5 rounded-full bg-slate-950/55 text-amber-200 text-[10px] font-black">♾️ Wave ${bestWave}</span>` : ''}
+                      ${medal ? `<span class="tamn-medal-badge" data-grade="${medal}">🏅 ${medal}</span>` : ''}
                     </div>
                   </div>
-                  <div class="p-4 space-y-1.5">
-                    <div class="font-extrabold text-sm text-[var(--color-text-primary)] group-hover:text-teal-600 transition">${idx + 1}. ${escapeHtml(m.name)}</div>
-                    <p class="text-xs text-[var(--color-text-secondary)] leading-relaxed">${escapeHtml(m.desc)}</p>
+                  <div class="flex items-end justify-between gap-3">
+                    <div class="space-y-1 min-w-0">
+                      <h2 class="text-xl sm:text-2xl font-black drop-shadow leading-tight">${escapeHtml(m.name)}</h2>
+                      <div class="text-[11px] font-extrabold text-white/95 drop-shadow">🎮 ${escapeHtml(m.controlsHint || '')}</div>
+                    </div>
+                    <span class="tamn-flagship-icon shrink-0">${m.icon}</span>
                   </div>
                 </div>
-                <div class="px-4 pb-3.5 pt-2 border-t border-[var(--border)] flex justify-between items-center text-xs font-extrabold text-teal-600">
-                  <span>🎮 Chơi ${preview.batch.length} từ ngay</span>
-                  <span class="group-hover:translate-x-1 transition">→</span>
+                <div class="p-4 flex flex-col justify-between gap-3 flex-1 bg-[var(--card)]">
+                  <p class="text-xs text-[var(--color-text-secondary)] leading-relaxed font-medium">${escapeHtml(m.desc)}</p>
+                  <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+                    <span class="text-[11px] font-extrabold text-[var(--color-text-secondary)]">${isEndless ? '♾️ Chế độ Vô Tận' : `🎯 ${preview.batch.length} từ • 3 Wave + Boss`}</span>
+                    <button type="button" class="min-h-[38px] px-4 rounded-xl text-white text-xs font-black shadow cursor-pointer" style="background:${m.accent || '#0284c7'};">▶ Chơi Ngay</button>
+                  </div>
                 </div>
               </div>`;
             }).join('')}
           </div>
-        </div>
+        </div>`;
+        })() : `
+        <!-- TAB 2: ÔN NHANH SRS & GIẢI ĐỐ -->
+        <div class="space-y-4 min-w-0">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            ${FEATURED_VOCAB_MODE_CARDS_V18.map(card => `
+              <div onclick="go('${card.id}')"
+                class="tamn-game-card-3d p-4 sm:p-5 cursor-pointer flex items-center gap-4 group">
+                <div class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-md transform group-hover:scale-105 transition" style="background:${card.bgIcon};">
+                  ${card.svg}
+                </div>
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-black text-base text-[var(--color-text-primary)] truncate">${escapeHtml(card.name)}</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-600 text-[11px] font-black shrink-0">${card.coins}</span>
+                  </div>
+                  <p class="text-xs text-[var(--color-text-secondary)] leading-snug line-clamp-2">${escapeHtml(card.desc)}</p>
+                </div>
+              </div>
+            `).join('')}
+            <div onclick="go('vocab_wordle')" class="tamn-game-card-3d p-4 sm:p-5 cursor-pointer flex items-center gap-4 group">
+              <div class="w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-md text-2xl" style="background:linear-gradient(135deg,#15803d,#22c55e);">🟩</div>
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-black text-base text-[var(--color-text-primary)] truncate">Wordle Ô Chữ</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 text-[11px] font-black shrink-0">Giải đố</span>
+                </div>
+                <p class="text-xs text-[var(--color-text-secondary)] leading-snug line-clamp-2">Đoán từ tiếng Anh trong 6 lượt với gợi ý màu Xanh & Vàng</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-3xl p-5 sm:p-7 text-white shadow-xl relative overflow-hidden" data-astryx-media="dark"
+            style="background-color:#0369a1;background:linear-gradient(130deg,#0284c7 0%,#0d9488 52%,#0369a1 100%);">
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-2 max-w-2xl">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-lg sm:text-xl font-black flex items-center gap-2">🔄 Ôn tập ngắt quãng (SRS)</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-extrabold">
+                    ${srsStats.dueCount > 0 ? `🔥 ${srsStats.dueCount} từ cần ôn ngay` : `Đang theo dõi ${srsStats.totalTracked} từ`}
+                  </span>
+                </div>
+                <p class="text-xs sm:text-sm text-white/95 leading-relaxed">
+                  Hệ thống tự động nhắc lại các từ vựng bạn sắp quên theo đường cong trí nhớ (5 Hộp: 10p → 1 ngày → 3 ngày → 7 ngày → 14 ngày). Học ít, nhớ lâu!
+                </p>
+                <div class="flex flex-wrap gap-1.5 pt-0.5 text-[11px] font-bold">
+                  <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 1: ${srsStats.boxes[1]}</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 2 (1d): ${srsStats.boxes[2]}</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 3 (3d): ${srsStats.boxes[3]}</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-black/20">Hộp 4–5: ${srsStats.boxes[4] + srsStats.boxes[5]}</span>
+                </div>
+              </div>
+              <button type="button" onclick="go('srs_review')"
+                class="min-h-[44px] self-start sm:self-center px-6 py-3 rounded-2xl bg-white hover:bg-sky-50 text-sky-800 font-black text-sm cursor-pointer shadow-lg shrink-0 flex items-center gap-2 transition">
+                <span>▷</span>
+                <span>Bắt đầu ôn tập${srsStats.dueCount > 0 ? ` (${srsStats.dueCount})` : ''}</span>
+              </button>
+            </div>
+          </div>
+        </div>`}
 
         <!-- THẺ LỊCH SỬ ĐẤU -->
         <div class="bg-[var(--card)] rounded-3xl p-4 sm:p-6 border border-[var(--border)] shadow-sm space-y-3">

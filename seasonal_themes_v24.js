@@ -266,20 +266,26 @@
     return SEASONAL_THEMES_V24[0];
   }
 
+  var _memorySeasonRec = null;
+
   function readStoredRecord() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         var obj = JSON.parse(raw);
         if (obj && typeof obj === 'object' && obj.id) {
-          return { id: findTheme(obj.id).id, updatedAt: Number(obj.updatedAt) || 0, updatedBy: String(obj.updatedBy || 'admin') };
+          var rec = { id: findTheme(obj.id).id, updatedAt: Number(obj.updatedAt) || 0, updatedBy: String(obj.updatedBy || 'admin') };
+          _memorySeasonRec = rec;
+          return rec;
         }
       }
     } catch (e) {}
+    if (_memorySeasonRec && _memorySeasonRec.id) return _memorySeasonRec;
     return { id: 'default', updatedAt: 0, updatedBy: 'system' };
   }
 
   function writeStoredRecord(rec) {
+    _memorySeasonRec = rec;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(rec)); } catch (e) {}
   }
 
@@ -510,7 +516,8 @@
     var remoteTs = Number(remoteRec.updatedAt) || 0;
     var local = readStoredRecord();
     if (local.updatedAt > 0 && remoteTs < local.updatedAt) return false;
-    if (remoteTheme.id === local.id && remoteTs <= local.updatedAt && local.updatedAt > 0) return false;
+    var domSeason = document.documentElement.getAttribute('data-season') || 'default';
+    if (remoteTheme.id === local.id && remoteTs <= local.updatedAt && local.updatedAt > 0 && domSeason === remoteTheme.id) return false;
 
     _activeActorIdx = 0;
     writeStoredRecord({ id: remoteTheme.id, updatedAt: remoteTs || Date.now(), updatedBy: String(remoteRec.updatedBy || 'admin') });

@@ -627,7 +627,7 @@ function hydrateVaultAsync() {
           restoreSession();
           deduplicateExistingUserIds();
           syncTopRankRewards();
-          if (typeof syncCloudAll === 'function' && isCloudEnabled()) {
+          if (typeof syncCloudAll === 'function' && isCloudEnabled() && !window._tamnCloudV257Ready) {
             syncCloudAll(false);
           }
           const pKey = getProgressStorageKey();
@@ -680,7 +680,7 @@ function getActiveCloudDbUrl() {
 
 function isAutoCloudReady() {
   const cfg = window.TAMN_CLOUD_CONFIG || {};
-  return Boolean(cfg.autoCloudEnabled !== false && (cfg.autoCloudVaultId || cfg.kvAppKey || cfg.autoCloudMasterId));
+  return Boolean(cfg.autoCloudEnabled !== false && (cfg.textDbVaultKey || cfg.autoCloudVaultId || cfg.kvAppKey || cfg.autoCloudMasterId));
 }
 
 function isCloudEnabled() {
@@ -1396,19 +1396,19 @@ function startCloudAutoSyncLoop() {
   state.cloud.url = getActiveCloudDbUrl();
   updateCloudPillUi();
   if (!isCloudEnabled()) return;
-  setTimeout(() => {
-    window.syncCloudAll(false);
-    startRealtimeCloudSse();
+  if (window._tamnBootSyncTm) clearTimeout(window._tamnBootSyncTm);
+  window._tamnBootSyncTm = setTimeout(() => {
+    window._tamnBootSyncTm = null;
+    if (!window._tamnCloudV257Ready) {
+      window.syncCloudAll(false);
+      startRealtimeCloudSse();
+    }
   }, 40);
-  const ms = Math.max(5000, Number(window.TAMN_CLOUD_CONFIG && window.TAMN_CLOUD_CONFIG.syncIntervalMs) || 7000);
+  const ms = Math.max(15000, Number(window.TAMN_CLOUD_CONFIG && window.TAMN_CLOUD_CONFIG.syncIntervalMs) || 30000);
   state.cloud.timer = setInterval(() => {
     if (document.visibilityState === 'visible') window.syncCloudAll(false);
   }, ms);
 }
-
-window.addEventListener('focus', () => {
-  if (isCloudEnabled()) syncCloudAll(false);
-});
 
 
 // =========================================================================
@@ -1886,8 +1886,21 @@ function restoreSession() {
     return;
   }
   const found = state.users.find(u => u.username.toLowerCase() === uname.toLowerCase());
-  if (found && found.status === 'active') state.currentUser = found;
-  else { state.currentUser = null; localStorage.removeItem('tamn_session_user_v1'); }
+  if (found && found.status === 'active') {
+    state.currentUser = found;
+    state._pendingSessionUsername = '';
+  } else if (found && found.status !== 'active') {
+    state.currentUser = null;
+    state._pendingSessionUsername = '';
+    localStorage.removeItem('tamn_session_user_v1');
+  } else if (!state._cloudHydratedOnceV257) {
+    state.currentUser = null;
+    state._pendingSessionUsername = uname;
+  } else {
+    state.currentUser = null;
+    state._pendingSessionUsername = '';
+    localStorage.removeItem('tamn_session_user_v1');
+  }
 }
 
 function showAuthBoxMsg(msg, isError = true) {
@@ -9031,17 +9044,20 @@ window.pushUserAvatarToCloudV19 = async function (username, avatarDataUrl) {
   if (typeof window.isLocalSandboxHost === 'function' && window.isLocalSandboxHost()) return true;
   if (typeof isCloudEnabled === 'function' && !isCloudEnabled()) return true;
 
-  const cfg = window.TAMN_CLOUD_CONFIG || {};
+  const cfg = (window.__TAMN_CLOUD_CONFIG_OVERRIDE && typeof window.__TAMN_CLOUD_CONFIG_OVERRIDE === 'object')
+    ? Object.assign({}, window.TAMN_CLOUD_CONFIG || {}, window.__TAMN_CLOUD_CONFIG_OVERRIDE)
+    : (window.TAMN_CLOUD_CONFIG || {});
   const fbUrl = typeof getActiveCloudDbUrl === 'function' ? getActiveCloudDbUrl() : '';
   const avVaultId = String(cfg.autoCloudAvatarsId || '').trim();
+  const avTdbKey = String(cfg.textDbAvatarsKey || '').trim();
   const jobs = [];
 
   if (fbUrl) {
     jobs.push(fbRequest(`avatars/${safeFbKey(uname)}`, 'PUT', { d: compressed, ts: nowTs }).catch(() => false));
   }
-  if (avVaultId && typeof window._tamnRestfulVaultGetV25 === 'function' && typeof window._tamnRestfulVaultPutV25 === 'function') {
+  if (avTdbKey && typeof window._tamnTextDbGetJsonV257 === 'function' && typeof window._tamnTextDbPutJsonV257 === 'function') {
     jobs.push((async () => {
-      const got = await window._tamnRestfulVaultGetV25(avVaultId, 5000);
+      const got = await window._tamnTextDbGetJsonV257(avTdbKey, 5500);
       const nextMap = (got && got.ok && got.data && typeof got.data === 'object' && !Array.isArray(got.data)) ? { ...got.data } : {};
       Object.entries(localMap).forEach(([k, v]) => {
         if (!v || !v.d || v.d.length > 26000) return;
@@ -9050,9 +9066,28 @@ window.pushUserAvatarToCloudV19 = async function (username, avatarDataUrl) {
         }
       });
       nextMap[uname] = { d: compressed, ts: nowTs };
+      const keysSorted = Object.keys(nextMap).sort((a, b) => Number((nextMap[a] && nextMap[a].ts) || 0) - Number((nextMap[b] && nextMap[b].ts) || 0));
+      while (keysSorted.length > 1 && JSON.stringify(nextMap).length > 175000) {
+        delete nextMap[keysSorted.shift()];
+      }
       saveLocalAvatarsMapV19(nextMap);
       applyAvatarsMapToMemoryV19(nextMap);
-      return await window._tamnRestfulVaultPutV25(avVaultId, 'tamn_avatars_v25', nextMap, 6500);
+      return await window._tamnTextDbPutJsonV257(avTdbKey, nextMap, 7000);
+    })());
+  }
+  if (avVaultId && typeof window._tamnRestfulVaultGetV25 === 'function' && typeof window._tamnRestfulVaultPutV25 === 'function') {
+    jobs.push((async () => {
+      const got = await window._tamnRestfulVaultGetV25(avVaultId, 5000);
+      if (!got || !got.ok) return false;
+      const nextMap = (got.data && typeof got.data === 'object' && !Array.isArray(got.data)) ? { ...got.data } : {};
+      Object.entries(localMap).forEach(([k, v]) => {
+        if (!v || !v.d || v.d.length > 26000) return;
+        if (!nextMap[k] || Number(v.ts || 0) >= Number(nextMap[k].ts || 0)) {
+          nextMap[k] = { d: v.d, ts: Number(v.ts || nowTs) };
+        }
+      });
+      nextMap[uname] = { d: compressed, ts: nowTs };
+      return await window._tamnRestfulVaultPutV25(avVaultId, 'tamn_avatars_v257', nextMap, 6500);
     })());
   }
 
@@ -9063,6 +9098,9 @@ window.pushUserAvatarToCloudV19 = async function (username, avatarDataUrl) {
       method: 'POST',
       body: JSON.stringify({ sender: CLIENT_INSTANCE_ID, ts: nowTs, avUser: uname })
     }).catch(() => {});
+  }
+  if (typeof window._tamnMqttPublishLiveV257 === 'function') {
+    window._tamnMqttPublishLiveV257({ avUser: uname });
   }
   return true;
 };
@@ -9093,16 +9131,22 @@ window.syncAvatarsWithCloudV19 = async function (specificUsername = '') {
       }
     }
 
-    const cfg = window.TAMN_CLOUD_CONFIG || {};
+    const cfg = (window.__TAMN_CLOUD_CONFIG_OVERRIDE && typeof window.__TAMN_CLOUD_CONFIG_OVERRIDE === 'object')
+      ? Object.assign({}, window.TAMN_CLOUD_CONFIG || {}, window.__TAMN_CLOUD_CONFIG_OVERRIDE)
+      : (window.TAMN_CLOUD_CONFIG || {});
     const fbUrl = typeof getActiveCloudDbUrl === 'function' ? getActiveCloudDbUrl() : '';
     const avVaultId = String(cfg.autoCloudAvatarsId || '').trim();
-    const [fbAvatars, vaultRes] = await Promise.all([
+    const avTdbKey = String(cfg.textDbAvatarsKey || '').trim();
+    const [fbAvatars, tdbAvRes, vaultRes] = await Promise.all([
       fbUrl ? fbRequest('avatars', 'GET').catch(() => null) : Promise.resolve(null),
+      (avTdbKey && typeof window._tamnTextDbGetJsonV257 === 'function')
+        ? window._tamnTextDbGetJsonV257(avTdbKey, 5500)
+        : Promise.resolve({ ok: false, data: null }),
       (avVaultId && typeof window._tamnRestfulVaultGetV25 === 'function')
         ? window._tamnRestfulVaultGetV25(avVaultId, 5000)
         : Promise.resolve({ ok: false, data: null })
     ]);
-    if (vaultRes && vaultRes.ok) _avFetchedOnceV25 = true;
+    if ((tdbAvRes && tdbAvRes.ok) || (vaultRes && vaultRes.ok)) _avFetchedOnceV25 = true;
 
     const mergedMap = { ...localMap };
     const mergeRemote = (remoteObj) => {
@@ -9119,8 +9163,9 @@ window.syncAvatarsWithCloudV19 = async function (specificUsername = '') {
     };
 
     mergeRemote(fbAvatars);
+    if (tdbAvRes && tdbAvRes.ok && tdbAvRes.data) mergeRemote(tdbAvRes.data);
     if (vaultRes && vaultRes.ok) mergeRemote(vaultRes.data);
-    if (!fbAvatars && !(vaultRes && vaultRes.ok) && Object.keys(localMap).length > 0) {
+    if (!fbAvatars && !(tdbAvRes && tdbAvRes.ok) && !(vaultRes && vaultRes.ok) && Object.keys(localMap).length > 0) {
       needPushLocal = false;
     }
 
@@ -9129,8 +9174,14 @@ window.syncAvatarsWithCloudV19 = async function (specificUsername = '') {
 
     if (needPushLocal && !(typeof window.isLocalSandboxHost === 'function' && window.isLocalSandboxHost())) {
       if (fbUrl) fbRequest('avatars', 'PATCH', mergedMap).catch(() => {});
+      if (avTdbKey && tdbAvRes && tdbAvRes.ok && typeof window._tamnTextDbPutJsonV257 === 'function') {
+        const trimmed = { ...mergedMap };
+        const keysSorted = Object.keys(trimmed).sort((a, b) => Number((trimmed[a] && trimmed[a].ts) || 0) - Number((trimmed[b] && trimmed[b].ts) || 0));
+        while (keysSorted.length > 1 && JSON.stringify(trimmed).length > 175000) delete trimmed[keysSorted.shift()];
+        window._tamnTextDbPutJsonV257(avTdbKey, trimmed, 6500).catch(() => {});
+      }
       if (avVaultId && vaultRes && vaultRes.ok && typeof window._tamnRestfulVaultPutV25 === 'function') {
-        window._tamnRestfulVaultPutV25(avVaultId, 'tamn_avatars_v25', mergedMap, 6000).catch(() => {});
+        window._tamnRestfulVaultPutV25(avVaultId, 'tamn_avatars_v257', mergedMap, 6000).catch(() => {});
       }
     }
 
@@ -10003,6 +10054,18 @@ function renderSettings(v) {
           <div><div class="font-bold">🎥🎙️ Quyền Camera & Micro</div><div class="text-[var(--muted-foreground)]">${state.deviceCamOk&&state.deviceMicOk?'Đã cấp quyền Cam & Mic ✓':'Bấm để bật Cam & Mic'}</div></div>
           <button onclick="openDeviceGate()" class="px-4 py-2 rounded-xl bg-sky-600 text-white font-extrabold cursor-pointer">Kiểm tra / Bật</button>
         </div>
+        <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <div class="font-bold">☁️ Đồng Bộ Đa Thiết Bị &amp; Làm Mới iOS (v25.7)</div>
+              <div class="text-[var(--muted-foreground)]">${state.cloud.status==='connected'?'🟢 Đã kết nối • '+state.users.length+' tài khoản':state.cloud.status==='syncing'?'🔄 Đang đồng bộ...':'⚠️ Chưa đồng bộ — bấm nút bên cạnh để thử lại'}</div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="syncCloudAll(true,{forcePrimary:true,forceKvRoster:true})" class="min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer">🔄 Đồng bộ ngay</button>
+              <button type="button" onclick="if(window.forceRefreshLatestIosV257)window.forceRefreshLatestIosV257()" class="min-h-[36px] px-3 py-1.5 rounded-xl bg-[var(--primary)] text-white font-bold cursor-pointer">🧹 Xóa Cache iOS</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       ${!u ? `
@@ -10610,14 +10673,17 @@ function renderAdmin(v) {
             <div class="flex flex-wrap justify-between items-center gap-2">
               <div class="font-black text-base ${state.cloud.status==='error'?'text-[var(--color-text-error)]':isCloudEnabled()?'text-[var(--color-text-success)]':'text-[var(--color-text-warning)]'}">
                 ${getActiveCloudDbUrl()
-                  ? '🔥 Đang Dùng Firebase Realtime Database Riêng + Dự Phòng Đa Tầng'
+                  ? '🔥 Đang Dùng Firebase Realtime Database Riêng + Dự Phòng Đa Tầng v25.7'
                   : (state.cloud.status === 'error'
                     ? '⚠️ Mất Kết Nối Đồng Bộ Đám Mây — Hãy Kiểm Tra Mạng Hoặc Gắn Firebase'
                     : (isCloudEnabled()
-                      ? '☁️ Cloud Tự Động Đa Tầng (Restful Vault + KV + Live Push)'
+                      ? '☁️ Cloud Tự Động Đa Tầng v25.7 (Kho Chính + Dự Phòng + Realtime iOS)'
                       : '⚠️ Chưa Liên Kết Đám Mây — Tài Khoản Đang Lưu Riêng Từng Máy'))}
               </div>
-              <button onclick="syncCloudAll(true)" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">🔄 Đồng bộ ngay</button>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="syncCloudAll(true,{forcePrimary:true,forceVault:true,forceKvRoster:true})" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">🔄 Đồng bộ ngay</button>
+                <button type="button" onclick="if(window.forceRefreshLatestIosV257)window.forceRefreshLatestIosV257()" class="px-3.5 py-2 rounded-xl bg-[var(--primary)] text-white font-extrabold cursor-pointer">🧹 Xóa Cache iOS</button>
+              </div>
             </div>
             <p class="text-[var(--color-text-secondary)] leading-relaxed">
               Mọi <strong>Tài khoản</strong>, <strong>Avatar</strong>, <strong>Tiến độ</strong> và <strong>Giao diện Mùa của Admin</strong> đều đồng bộ tự động giữa iPhone/iPad, Android và Laptop. Khuyên dùng gắn thêm <strong>Firebase Realtime Database riêng</strong> (miễn phí vĩnh viễn, độ trễ &lt;0.5s) để thuộc toàn quyền sở hữu của bạn.
@@ -10627,6 +10693,23 @@ function renderAdmin(v) {
               <span class="px-2.5 py-1 rounded-full bg-[var(--content)] text-[var(--color-text-primary)] border border-[var(--border)]">👥 ${state.users.length} TK</span>
               ${state.cloud.lastSyncAt ? `<span class="px-2.5 py-1 rounded-full bg-[var(--content)] text-[var(--color-text-success)] border border-[var(--border)]">🕒 ${escapeHtml(state.cloud.lastSyncAt)}</span>` : ''}
             </div>
+            ${(() => {
+              const dg = typeof window.getTamnCloudDiagnosticsV257 === 'function' ? window.getTamnCloudDiagnosticsV257() : null;
+              if (!dg) return '';
+              const badge = (label, item) => {
+                const st = item && item.status || 'idle';
+                const ico = st === 'connected' ? '🟢' : st === 'cooldown' ? '🟡' : st === 'error' ? '🔴' : st === 'off' ? '⚪' : '🔵';
+                return `<span class="px-2 py-1 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[10px] font-bold">${ico} ${label}: ${escapeHtml((item && item.note) || st)}</span>`;
+              };
+              return `<div class="flex flex-wrap gap-1.5 pt-1">
+                ${badge('Tầng 0 Riêng', dg.firebase)}
+                ${badge('Kho Chính Tầng 1', dg.textdb)}
+                ${badge('Kho Dự Phòng Tầng 2', dg.restful)}
+                ${badge('Kho Phụ Tầng 3', dg.kv)}
+                ${badge('Kênh Đẩy Tức Thì A', dg.ntfy)}
+                ${badge('Kênh Đẩy Tức Thì B', dg.mqtt)}
+              </div>`;
+            })()}
             ${state.cloud.lastError ? `<div class="p-2.5 rounded-xl bg-[var(--color-error-muted)] text-[var(--color-text-error)] font-bold">Ghi chú kết nối: ${escapeHtml(state.cloud.lastError)}</div>` : ''}
 
             <form onsubmit="saveAdminCloudUrl(event)" class="space-y-2.5 pt-2 border-t border-[var(--border)]">
@@ -10877,6 +10960,24 @@ function submitHippoChat(e) {
   inp.value = ''; sendQuickHippo(txt);
 }
 
+window.forceRefreshLatestIosV257 = async function () {
+  try { notify('🧹 Đang xóa cache cũ & tải bản v25.7 mới nhất...'); } catch {}
+  try { localStorage.removeItem('tamn_kv_roster_synced_v257'); } catch {}
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.allSettled(regs.map(r => r.unregister()));
+    }
+  } catch {}
+  try {
+    if ('caches' in window) {
+      const ks = await caches.keys();
+      await Promise.allSettled(ks.filter(k => k !== 'transformers-cache').map(k => caches.delete(k)));
+    }
+  } catch {}
+  location.replace(location.pathname + '?v=25.7&t=' + Date.now() + location.hash);
+};
+
 // =========================================================================
 // 18. BOOTSTRAP APP + YÊU CẦU BẬT CAM & MIC KHI TRUY CẬP WEB
 // =========================================================================
@@ -10902,7 +11003,7 @@ function submitHippoChat(e) {
   startCloudAutoSyncLoop();
   setTimeout(() => {
     if (typeof window.syncAvatarsWithCloudV19 === 'function') window.syncAvatarsWithCloudV19().catch(() => {});
-  }, 500);
+  }, 1800);
 
   // Yêu cầu người dùng bật Camera & Micro khi vừa truy cập web
   if (!state.deviceGateSeen) {

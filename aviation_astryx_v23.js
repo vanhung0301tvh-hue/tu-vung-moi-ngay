@@ -886,7 +886,7 @@
         { ring: 1, ang: 226, ico: '🎬', lbl: 'Rạp Phim', c: '#0d9488', act: 'go:listening' },
         { ring: 1, ang: 260, ico: '🗣️', lbl: 'Nói AI', c: '#0064e0', act: 'go:speaking' },
         { ring: 2, ang: 184, ico: '🛫', lbl: 'Từ vựng', c: '#16a34a', act: 'go:vocab' },
-        { ring: 2, ang: 204, ico: '🕹️', lbl: '24 Game', c: '#f59e0b', act: 'go:games' },
+        { ring: 2, ang: 204, ico: '🕹️', lbl: 'Game 3D', c: '#f59e0b', act: 'go:games' },
         { ring: 2, ang: 224, ico: '🏆', lbl: 'BXH Top', c: '#ea580c', act: 'go:leaderboard' },
         { ring: 2, ang: 244, ico: '🎨', lbl: 'Sắc trời', c: '#0284c7', act: 'skin' },
         { ring: 2, ang: 264, ico: '💬', lbl: 'Zalo AD', c: '#0068ff', act: 'zalo' }

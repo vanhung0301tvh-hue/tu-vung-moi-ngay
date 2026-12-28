@@ -4,7 +4,7 @@
  * and core scripts into tamn-pwa-v23.0 while ALWAYS preserving transformers-cache.
  * ========================================================================== */
 
-const SW_VERSION = 'tamn-pwa-v23.0';
+const SW_VERSION = 'tamn-pwa-v25.7';
 
 const PRECACHE_ASSETS = [
   './',
@@ -16,7 +16,7 @@ const PRECACHE_ASSETS = [
   './styles/astryx-tokens.css?v=25.5',
   './styles/astryx-base.css?v=25.5',
   './styles/aviation-theme.css?v=25.5',
-  './styles/aviation-motifs.css?v=25.5',
+  './styles/aviation-motifs.css?v=25.6',
   './styles/fonts/inter-greek-400-normal.woff2',
   './styles/fonts/inter-greek-500-normal.woff2',
   './styles/fonts/inter-greek-600-normal.woff2',
@@ -61,29 +61,29 @@ const PRECACHE_ASSETS = [
   './styles/fonts/jetbrains-mono-latin-500-normal.woff2',
   './styles/fonts/jetbrains-mono-latin-600-normal.woff2',
   './styles/fonts/jetbrains-mono-latin-700-normal.woff2',
-  './config.js?v=25.5',
-  './aviation_astryx_v23.js?v=25.4',
+  './config.js?v=25.7',
+  './aviation_astryx_v23.js?v=25.6',
   './khophim_listening_v23.js?v=25.5',
-  './app.js?v=25.5',
-  './cloud_sync_v13.js?v=25.5',
+  './app.js?v=25.7',
+  './cloud_sync_v13.js?v=25.7',
   './ai_hydrogen_v13.js?v=23.0',
-  './grammar_home_v13.js?v=25.4',
+  './grammar_home_v13.js?v=25.6',
   './writing_v13.js?v=23.0',
   './reading_lnp_v13.js?v=25.4',
   './listening_admin_v14.js?v=25.5',
   './speaking_lnp_v17.js?v=23.0',
   './whisper_live_worker_v18.js',
   './exams_center_v21.js?v=23.0',
-  './games_vocab_srs_v21.js?v=25.4',
-  './games_arcade_v13.js?v=25.4',
+  './games_vocab_srs_v21.js?v=25.6',
+  './games_arcade_v13.js?v=25.6',
   './three.min.js?v=25.4',
-  './games_webgl_3d_v25.js?v=25.4',
-  './games_3d_engine_v24.js?v=25.4',
+  './games_webgl_3d_v25.js?v=25.6',
+  './games_3d_engine_v24.js?v=25.6',
   './lounge_video_v21.js?v=25.4',
   './courses_data_v24.js?v=25.4',
   './courses_studio_v24.js?v=25.4',
-  './seasonal_themes_v24.js?v=25.5',
-  './session_integrity_v20.js?v=25.5',
+  './seasonal_themes_v24.js?v=25.7',
+  './session_integrity_v20.js?v=25.7',
   './mascot-hippo-cow.webp?v=18.0',
   './favicon.ico',
   './favicon-48x48.png',
@@ -139,7 +139,7 @@ self.addEventListener('activate', (event) => {
       const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of allClients) {
         try {
-          client.postMessage({ type: 'TAMN_SW_ACTIVATED', version: '23.0' });
+          client.postMessage({ type: 'TAMN_SW_ACTIVATED', version: '25.7' });
         } catch (e) {}
       }
     })()

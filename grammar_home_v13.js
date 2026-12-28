@@ -917,30 +917,28 @@
           </div>
         </section>
 
-        <!-- FEATURED 24 HD ARCADE GAMES + TOP 3 PODIUM PREVIEW -->
+        <!-- FEATURED 5 STYLIZED 3D ROGUELIKE GAMES + TOP 3 PODIUM PREVIEW -->
         <div class="grid lg:grid-cols-12 gap-5 items-stretch">
-          <div class="lg:col-span-7 bg-slate-950 text-white rounded-3xl p-6 flex flex-col justify-between gap-4 shadow-xl" style="background-color:#0b1322;background-image:linear-gradient(135deg,#0b1322 0%,#0f2942 55%,#0c4a6e 100%);">
+          <div class="lg:col-span-7 text-white rounded-3xl p-6 flex flex-col justify-between gap-4 shadow-xl" data-astryx-media="dark" style="background-color:#0284c7;background-image:linear-gradient(135deg,#0369a1 0%,#0ea5e9 52%,#14b8a6 100%);">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span class="px-2.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-extrabold">🕹️ KHO 24 TRÒ CHƠI TỪ VỰNG ĐỒ HỌA HD MỚI</span>
-                <h3 class="text-xl font-black mt-1">Vừa Chơi Game Học Từ Vựng Vừa Tích Lũy XP</h3>
+                <span class="px-2.5 py-1 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black">✨ 5 GAME 3D STYLIZED ROGUELIKE MỚI</span>
+                <h3 class="text-xl font-black mt-1">Vừa Chơi 3D Đã Tay Vừa Thuộc Từ Vựng</h3>
               </div>
-              <button onclick="go('games')" class="tamn-btn-3d tamn-shine px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-black cursor-pointer">Mở 24 Game →</button>
+              <button onclick="go('games')" class="tamn-btn-3d tamn-shine px-4 py-2 rounded-xl bg-white hover:bg-sky-50 text-sky-900 text-xs font-black cursor-pointer shadow">Mở Kho Game →</button>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
               ${[
-                { id: 'silksong', icon: '🕷️', n: 'Hollow Knight Silksong HD' },
-                { id: 'galaxy_shooter', icon: '🚀', n: 'Phi Thuyền Ngân Hà' },
-                { id: 'f1_racer', icon: '🏎️', n: 'Đua Xe F1 Nitro' },
-                { id: 'wizard_td', icon: '🏰', n: 'Thủ Thành Pháp Sư' },
-                { id: 'deep_fishing', icon: '🎣', n: 'Câu Cá Đại Dương' },
-                { id: 'dino_runner', icon: '🦖', n: 'Khủng Long Cyber' },
-                { id: 'millionaire', icon: '👑', n: 'Ai Là Triệu Phú' },
-                { id: 'bomb_defuse', icon: '💣', n: 'Gỡ Bom Đếm Ngược' }
+                { id: 'boss_duel', icon: '⚔️', n: 'Đấu Boss Kiếm Khí 3D', tag: 'BOSS PARRY' },
+                { id: 'hippo_survivors', icon: '🦛', n: 'Hà Mã Sinh Tồn 3D', tag: 'SINH TỒN' },
+                { id: 'sky_citadel', icon: '🏰', n: 'Pháo Đài Mây 3D', tag: 'THỦ THÀNH' },
+                { id: 'skyway_dash', icon: '✈️', n: 'Đường Đua Tầng Mây 3D', tag: '3 LÀN' },
+                { id: 'arcane_deck', icon: '🃏', n: 'Đấu Thẻ Bài 3D', tag: 'THẺ BÀI' },
+                { id: 'games', icon: '📚', n: 'Ôn Nhanh SRS', tag: '5 HỘP' }
               ].map(g => `
-                <button onclick="go('${g.id}')" class="p-3 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-left cursor-pointer transition">
-                  <div class="text-xl">${g.icon}</div>
-                  <div class="font-extrabold text-[11px] mt-1 line-clamp-1">${g.n}</div>
+                <button onclick="${g.id === 'games' ? "state.gmHubTab='srs';go('games')" : `go('${g.id}')`}" class="p-3 rounded-2xl bg-white/18 hover:bg-white/28 border border-white/25 text-left cursor-pointer transition">
+                  <div class="flex items-center justify-between"><span class="text-xl">${g.icon}</span><span class="text-[9px] font-black bg-black/20 px-1.5 py-0.5 rounded-full">${g.tag}</span></div>
+                  <div class="font-extrabold text-[11px] mt-1.5 line-clamp-1">${g.n}</div>
                 </button>`).join('')}
             </div>
           </div>

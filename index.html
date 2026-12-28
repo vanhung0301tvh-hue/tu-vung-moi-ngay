@@ -6,8 +6,8 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <!-- TAMN_BUILD:23.0 -->
-  <!-- TAMN_ASSET_REV:25.5 -->
+  <!-- TAMN_BUILD:25.7 -->
+  <!-- TAMN_ASSET_REV:25.7 -->
   <script>
     (function () {
       var h = location.hostname;
@@ -16,8 +16,8 @@
           .then(function () { location.replace('https://' + location.host + location.pathname + location.search + location.hash); })
           .catch(function () {});
       }
-      var curBuild = '23.0';
-      var curAssetRev = '25.5';
+      var curBuild = '25.7';
+      var curAssetRev = '25.7';
       var curCache = 'tamn-pwa-v' + curBuild;
       try {
         if ('caches' in window && localStorage.getItem('tamn_asset_rev_v25') !== curAssetRev) {
@@ -193,22 +193,22 @@
         var jobs = [];
         regs.forEach(function (r) {
           var sUrl = (r.active && r.active.scriptURL) || (r.waiting && r.waiting.scriptURL) || '';
-          if (sUrl && sUrl.indexOf('v=23.0') === -1) {
+          if (sUrl && sUrl.indexOf('v=25.7') === -1) {
             hadLegacy = true;
             jobs.push(r.unregister());
           }
         });
         Promise.all(jobs).finally(function () {
-          navigator.serviceWorker.register('sw.js?v=23.0', { updateViaCache: 'none' }).then(function (reg) {
+          navigator.serviceWorker.register('sw.js?v=25.7', { updateViaCache: 'none' }).then(function (reg) {
             try { reg.update(); } catch (e) {}
-            if (hadLegacy && sessionStorage.getItem('tamn_sw_upgraded_23_0') !== '1') {
-              sessionStorage.setItem('tamn_sw_upgraded_23_0', '1');
-              location.replace(location.pathname + '?v=23.0' + location.hash);
+            if (hadLegacy && sessionStorage.getItem('tamn_sw_upgraded_25_7') !== '1') {
+              sessionStorage.setItem('tamn_sw_upgraded_25_7', '1');
+              location.replace(location.pathname + '?v=25.7' + location.hash);
             }
           }).catch(function () {});
         });
       }).catch(function () {
-        navigator.serviceWorker.register('sw.js?v=23.0', { updateViaCache: 'none' }).catch(function () {});
+        navigator.serviceWorker.register('sw.js?v=25.7', { updateViaCache: 'none' }).catch(function () {});
       });
     }
   </script>
@@ -220,7 +220,7 @@
   <link rel="stylesheet" href="styles/astryx-tokens.css?v=25.5" />
   <link rel="stylesheet" href="styles/astryx-base.css?v=25.5" />
   <link rel="stylesheet" href="styles/aviation-theme.css?v=25.5" />
-  <link rel="stylesheet" href="styles/aviation-motifs.css?v=25.5" />
+  <link rel="stylesheet" href="styles/aviation-motifs.css?v=25.6" />
 
   <!-- Offline-safe Tailwind v3 Play CDN Bridge (Preflight OFF to protect @layer reset) -->
   <script>
@@ -514,8 +514,8 @@
           <!-- 3. GIẢI TRÍ -->
           <div class="space-y-1">
             <div class="snav-group-hdr px-2.5 pt-1 text-[10px] font-bold uppercase tracking-widest" style="color:var(--color-text-warning);">🎡 Giải trí</div>
-            <button type="button" data-nav="games" title="Kho 24 Game Từ Vựng HD" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
-              <span class="snav-main"><span class="snav-ico">🎮</span><span class="snav-lbl">Kho 24 Game Từ Vựng HD</span></span><span class="snav-meta text-[10px] opacity-75">24 Game</span>
+            <button type="button" data-nav="games" title="Đấu Trường 5 Game 3D Stylized" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
+              <span class="snav-main"><span class="snav-ico">🎮</span><span class="snav-lbl">Game 3D &amp; Ôn SRS</span></span><span class="snav-meta text-[10px] opacity-75">Mới</span>
             </button>
             <button type="button" data-nav="music" title="Âm Nhạc & Dịch Lời AI" class="snav w-full text-left px-3 py-2 rounded-xl font-semibold flex items-center justify-between cursor-pointer">
               <span class="snav-main"><span class="snav-ico">🎵</span><span class="snav-lbl">Âm Nhạc & Dịch Lời AI</span></span><span class="snav-meta text-[10px] opacity-75">Nhạc nền</span>
@@ -605,7 +605,7 @@
         <span class="text-base leading-none">📚</span><span class="mt-0.5">5.520+ Đề</span>
       </button>
       <button type="button" data-mnav="games" onclick="go('games')" class="mnav flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold cursor-pointer">
-        <span class="text-base leading-none">🎮</span><span class="mt-0.5">24 Game</span>
+        <span class="text-base leading-none">🎮</span><span class="mt-0.5">Game 3D</span>
       </button>
       <button type="button" data-mnav="exams" onclick="go('exams')" class="mnav flex flex-col items-center justify-center py-1 rounded-xl text-[10px] font-bold cursor-pointer">
         <span class="text-base leading-none">📝</span><span class="mt-0.5">Thi thử</span>
@@ -852,8 +852,8 @@
   <!-- Scripts at root with ?v=23.0 cache-busting (session_integrity_v20.js ALWAYS LAST) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-  <script src="config.js?v=25.5"></script>
-  <script src="aviation_astryx_v23.js?v=25.4"></script>
+  <script src="config.js?v=25.7"></script>
+  <script src="aviation_astryx_v23.js?v=25.6"></script>
   <script src="data.js?v=23.0"></script>
   <script src="listening_lnp.js?v=23.0"></script>
   <script src="movies_listening_v14.js?v=25.5"></script>
@@ -862,23 +862,23 @@
   <script src="seed_quizzes_lnp.js?v=23.0"></script>
   <script src="exams_data_v19.js?v=23.0"></script>
   <script src="exams_center_v21.js?v=23.0"></script>
-  <script src="app.js?v=25.5"></script>
-  <script src="cloud_sync_v13.js?v=25.5"></script>
+  <script src="app.js?v=25.7"></script>
+  <script src="cloud_sync_v13.js?v=25.7"></script>
   <script src="ai_hydrogen_v13.js?v=23.0"></script>
   <script src="reading_lnp_v13.js?v=25.4"></script>
-  <script src="games_vocab_srs_v21.js?v=25.4"></script>
-  <script src="games_arcade_v13.js?v=25.4"></script>
+  <script src="games_vocab_srs_v21.js?v=25.6"></script>
+  <script src="games_arcade_v13.js?v=25.6"></script>
   <script src="three.min.js?v=25.4"></script>
-  <script src="games_webgl_3d_v25.js?v=25.4"></script>
-  <script src="games_3d_engine_v24.js?v=25.4"></script>
-  <script src="grammar_home_v13.js?v=25.4"></script>
+  <script src="games_webgl_3d_v25.js?v=25.6"></script>
+  <script src="games_3d_engine_v24.js?v=25.6"></script>
+  <script src="grammar_home_v13.js?v=25.6"></script>
   <script src="writing_v13.js?v=23.0"></script>
   <script src="listening_admin_v14.js?v=25.5"></script>
   <script src="speaking_lnp_v17.js?v=23.0"></script>
   <script src="lounge_video_v21.js?v=25.4"></script>
   <script src="courses_data_v24.js?v=25.4"></script>
   <script src="courses_studio_v24.js?v=25.4"></script>
-  <script src="seasonal_themes_v24.js?v=25.5"></script>
-  <script src="session_integrity_v20.js?v=25.5"></script>
+  <script src="seasonal_themes_v24.js?v=25.7"></script>
+  <script src="session_integrity_v20.js?v=25.7"></script>
 </body>
 </html>

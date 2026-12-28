@@ -6,34 +6,107 @@
 // - Ván tiếp theo tự động nạp các từ CHƯA CHƠI còn lại trong bộ 25 từ + cập nhật SRS!
 // =========================================================================
 
+const FLAGSHIP_3D_GAMES_V26 = [
+  {
+    id: 'boss_duel',
+    cat: 'action',
+    genre: 'HÀNH ĐỘNG • BOSS',
+    badge: '3D STYLIZED',
+    icon: '⚔️',
+    name: 'Đấu Boss Kiếm Khí 3D',
+    desc: 'Tháp mây hoàng hôn rực sáng • Chém, né đòn & Parry Bullet-Time phá giáp Boss 3 Phase kèm nâng cấp Roguelike!',
+    controlsHint: 'Joystick / WASD • Chém • Parry • Né',
+    posterBg: 'linear-gradient(135deg,#f97316 0%,#fb923c 48%,#fbbf24 100%)',
+    accent: '#ea580c',
+    col: '#f97316',
+    diff: '★★★★☆'
+  },
+  {
+    id: 'hippo_survivors',
+    cat: 'action',
+    genre: 'SINH TỒN • ROGUELIKE',
+    badge: '3D STYLIZED',
+    icon: '🦛',
+    name: 'Hà Mã Sinh Tồn 3D',
+    desc: 'Đảo nổi xanh biếc • Điều khiển Bé Hà Mã né đàn quái, tự động bắn & ăn Tinh Thể Từ Vựng để lên cấp vũ khí!',
+    controlsHint: 'Joystick / WASD • Tự động bắn',
+    posterBg: 'linear-gradient(135deg,#0284c7 0%,#10b981 58%,#4ade80 100%)',
+    accent: '#059669',
+    col: '#10b981',
+    diff: '★★★☆☆'
+  },
+  {
+    id: 'sky_citadel',
+    cat: 'action',
+    genre: 'THỦ THÀNH • CHIẾN THUẬT',
+    badge: '3D STYLIZED',
+    icon: '🏰',
+    name: 'Pháo Đài Mây 3D',
+    desc: 'Thành cổ pastel • Chạm 6 bệ trụ 3D xây Tháp Băng / Lửa / Sét & Rèn Mana Bullet-Time gọi Mưa Sao Băng!',
+    controlsHint: 'Chạm bệ trụ • Rèn Mana • Phép',
+    posterBg: 'linear-gradient(135deg,#0ea5e9 0%,#14b8a6 55%,#5eead4 100%)',
+    accent: '#0d9488',
+    col: '#0d9488',
+    diff: '★★★★☆'
+  },
+  {
+    id: 'skyway_dash',
+    cat: 'action',
+    genre: 'ĐUA TỐC ĐỘ • 3 LÀN',
+    badge: '3D STYLIZED',
+    icon: '✈️',
+    name: 'Đường Đua Tầng Mây 3D',
+    desc: 'Cầu mây nắng vàng • Vuốt chuyển 3 làn né rào, lao xuyên Cổng Từ Vựng Bullet-Time phóng Nitro hạ Rồng Mây!',
+    controlsHint: 'Vuốt / Phím mũi tên / Nhảy',
+    posterBg: 'linear-gradient(135deg,#0369a1 0%,#38bdf8 55%,#facc15 100%)',
+    accent: '#0284c7',
+    col: '#0284c7',
+    diff: '★★★☆☆'
+  },
+  {
+    id: 'arcane_deck',
+    cat: 'puzzle',
+    genre: 'THẺ BÀI • CHIẾN THUẬT',
+    badge: '3D STYLIZED',
+    icon: '🃏',
+    name: 'Đấu Thẻ Bài 3D',
+    desc: 'Đấu trường hoàng gia trên mây • Phối lá bài Công / Giáp / Choáng / Hồi Máu & thu Cổ Vật hạ Boss 2 Phase!',
+    controlsHint: 'Chọn lá bài • Kết lượt • Relic',
+    posterBg: 'linear-gradient(135deg,#0284c7 0%,#f59e0b 58%,#fb7185 100%)',
+    accent: '#d97706',
+    col: '#f59e0b',
+    diff: '★★★★☆'
+  }
+];
+window.FLAGSHIP_3D_GAMES_V26 = FLAGSHIP_3D_GAMES_V26;
+
 const ALL_ARCADE_GAMES_V13 = [
-  // 8 REMASTERED CLASSICS
-  { id: 'silksong', cat: 'action', badge: '3D 60FPS', icon: '🕷️', name: 'Hollow Knight: Silksong 3D', desc: 'Đấu trường Pharloom 3D sâu hút, cột nhà thờ đổ bóng & chém tơ lụa ánh kim', col: '#e11d48', diff: '★★★★☆' },
-  { id: 'archery', cat: 'action', badge: '3D 60FPS', icon: '🎯', name: 'Cung Thủ Hồng Tâm 3D', desc: 'Trường bắn 3D hoàng hôn, tên bay xuyên chiều sâu Z & nổ hạt Hồng Tâm', col: '#0284c7', diff: '★★★☆☆' },
-  { id: 'shadow', cat: 'action', badge: '3D 60FPS', icon: '🥷', name: 'Võ Đài Shadow Fight 3D', desc: 'Võ đường tatami 3D phản chiếu, hoa anh đào bay & kiếm khí Katana rực lửa', col: '#d97706', diff: '★★★★☆' },
+  ...FLAGSHIP_3D_GAMES_V26,
+  // LEGACY ROUTES (kept in router for backward links; hidden from primary Games Hub)
+  { id: 'silksong', cat: 'action', badge: '3D 60FPS', icon: '⚔️', name: 'Đấu Boss Kiếm Khí 3D', desc: 'Đấu trường mây hoàng hôn & Parry Bullet-Time', col: '#e11d48', diff: '★★★★☆' },
+  { id: 'archery', cat: 'action', badge: '3D 60FPS', icon: '🎯', name: 'Đấu Boss Kiếm Khí 3D', desc: 'Đấu trường mây hoàng hôn', col: '#0284c7', diff: '★★★☆☆' },
+  { id: 'shadow', cat: 'action', badge: '3D 60FPS', icon: '⚔️', name: 'Đấu Boss Kiếm Khí 3D', desc: 'Võ đài mây & kiếm khí', col: '#d97706', diff: '★★★★☆' },
   { id: 'offline', cat: 'reflex', badge: 'HD REMASTER', icon: '📡', name: 'Tam Đấu Offline: Nghe • Điền • Nói', desc: 'Vượt liên hoàn 3 ải Nghe sóng âm, Điền chữ & Xác nhận phát âm chuẩn', col: '#0d9488', diff: '★★★☆☆' },
   { id: 'match', cat: 'puzzle', badge: 'HD REMASTER', icon: '🔗', name: 'Ma Trận Nối Từ Điện Quang', desc: 'Ghép cặp thẻ từ Anh – Việt phát tia năng lượng hoàn thành trọn lô từ', col: '#059669', diff: '★★☆☆☆' },
   { id: 'listen_choose_vi', cat: 'reflex', badge: 'HD REMASTER', icon: '🎧', name: 'Sóng Âm Phản Xạ (Audio Radar)', desc: 'Nghe giọng chuẩn 1.0x / chậm 0.7x và chọn nhanh nghĩa tiếng Việt', col: '#2563eb', diff: '★★☆☆☆' },
   { id: 'vi_to_en', cat: 'reflex', badge: 'HD REMASTER', icon: '🇻🇳', name: 'Đấu Trường Việt → Anh Tốc Độ', desc: 'Nhìn nghĩa tiếng Việt chọn nhanh từ tiếng Anh chuẩn IPA', col: '#16a34a', diff: '★★☆☆☆' },
   { id: 'typing', cat: 'reflex', badge: 'HD REMASTER', icon: '⌨️', name: 'Bàn Phím Cầu Vồng (Neon WPM)', desc: 'Phím cơ phát sáng từng ký tự & pháo hoa cầu vồng khi gõ đúng từ', col: '#0891b2', diff: '★★☆☆☆' },
-
-  // 16 BRAND NEW GAMES (#9 -> #24)
-  { id: 'galaxy_shooter', cat: 'action', badge: '3D 60FPS', icon: '🚀', name: 'Phi Thuyền Ngân Hà 3D', desc: 'Trường sao warp 3D, tinh vân cyan & bắn plasma nổ tung thiên thạch đa diện', col: '#0284c7', diff: '★★★★☆' },
-  { id: 'f1_racer', cat: 'action', badge: '3D 60FPS', icon: '🏎️', name: 'Đua Xe F1 Nitro 3D', desc: 'Cao tốc phối cảnh 3D thực thụ, cổng tốc độ neon & phun lửa Nitro vượt đối thủ', col: '#dc2626', diff: '★★★☆☆' },
-  { id: 'deep_fishing', cat: 'action', badge: '3D 60FPS', icon: '🎣', name: 'Câu Cá Đại Dương 3D', desc: 'Tia nắng đáy biển, cá nhiệt đới phân lớp 3D & móc câu phát sáng dưới san hô', col: '#0891b2', diff: '★★☆☆☆' },
-  { id: 'wizard_td', cat: 'action', badge: '3D 60FPS', icon: '🏰', name: 'Thủ Thành Pháp Sư 3D', desc: 'Pháo đài đá khối 3D, tinh thể xoay & cầu lửa parabol quét sạch quái vật', col: '#0d9488', diff: '★★★★☆' },
-  { id: 'bubble_pop', cat: 'action', badge: '3D 60FPS', icon: '🫧', name: 'Bắn Bong Bóng Pha Lê 3D', desc: 'Cầu thủy tinh 3D phản quang đa lớp nổi bật trên sàn phối cảnh xanh thẳm', col: '#06b6d4', diff: '★★☆☆☆' },
-  { id: 'brick_breaker', cat: 'action', badge: '3D 60FPS', icon: '🧱', name: 'Phá Gạch Năng Lượng 3D', desc: 'Khối gạch nổi 3D phát sáng, thanh đỡ vuốt cảm ứng mượt trên điện thoại', col: '#f59e0b', diff: '★★★☆☆' },
-  { id: 'dino_runner', cat: 'action', badge: '3D 60FPS', icon: '🦖', name: 'Khủng Long Cyber 3D', desc: 'Đường chân trời 3D, Mecha-Dino giáp nổi & khiên năng lượng cầu xoay', col: '#10b981', diff: '★★★☆☆' },
-  { id: 'word_snake', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🐍', name: 'Rắn Săn Chữ Cái Neon', desc: 'Điều khiển rắn ánh sáng ăn lần lượt từng chữ cái theo đúng thứ tự từ tiếng Anh', col: '#22c55e', diff: '★★★★☆' },
-  { id: 'vocab_wordle', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🟩', name: 'Wordle Giải Mã Ô Chữ', desc: 'Đoán từ tiếng Anh trong 6 lượt với ô màu Xanh (đúng vị trí) & Vàng (sai vị trí)', col: '#15803d', diff: '★★★★☆' },
-  { id: 'memory_flip', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🃏', name: 'Lật Thẻ Ký Ức Hoàng Gia', desc: 'Ghi nhớ vị trí các lá bài mạ vàng để lật khớp cặp Từ tiếng Anh & Nghĩa tiếng Việt', col: '#b45309', diff: '★★★☆☆' },
-  { id: 'word_scramble', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🧩', name: 'Bậc Thầy Xếp Chữ (Anagram)', desc: 'Sắp xếp các viên gạch chữ cái bị xáo trộn về đúng từ vựng hoàn chỉnh', col: '#0ea5e9', diff: '★★☆☆☆' },
-  { id: 'hippo_rescue', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🦛', name: 'Giải Cứu Khinh Khí Cầu Hà Mã', desc: 'Đoán chữ cái A–Z trước khi 6 quả bóng bay nổ để cứu Bé Hà Mã Bò Sữa', col: '#0369a1', diff: '★★★☆☆' },
-  { id: 'sentence_tornado', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🌪️', name: 'Lốc Xoáy Sắp Xếp Câu', desc: 'Bấm chọn các mảnh từ bị cuốn bay để ghép lại thành câu tiếng Anh hoàn chỉnh', col: '#0369a1', diff: '★★★☆☆' },
-  { id: 'bomb_defuse', cat: 'reflex', badge: 'SPEED REFLEX', icon: '💣', name: 'Gỡ Bom Từ Vựng Đếm Ngược', desc: 'Dây cháy chậm đang xẹt lửa — cắt đúng dây đáp án trước khi đồng hồ về 0!', col: '#ef4444', diff: '★★★★☆' },
-  { id: 'millionaire', cat: 'puzzle', badge: 'QUIZ SHOW', icon: '👑', name: 'Ai Là Triệu Phú Tiếng Anh', desc: 'Chinh phục tháp giải thưởng với 3 quyền trợ giúp: 50:50, Khán giả & Tổ tư vấn AI', col: '#1d4ed8', diff: '★★★★☆' },
-  { id: 'blitz_tf', cat: 'reflex', badge: 'SPEED REFLEX', icon: '⚡', name: 'Đúng Hay Sai Tốc Độ (Blitz)', desc: 'Phản xạ cực đại: bấm ĐÚNG hoặc SAI liên hoàn hoàn thành trọn lô từ vựng', col: '#ea580c', diff: '★★☆☆☆' }
+  { id: 'galaxy_shooter', cat: 'action', badge: '3D 60FPS', icon: '✈️', name: 'Đường Đua Tầng Mây 3D', desc: 'Cầu mây nắng vàng 3 làn', col: '#0284c7', diff: '★★★★☆' },
+  { id: 'f1_racer', cat: 'action', badge: '3D 60FPS', icon: '✈️', name: 'Đường Đua Tầng Mây 3D', desc: 'Cầu mây nắng vàng 3 làn', col: '#dc2626', diff: '★★★☆☆' },
+  { id: 'deep_fishing', cat: 'action', badge: '3D 60FPS', icon: '🦛', name: 'Hà Mã Sinh Tồn 3D', desc: 'Đảo nổi xanh biếc', col: '#0891b2', diff: '★★☆☆☆' },
+  { id: 'wizard_td', cat: 'action', badge: '3D 60FPS', icon: '🏰', name: 'Pháo Đài Mây 3D', desc: 'Thủ thành pastel trên mây', col: '#0d9488', diff: '★★★★☆' },
+  { id: 'bubble_pop', cat: 'action', badge: '3D 60FPS', icon: '🦛', name: 'Hà Mã Sinh Tồn 3D', desc: 'Đảo nổi xanh biếc', col: '#06b6d4', diff: '★★☆☆☆' },
+  { id: 'brick_breaker', cat: 'action', badge: '3D 60FPS', icon: '🦛', name: 'Hà Mã Sinh Tồn 3D', desc: 'Đảo nổi xanh biếc', col: '#f59e0b', diff: '★★★☆☆' },
+  { id: 'dino_runner', cat: 'action', badge: '3D 60FPS', icon: '✈️', name: 'Đường Đua Tầng Mây 3D', desc: 'Cầu mây nắng vàng 3 làn', col: '#10b981', diff: '★★★☆☆' },
+  { id: 'word_snake', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🐍', name: 'Rắn Săn Chữ Cái', desc: 'Điều khiển rắn ăn lần lượt từng chữ cái theo đúng thứ tự từ tiếng Anh', col: '#22c55e', diff: '★★★★☆' },
+  { id: 'vocab_wordle', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🟩', name: 'Wordle Giải Mã Ô Chữ', desc: 'Đoán từ tiếng Anh trong 6 lượt với ô màu Xanh & Vàng', col: '#15803d', diff: '★★★★☆' },
+  { id: 'memory_flip', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🃏', name: 'Lật Thẻ Ký Ức', desc: 'Ghi nhớ vị trí các lá bài để lật khớp cặp Từ Anh & Nghĩa Việt', col: '#b45309', diff: '★★★☆☆' },
+  { id: 'word_scramble', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🧩', name: 'Bậc Thầy Xếp Chữ', desc: 'Sắp xếp các viên gạch chữ cái về đúng từ vựng hoàn chỉnh', col: '#0ea5e9', diff: '★★☆☆☆' },
+  { id: 'hippo_rescue', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🦛', name: 'Giải Cứu Khinh Khí Cầu Hà Mã', desc: 'Đoán chữ cái A–Z trước khi 6 quả bóng bay nổ', col: '#0369a1', diff: '★★★☆☆' },
+  { id: 'sentence_tornado', cat: 'puzzle', badge: 'NEON PUZZLE', icon: '🌪️', name: 'Lốc Xoáy Sắp Xếp Câu', desc: 'Ghép các mảnh từ thành câu tiếng Anh hoàn chỉnh', col: '#0369a1', diff: '★★★☆☆' },
+  { id: 'bomb_defuse', cat: 'reflex', badge: 'SPEED REFLEX', icon: '💣', name: 'Gỡ Bom Từ Vựng Đếm Ngược', desc: 'Cắt đúng dây đáp án trước khi đồng hồ về 0', col: '#ef4444', diff: '★★★★☆' },
+  { id: 'millionaire', cat: 'puzzle', badge: 'QUIZ SHOW', icon: '👑', name: 'Ai Là Triệu Phú Tiếng Anh', desc: 'Chinh phục tháp giải thưởng với 3 quyền trợ giúp', col: '#1d4ed8', diff: '★★★★☆' },
+  { id: 'blitz_tf', cat: 'reflex', badge: 'SPEED REFLEX', icon: '⚡', name: 'Đúng Hay Sai Tốc Độ', desc: 'Bấm ĐÚNG hoặc SAI liên hoàn hoàn thành trọn lô từ vựng', col: '#ea580c', diff: '★★☆☆☆' }
 ];
 
 const ARCADE_ROUTE_IDS = new Set([

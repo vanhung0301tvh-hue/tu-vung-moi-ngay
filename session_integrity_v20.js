@@ -1449,13 +1449,18 @@
         const pass = document.getElementById('wl-pass')?.value || '';
         const adminUser = getAdminUsername();
 
-        // Valid Admin credentials bypass lock so owner always retains full control
-        const isValidAdminLogin = (
-          rawUser === adminUser &&
-          typeof ADMIN_CRED === 'object' &&
-          ADMIN_CRED &&
-          (pass === ADMIN_CRED.pass || pass.trim() === ADMIN_CRED.pass)
+        // Valid Admin credentials bypass lock so owner always retains full control (iOS autocap tolerant)
+        const _admPass = (typeof ADMIN_CRED === 'object' && ADMIN_CRED && ADMIN_CRED.pass) ? String(ADMIN_CRED.pass) : '';
+        const _typedTrim = String(pass || '').trim();
+        const _adminPassMatch = Boolean(_admPass) && (
+          pass === _admPass ||
+          _typedTrim === _admPass ||
+          (_typedTrim.length >= 4 && _typedTrim.length === _admPass.length && (
+            (_typedTrim[0].toLowerCase() + _typedTrim.slice(1)) === _admPass ||
+            (_typedTrim[0].toUpperCase() + _typedTrim.slice(1)) === _admPass
+          ))
         );
+        const isValidAdminLogin = (rawUser === adminUser && _adminPassMatch);
         if (isValidAdminLogin) {
           return _origLogin.call(this, e);
         }
@@ -1483,8 +1488,9 @@
         await _origLogin.call(this, e);
         const afterUser = (typeof state === 'object' && state) ? state.currentUser : null;
 
-        // Detect failed login -> update brute-force & AI password guessing tracker
+        // Detect failed login -> update brute-force & AI password guessing tracker (skip on transient cloud outage)
         if (!afterUser || afterUser === prevUser) {
+          if (window.__TAMN_LAST_LOGIN_CLOUD_ERR === true) return;
           if (rawUser && pass) {
             const failures = recordAuthFailure(rawUser, report.pwMeta);
             const distinctUsers = new Set(failures.map(f => f.u).filter(Boolean));
