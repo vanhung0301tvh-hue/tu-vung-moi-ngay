@@ -103,22 +103,6 @@
     try { localStorage.setItem(MEDIA_OVERRIDES_KEY, JSON.stringify(map && typeof map === 'object' ? map : {})); } catch {}
   }
 
-  // One-time migration to clear legacy Drive overrides so laptop & phone play identical public YouTube lessons
-  try {
-    if (localStorage.getItem('tamn_courses_yt_sync_v252') !== '1') {
-      const ov = loadMediaOverrides();
-      let changed = false;
-      Object.keys(ov).forEach(k => {
-        if (/drive\.google\.com/i.test(String(ov[k] || ''))) {
-          delete ov[k];
-          changed = true;
-        }
-      });
-      if (changed) saveMediaOverrides(ov);
-      localStorage.setItem('tamn_courses_yt_sync_v252', '1');
-    }
-  } catch {}
-
   function getStoredMediaBase() {
     let custom = '';
     try { custom = String(localStorage.getItem(MEDIA_BASE_KEY) || '').trim(); } catch {}
@@ -171,15 +155,11 @@
     return _localMediaSetCache;
   }
 
-  function getPublicYtLessonIdV25(relPath) {
-    const map = window.COURSES_YT_LESSONS_V25;
+  function getShieldedDriveIdV25(relPath) {
+    const map = window.COURSES_DRIVE_MAP_V25;
     if (!map || typeof map !== 'object') return '';
     const id = String(map[String(relPath || '').trim().replace(/^\/+/, '')] || '').trim();
-    return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : '';
-  }
-
-  function buildYtEmbedSrcV25(ytId) {
-    return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(ytId)}?rel=0&modestbranding=1`;
+    return /^[A-Za-z0-9_-]{10,}$/.test(id) ? id : '';
   }
 
   function buildShieldedPreviewSrc(driveId) {
@@ -208,9 +188,9 @@
     if (getLocalMediaSetV25().has(f)) {
       return { mode: 'native', kind: k, src: `./courses_media/${f}`, isLocal: true };
     }
-    const ytId = getPublicYtLessonIdV25(f);
-    if (ytId) {
-      return { mode: 'iframe', kind: k, src: buildYtEmbedSrcV25(ytId), isYt: true };
+    const driveId = getShieldedDriveIdV25(f);
+    if (driveId) {
+      return { mode: 'shielded_drive', kind: k, src: buildShieldedPreviewSrc(driveId) };
     }
     if (k === 'd') {
       return { mode: 'doc_note', kind: 'd', src: '' };
