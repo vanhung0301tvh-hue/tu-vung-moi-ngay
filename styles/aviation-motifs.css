@@ -1864,9 +1864,10 @@
   gap: 8px;
   padding: 8px 10px;
   border-radius: 999px;
-  background: rgba(9, 19, 34, 0.8);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(9, 19, 34, 0.86);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
 }
 .lv15-dock-btn {
@@ -1883,12 +1884,14 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: transform 0.12s ease, background-color 0.15s ease;
 }
 .lv15-dock-btn:active { transform: scale(0.94); }
 .lv15-dock-btn.is-on { background: rgba(255, 255, 255, 0.24); border-color: rgba(255, 255, 255, 0.34); }
 .lv15-dock-btn.is-off { background: #dc2626; border-color: #f87171; }
-.lv15-dock-btn.is-neutral { background: rgba(14, 116, 144, 0.72); border-color: rgba(125, 211, 252, 0.45); }
+.lv15-dock-btn.is-neutral { background: rgba(14, 116, 144, 0.78); border-color: rgba(125, 211, 252, 0.48); }
 .lv15-dock-btn.is-end { background: #e11d48; border-color: #fb7185; }
 .lv15-dock-start {
   min-height: 46px;
@@ -1923,79 +1926,64 @@
 }
 .lv15-chat-panel.is-open { display: flex; }
 
+/* Unified phone-style video-call layout on Tablet & Laptop (>=768px) */
 @media (min-width: 768px) {
-  .lv15-call-stage,
-  .lv15-call-stage.lv15-swapped {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 18px;
-    height: auto;
-    min-height: 0;
-    max-height: none;
-    overflow: visible;
-    background: transparent;
-    box-shadow: none;
-  }
-  .lv15-self-tile,
-  .lv15-partner-tile,
-  .lv15-call-stage.lv15-swapped .lv15-self-tile,
-  .lv15-call-stage.lv15-swapped .lv15-partner-tile {
-    position: relative;
-    inset: auto;
-    top: auto;
-    right: auto;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 4 / 3;
-    min-height: 360px;
-    z-index: 1;
-    border-radius: 24px;
-    border: 1px solid rgba(14, 165, 233, 0.35);
-    box-shadow: 0 14px 30px rgba(9, 19, 34, 0.22);
-  }
-  .lv15-self-tile { order: 1; cursor: default; }
-  .lv15-partner-tile { order: 2; }
-  .lv15-self-tile .lv15-self-hud,
-  .lv15-call-stage.lv15-swapped .lv15-partner-tile .lv15-tile-hud { display: flex; }
-  .lv15-self-tile .lv15-avatar-box,
-  .lv15-partner-tile .lv15-avatar-box,
-  .lv15-call-stage.lv15-swapped .lv15-self-tile .lv15-avatar-box,
-  .lv15-call-stage.lv15-swapped .lv15-partner-tile .lv15-avatar-box {
-    width: 152px;
-    height: 152px;
-    font-size: 56px;
-  }
-  .lv15-self-tile .lv15-avatar-name { font-size: 18px; max-width: 260px; }
-  .lv15-self-tile .lv15-avatar-sub,
-  .lv15-call-stage.lv15-swapped .lv15-partner-tile .lv15-avatar-sub { display: block; }
-  .lv15-call-stage.lv15-swapped .lv15-partner-tile .lv15-wait-card > div:first-child { width: 128px; height: 128px; font-size: 56px; }
-  .lv15-call-stage.lv15-swapped .lv15-partner-tile .lv15-wait-card p { display: block; }
-  .lv15-call-dock {
-    order: 3;
-    grid-column: 1 / -1;
-    position: static;
-    border-radius: 20px;
-    padding: 10px 18px;
-    gap: 10px;
-    width: fit-content;
+  .lv15-call-stage {
+    height: calc(100dvh - 160px);
+    min-height: 520px;
+    max-height: 760px;
+    max-width: 1080px;
     margin: 0 auto;
+    border-radius: 26px;
+  }
+  .lv15-self-tile {
+    top: 64px;
+    right: 16px;
+    width: 176px;
+    height: 224px;
+    border-radius: 20px;
+  }
+  .lv15-self-tile .lv15-avatar-box { width: 72px; height: 72px; font-size: 30px; }
+  .lv15-self-tile .lv15-avatar-name { font-size: 12px; max-width: 148px; }
+  .lv15-partner-tile .lv15-avatar-box { width: 152px; height: 152px; font-size: 56px; }
+  .lv15-call-stage.lv15-swapped .lv15-self-tile .lv15-avatar-box { width: 152px; height: 152px; font-size: 56px; }
+  .lv15-call-stage.lv15-swapped .lv15-partner-tile {
+    top: 64px;
+    right: 16px;
+    width: 176px;
+    height: 224px;
+    border-radius: 20px;
+  }
+  .lv15-call-stage.lv15-swapped .lv15-partner-tile .lv15-wait-card > div:first-child { width: 64px; height: 64px; font-size: 32px; }
+  .lv15-call-stage.lv15-swapped .lv15-partner-tile .lv15-avatar-box { width: 72px; height: 72px; font-size: 30px; }
+  .lv15-call-dock {
+    left: 50%;
+    right: auto;
+    bottom: 16px;
+    transform: translateX(-50%);
+    width: fit-content;
+    padding: 9px 14px;
+    gap: 10px;
   }
   .lv15-dock-btn {
-    padding: 0 16px;
+    padding: 0 15px;
     font-size: 13px;
   }
   .lv15-dock-start {
     padding: 0 22px;
     font-size: 13.5px;
   }
-  .lv15-chat-panel,
-  .lv15-chat-panel.is-open {
-    order: 4;
-    grid-column: 1 / -1;
-    position: static;
+  .lv15-chat-panel {
     display: flex;
-    max-height: none;
-    box-shadow: none;
+    left: 14px;
+    right: auto;
+    bottom: 84px;
+    width: 272px;
+    max-height: 46%;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  }
+  .lv15-chat-panel.is-collapsed {
+    display: none;
   }
 }
 
