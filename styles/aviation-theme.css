@@ -13,100 +13,97 @@
     font-synthesis-weight: none;
 
     /* === Surfaces: Sunlit Stratosphere Light / Twilight Flight Deck Dark === */
-    --color-background-body: light-dark(#EDF4FB, #09111E);
-    --color-background-surface: light-dark(#FFFFFF, #111B2B);
-    --color-background-card: light-dark(#FFFFFF, #162235);
-    --color-background-popover: light-dark(#FFFFFF, #1B293F);
-    --color-background-muted: light-dark(#E3EDF7, #1B293F);
-    --color-background-subtle: light-dark(#F4F8FD, #0E1726);
-    --color-background-inverted: light-dark(#0A1628, #EDF4FB);
+    --color-background-body: #EDF4FB;
+    --color-background-surface: #FFFFFF;
+    --color-background-card: #FFFFFF;
+    --color-background-popover: #FFFFFF;
+    --color-background-muted: #E3EDF7;
+    --color-background-subtle: #F4F8FD;
+    --color-background-inverted: #0A1628;
 
     /* === Core Accent: Aviation Sapphire / Cockpit Sky Cyan === */
-    --color-accent: light-dark(#0064E0, #38BDF8);
-    --color-on-accent: light-dark(#FFFFFF, #071320);
+    --color-accent: #0064E0;
+    --color-on-accent: #FFFFFF;
     --color-text-on-accent: var(--color-on-accent);
-    --color-accent-muted: light-dark(#0064E01F, #38BDF829);
-    --color-neutral: light-dark(#0A162814, #E2ECF71F);
+    --color-accent-muted: #0064E01F;
+    --color-neutral: #0A162814;
 
     /* === Overlays === */
-    --color-overlay: light-dark(#07122173, #040911B8);
-    --color-overlay-hover: light-dark(#0A192C0D, #E2ECF70F);
-    --color-overlay-pressed: light-dark(#0A192C1A, #E2ECF71C);
+    --color-overlay: #07122173;
+    --color-overlay-hover: #0A192C0D;
+    --color-overlay-pressed: #0A192C1A;
 
     /* === Text & Icons === */
-    --color-text-primary: light-dark(#0A1628, #EBF2FA);
-    --color-text-secondary: light-dark(#425468, #9CB0C5);
-    --color-text-disabled: light-dark(#8798AA, #5E7187);
-    --color-text-accent: light-dark(#0055C4, #60CEFF);
+    --color-text-primary: #0A1628;
+    --color-text-secondary: #425468;
+    --color-text-disabled: #8798AA;
+    --color-text-accent: #0055C4;
     --color-on-dark: #FFFFFF;
     --color-on-light: #0A1628;
-    --color-icon-primary: light-dark(#0A1628, #EBF2FA);
-    --color-icon-secondary: light-dark(#425468, #9CB0C5);
-    --color-icon-accent: light-dark(#0064E0, #38BDF8);
-    --color-icon-disabled: light-dark(#8798AA, #5E7187);
+    --color-icon-primary: #0A1628;
+    --color-icon-secondary: #425468;
+    --color-icon-accent: #0064E0;
+    --color-icon-disabled: #8798AA;
 
     /* === Borders & Tracks (WCAG 1.4.11 >= 3.0:1 verified) === */
-    --color-border: light-dark(#0A16281A, #E2ECF71A);
-    --color-border-emphasized: light-dark(#B4C5D8, #3E526A);
-    --color-border-control: light-dark(#64788E, #6E849C);
-    --color-skeleton: light-dark(#CBD8E6, #2A3B54);
-    --color-track: light-dark(#CBD8E6, #2A3B54);
-    --color-shadow: light-dark(rgba(10, 22, 40, 0.10), rgba(0, 0, 0, 0.42));
+    --color-border: #0A16281A;
+    --color-border-emphasized: #B4C5D8;
+    --color-border-control: #64788E;
+    --color-skeleton: #CBD8E6;
+    --color-track: #CBD8E6;
+    --color-shadow: rgba(10, 22, 40, 0.10);
 
     /* === Status Roles (WCAG AA >= 4.5:1 verified) === */
-    --color-info: light-dark(#026FB3, #38BDF8);
-    --color-info-muted: light-dark(#026FB31F, #38BDF82B);
-    --color-on-info: light-dark(#FFFFFF, #071320);
-    --color-text-info: light-dark(#035388, #7DD3FC);
+    --color-info: #026FB3;
+    --color-info-muted: #026FB31F;
+    --color-on-info: #FFFFFF;
+    --color-text-info: #035388;
     --color-on-info-muted: var(--color-text-info);
 
-    --color-success: light-dark(#0D7A41, #34D399);
-    --color-success-muted: light-dark(#0D7A411F, #34D3992B);
-    --color-on-success: light-dark(#FFFFFF, #052014);
-    --color-text-success: light-dark(#0B5E34, #6EE7B7);
+    --color-success: #0D7A41;
+    --color-success-muted: #0D7A411F;
+    --color-on-success: #FFFFFF;
+    --color-text-success: #0B5E34;
     --color-on-success-muted: var(--color-text-success);
 
-    --color-warning: light-dark(#E5A400, #FBBF24);
-    --color-warning-muted: light-dark(#E5A40026, #FBBF242B);
-    --color-on-warning: light-dark(#0A1628, #0A1628);
-    --color-text-warning: light-dark(#7C4706, #FDE047);
+    --color-warning: #E5A400;
+    --color-warning-muted: #E5A40026;
+    --color-on-warning: #0A1628;
+    --color-text-warning: #7C4706;
     --color-on-warning-muted: var(--color-text-warning);
 
-    --color-error: light-dark(#CC1A36, #FB7185);
-    --color-error-muted: light-dark(#CC1A361F, #FB71852B);
-    --color-on-error: light-dark(#FFFFFF, #1C050A);
-    --color-text-error: light-dark(#9F1239, #FDA4AF);
+    --color-error: #CC1A36;
+    --color-error-muted: #CC1A361F;
+    --color-on-error: #FFFFFF;
+    --color-text-error: #9F1239;
     --color-on-error-muted: var(--color-text-error);
 
     /* === Figma-Style Dark-Mode Rim Bezel Shadows === */
     --shadow-low:
-      0 2px 4px light-dark(rgba(10, 22, 40, 0.05), rgba(0, 0, 0, 0.28)),
-      0 4px 10px light-dark(rgba(10, 22, 40, 0.08), rgba(0, 0, 0, 0.42)),
-      inset 0 0 0 1px light-dark(transparent, rgba(226, 236, 247, 0.09));
+      0 2px 4px rgba(10, 22, 40, 0.05),
+      0 4px 10px rgba(10, 22, 40, 0.08),
+      inset 0 0 0 1px transparent;
     --shadow-med:
-      0 2px 6px light-dark(rgba(10, 22, 40, 0.06), rgba(0, 0, 0, 0.36)),
-      0 6px 16px light-dark(rgba(10, 22, 40, 0.10), rgba(0, 0, 0, 0.52)),
-      inset 0 0 0 1px light-dark(transparent, rgba(226, 236, 247, 0.12));
+      0 2px 6px rgba(10, 22, 40, 0.06),
+      0 6px 16px rgba(10, 22, 40, 0.10),
+      inset 0 0 0 1px transparent;
     --shadow-high:
-      0 4px 8px light-dark(rgba(10, 22, 40, 0.10), rgba(0, 0, 0, 0.50)),
-      0 14px 28px light-dark(rgba(10, 22, 40, 0.16), rgba(0, 0, 0, 0.70)),
-      inset 0 0 0 1px light-dark(transparent, rgba(226, 236, 247, 0.15));
+      0 4px 8px rgba(10, 22, 40, 0.10),
+      0 14px 28px rgba(10, 22, 40, 0.16),
+      inset 0 0 0 1px transparent;
 
-    --shadow-inset-hover: inset 0 0 0 2px light-dark(rgba(0, 100, 224, 0.26), rgba(56, 189, 248, 0.32));
-    --shadow-inset-selected: inset 0 0 0 2px light-dark(rgba(0, 100, 224, 0.55), rgba(56, 189, 248, 0.65));
-    --shadow-inset-success: inset 0 0 0 2px light-dark(rgba(13, 122, 65, 0.38), rgba(52, 211, 153, 0.42));
-    --shadow-inset-warning: inset 0 0 0 2px light-dark(rgba(229, 164, 0, 0.42), rgba(251, 191, 36, 0.42));
-    --shadow-inset-error: inset 0 0 0 2px light-dark(rgba(204, 26, 54, 0.40), rgba(251, 113, 133, 0.45));
+    --shadow-inset-hover: inset 0 0 0 2px rgba(0, 100, 224, 0.26);
+    --shadow-inset-selected: inset 0 0 0 2px rgba(0, 100, 224, 0.55);
+    --shadow-inset-success: inset 0 0 0 2px rgba(13, 122, 65, 0.38);
+    --shadow-inset-warning: inset 0 0 0 2px rgba(229, 164, 0, 0.42);
+    --shadow-inset-error: inset 0 0 0 2px rgba(204, 26, 54, 0.40);
 
     /* === Aviation Cloudscape & Contrail Tokens === */
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #D8E9FA 0%, #EDF4FB 52%, #F7FAFE 100%),
-      radial-gradient(110% 60% at 50% 0%, #0E223D 0%, #09111E 62%, #070D17 100%)
-    );
-    --tamn-cloud-fill: light-dark(rgba(255, 255, 255, 0.92), rgba(27, 45, 69, 0.82));
-    --tamn-cloud-shadow: light-dark(#CBE0F5, #0F1B2D);
-    --tamn-cloud-rim: light-dark(rgba(255, 255, 255, 0.96), rgba(125, 211, 252, 0.18));
-    --tamn-contrail: light-dark(rgba(0, 100, 224, 0.34), rgba(56, 189, 248, 0.45));
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #D8E9FA 0%, #EDF4FB 52%, #F7FAFE 100%);
+    --tamn-cloud-fill: rgba(255, 255, 255, 0.92);
+    --tamn-cloud-shadow: #CBE0F5;
+    --tamn-cloud-rim: rgba(255, 255, 255, 0.96);
+    --tamn-contrail: rgba(0, 100, 224, 0.34);
     /* Hero dark sky gradient: right stop #0B4F8A verified 6.07:1 secondary / 5.04:1 accent */
     --tamn-hero-sky-bg: linear-gradient(135deg, #0A1A2F 0%, #0E345A 56%, #0B4F8A 100%);
 
@@ -118,8 +115,8 @@
     --card: var(--color-background-card);
     --content: var(--color-background-muted);
     --border: var(--color-border);
-    --primary: light-dark(#0064E0, #0D73CE);
-    --primary-dark: light-dark(#004FB3, #0959A3);
+    --primary: #0064E0;
+    --primary-dark: #004FB3;
     --primary-foreground: #FFFFFF;
     --muted-foreground: var(--color-text-secondary);
     --shadow-card: var(--shadow-low);
@@ -131,12 +128,21 @@
     .astryx-segmented-control-item,
     .astryx-card[data-variant]:not([data-variant="default"])
   ) {
-    --color-text-secondary: light-dark(#425468, #B8CAE0);
+    --color-text-secondary: #425468;
   }
 
   /* MediaTheme Aviation overrides (Hero Sky Stage, SideNav Sky Crest, Cert Paper) */
   [data-astryx-theme="aviation"] [data-astryx-media="dark"] {
     color-scheme: dark;
+    --color-background-body: #09111E;
+    --color-background-surface: #111B2B;
+    --color-background-card: #162235;
+    --color-background-popover: #1B293F;
+    --color-background-muted: #1B293F;
+    --color-background-subtle: #0E1726;
+    --color-overlay-hover: rgba(226, 236, 247, 0.14);
+    --color-overlay-pressed: rgba(226, 236, 247, 0.20);
+    --color-border-control: #6E849C;
     --color-text-primary: #FFFFFF;
     --color-text-secondary: #CBDDF2;
     --color-text-accent: #7DD3FC;
@@ -150,6 +156,15 @@
 
   [data-astryx-theme="aviation"] [data-astryx-media="light"] {
     color-scheme: light;
+    --color-background-body: #EDF4FB;
+    --color-background-surface: #FFFFFF;
+    --color-background-card: #FFFFFF;
+    --color-background-popover: #FFFFFF;
+    --color-background-muted: #E3EDF7;
+    --color-background-subtle: #F4F8FD;
+    --color-overlay-hover: rgba(10, 25, 44, 0.06);
+    --color-overlay-pressed: rgba(10, 25, 44, 0.11);
+    --color-border-control: #64788E;
     --color-text-primary: #0A1628;
     --color-text-secondary: #425468;
     --color-text-accent: #0055C4;
@@ -159,250 +174,706 @@
 
   /* === Global Admin-Controlled Seasonal & Holiday Travel Themes (WCAG AA >= 4.5:1) === */
   [data-astryx-theme="aviation"][data-season="spring"] {
-    --color-background-body: light-dark(#FDF2F4, #130E12);
-    --color-background-muted: light-dark(#F9E4E8, #241820);
-    --color-background-subtle: light-dark(#FEF7F8, #1A1217);
-    --color-accent: light-dark(#BE123C, #FB7185);
-    --color-on-accent: light-dark(#FFFFFF, #1C050D);
-    --color-accent-muted: light-dark(#BE123C1C, #FB718526);
-    --color-text-accent: light-dark(#9F1239, #FDA4AF);
-    --color-icon-accent: light-dark(#BE123C, #FB7185);
-    --primary: light-dark(#BE123C, #BE123C);
-    --primary-dark: light-dark(#9F1239, #9F1239);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #FDE2E8 0%, #FDF2F4 52%, #FFF9FA 100%),
-      radial-gradient(110% 60% at 50% 0%, #331320 0%, #130E12 64%, #0C090C 100%)
-    );
+    --color-background-body: #FDF2F4;
+    --color-background-muted: #F9E4E8;
+    --color-background-subtle: #FEF7F8;
+    --color-accent: #BE123C;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #BE123C1C;
+    --color-text-accent: #9F1239;
+    --color-icon-accent: #BE123C;
+    --primary: #BE123C;
+    --primary-dark: #9F1239;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #FDE2E8 0%, #FDF2F4 52%, #FFF9FA 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #2A0F1A 0%, #5E1B35 56%, #881337 100%);
-    --tamn-contrail: light-dark(rgba(190, 18, 60, 0.30), rgba(251, 113, 133, 0.45));
+    --tamn-contrail: rgba(190, 18, 60, 0.30);
   }
 
   [data-astryx-theme="aviation"][data-season="summer"] {
-    --color-background-body: light-dark(#ECFAFD, #07161B);
-    --color-background-muted: light-dark(#D6F1F7, #112A33);
-    --color-background-subtle: light-dark(#F3FCFE, #0B1E25);
-    --color-accent: light-dark(#0E7490, #22D3EE);
-    --color-on-accent: light-dark(#FFFFFF, #042029);
-    --color-accent-muted: light-dark(#0E74901C, #22D3EE26);
-    --color-text-accent: light-dark(#155E75, #67E8F9);
-    --color-icon-accent: light-dark(#0E7490, #22D3EE);
-    --primary: light-dark(#0E7490, #0E7490);
-    --primary-dark: light-dark(#155E75, #155E75);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #CCF3FB 0%, #ECFAFD 52%, #FFFDF2 100%),
-      radial-gradient(110% 60% at 50% 0%, #0D3542 0%, #07161B 64%, #050F13 100%)
-    );
+    --color-background-body: #ECFAFD;
+    --color-background-muted: #D6F1F7;
+    --color-background-subtle: #F3FCFE;
+    --color-accent: #0E7490;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #0E74901C;
+    --color-text-accent: #155E75;
+    --color-icon-accent: #0E7490;
+    --primary: #0E7490;
+    --primary-dark: #155E75;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #CCF3FB 0%, #ECFAFD 52%, #FFFDF2 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #082433 0%, #0C4A6E 56%, #0E7490 100%);
-    --tamn-contrail: light-dark(rgba(14, 116, 144, 0.32), rgba(34, 211, 238, 0.45));
+    --tamn-contrail: rgba(14, 116, 144, 0.32);
   }
 
   [data-astryx-theme="aviation"][data-season="autumn"] {
-    --color-background-body: light-dark(#FEF6EC, #161009);
-    --color-background-muted: light-dark(#F9E8D2, #291D10);
-    --color-background-subtle: light-dark(#FFFBF5, #1D150D);
-    --color-accent: light-dark(#B45309, #F59E0B);
-    --color-on-accent: light-dark(#FFFFFF, #1C0F02);
-    --color-accent-muted: light-dark(#B453091C, #F59E0B26);
-    --color-text-accent: light-dark(#92400E, #FCD34D);
-    --color-icon-accent: light-dark(#B45309, #F59E0B);
-    --primary: light-dark(#B45309, #B45309);
-    --primary-dark: light-dark(#92400E, #92400E);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #FDE3BF 0%, #FEF6EC 54%, #FFFBF5 100%),
-      radial-gradient(110% 60% at 50% 0%, #3A220D 0%, #161009 64%, #0E0A06 100%)
-    );
+    --color-background-body: #FEF6EC;
+    --color-background-muted: #F9E8D2;
+    --color-background-subtle: #FFFBF5;
+    --color-accent: #B45309;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #B453091C;
+    --color-text-accent: #92400E;
+    --color-icon-accent: #B45309;
+    --primary: #B45309;
+    --primary-dark: #92400E;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #FDE3BF 0%, #FEF6EC 54%, #FFFBF5 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #2B1406 0%, #5C280B 56%, #9A3412 100%);
-    --tamn-contrail: light-dark(rgba(180, 83, 9, 0.30), rgba(245, 158, 11, 0.45));
+    --tamn-contrail: rgba(180, 83, 9, 0.30);
   }
 
   [data-astryx-theme="aviation"][data-season="winter"] {
-    --color-background-body: light-dark(#EEF6FC, #07111C);
-    --color-background-muted: light-dark(#DCEBF8, #122436);
-    --color-background-subtle: light-dark(#F6FAFE, #0B1927);
-    --color-accent: light-dark(#0369A1, #7DD3FC);
-    --color-on-accent: light-dark(#FFFFFF, #061A2B);
-    --color-accent-muted: light-dark(#0369A11C, #7DD3FC26);
-    --color-text-accent: light-dark(#075985, #BAE6FD);
-    --color-icon-accent: light-dark(#0369A1, #7DD3FC);
-    --primary: light-dark(#0369A1, #0369A1);
-    --primary-dark: light-dark(#075985, #075985);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #D4E8FA 0%, #EEF6FC 54%, #FFFFFF 100%),
-      radial-gradient(110% 60% at 50% 0%, #102B47 0%, #07111C 64%, #040B13 100%)
-    );
+    --color-background-body: #EEF6FC;
+    --color-background-muted: #DCEBF8;
+    --color-background-subtle: #F6FAFE;
+    --color-accent: #0369A1;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #0369A11C;
+    --color-text-accent: #075985;
+    --color-icon-accent: #0369A1;
+    --primary: #0369A1;
+    --primary-dark: #075985;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #D4E8FA 0%, #EEF6FC 54%, #FFFFFF 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #081C30 0%, #0E3A5E 56%, #165B8A 100%);
-    --tamn-contrail: light-dark(rgba(3, 105, 161, 0.30), rgba(125, 211, 252, 0.48));
+    --tamn-contrail: rgba(3, 105, 161, 0.30);
   }
 
   [data-astryx-theme="aviation"][data-season="tet"] {
-    --color-background-body: light-dark(#FEF3F0, #160B0B);
-    --color-background-muted: light-dark(#FBE0DA, #2B1515);
-    --color-background-subtle: light-dark(#FFF8F6, #1E0F0F);
-    --color-accent: light-dark(#B91C1C, #F87171);
-    --color-on-accent: light-dark(#FFFFFF, #240707);
-    --color-accent-muted: light-dark(#B91C1C1C, #F8717126);
-    --color-text-accent: light-dark(#991B1B, #FCA5A5);
-    --color-icon-accent: light-dark(#B91C1C, #F87171);
-    --primary: light-dark(#B91C1C, #B91C1C);
-    --primary-dark: light-dark(#991B1B, #991B1B);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #FDE2CC 0%, #FEF3F0 52%, #FFF9F0 100%),
-      radial-gradient(110% 60% at 50% 0%, #421212 0%, #160B0B 64%, #0F0707 100%)
-    );
+    --color-background-body: #FEF3F0;
+    --color-background-muted: #FBE0DA;
+    --color-background-subtle: #FFF8F6;
+    --color-accent: #B91C1C;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #B91C1C1C;
+    --color-text-accent: #991B1B;
+    --color-icon-accent: #B91C1C;
+    --primary: #B91C1C;
+    --primary-dark: #991B1B;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #FDE2CC 0%, #FEF3F0 52%, #FFF9F0 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #3B0707 0%, #7F1D1D 56%, #991B1B 100%);
-    --tamn-contrail: light-dark(rgba(185, 28, 28, 0.30), rgba(250, 204, 21, 0.45));
+    --tamn-contrail: rgba(185, 28, 28, 0.30);
   }
 
   [data-astryx-theme="aviation"][data-season="christmas"] {
-    --color-background-body: light-dark(#EFFAF4, #071510);
-    --color-background-muted: light-dark(#D8F1E4, #102B21);
-    --color-background-subtle: light-dark(#F6FDF9, #0B1E17);
-    --color-accent: light-dark(#15803D, #34D399);
-    --color-on-accent: light-dark(#FFFFFF, #042116);
-    --color-accent-muted: light-dark(#15803D1C, #34D39926);
-    --color-text-accent: light-dark(#166534, #6EE7B7);
-    --color-icon-accent: light-dark(#15803D, #34D399);
-    --primary: light-dark(#15803D, #15803D);
-    --primary-dark: light-dark(#166534, #166534);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #CFEFE0 0%, #EFFAF4 52%, #FFF9F6 100%),
-      radial-gradient(110% 60% at 50% 0%, #0D3829 0%, #071510 64%, #040E0A 100%)
-    );
+    --color-background-body: #EFFAF4;
+    --color-background-muted: #D8F1E4;
+    --color-background-subtle: #F6FDF9;
+    --color-accent: #15803D;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #15803D1C;
+    --color-text-accent: #166534;
+    --color-icon-accent: #15803D;
+    --primary: #15803D;
+    --primary-dark: #166534;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #CFEFE0 0%, #EFFAF4 52%, #FFF9F6 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #06241B 0%, #0F4C36 56%, #166534 100%);
-    --tamn-contrail: light-dark(rgba(21, 128, 61, 0.30), rgba(251, 191, 36, 0.42));
+    --tamn-contrail: rgba(21, 128, 61, 0.30);
   }
 
   [data-astryx-theme="aviation"][data-season="midautumn"] {
-    --color-background-body: light-dark(#FEF8EC, #09111F);
-    --color-background-muted: light-dark(#FAEBCC, #15233B);
-    --color-background-subtle: light-dark(#FFFDF7, #0D1729);
-    --color-accent: light-dark(#B45309, #FBBF24);
-    --color-on-accent: light-dark(#FFFFFF, #1C1202);
-    --color-accent-muted: light-dark(#B453091C, #FBBF2426);
-    --color-text-accent: light-dark(#92400E, #FCD34D);
-    --color-icon-accent: light-dark(#B45309, #FBBF24);
-    --primary: light-dark(#9A3412, #9A3412);
-    --primary-dark: light-dark(#7C2D12, #7C2D12);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #FBE6B5 0%, #FEF8EC 52%, #FFFDF8 100%),
-      radial-gradient(110% 60% at 50% 0%, #162B4E 0%, #09111F 64%, #050A14 100%)
-    );
+    --color-background-body: #FEF8EC;
+    --color-background-muted: #FAEBCC;
+    --color-background-subtle: #FFFDF7;
+    --color-accent: #B45309;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #B453091C;
+    --color-text-accent: #92400E;
+    --color-icon-accent: #B45309;
+    --primary: #9A3412;
+    --primary-dark: #7C2D12;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #FBE6B5 0%, #FEF8EC 52%, #FFFDF8 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #0B1A33 0%, #152C52 56%, #1E3A5F 100%);
-    --tamn-contrail: light-dark(rgba(180, 83, 9, 0.30), rgba(251, 191, 36, 0.50));
+    --tamn-contrail: rgba(180, 83, 9, 0.30);
   }
 
   [data-astryx-theme="aviation"][data-season="national"] {
-    --color-background-body: light-dark(#FEF2F2, #160B0B);
-    --color-background-muted: light-dark(#FCDDDD, #2A1414);
-    --color-background-subtle: light-dark(#FFF7F7, #1E0E0E);
-    --color-accent: light-dark(#B91C1C, #F87171);
-    --color-on-accent: light-dark(#FFFFFF, #240707);
-    --color-accent-muted: light-dark(#B91C1C1C, #F8717126);
-    --color-text-accent: light-dark(#991B1B, #FCA5A5);
-    --color-icon-accent: light-dark(#B91C1C, #F87171);
-    --primary: light-dark(#B91C1C, #B91C1C);
-    --primary-dark: light-dark(#991B1B, #991B1B);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #FCD9D9 0%, #FEF2F2 54%, #FFFBEB 100%),
-      radial-gradient(110% 60% at 50% 0%, #470F0F 0%, #160B0B 64%, #0E0707 100%)
-    );
+    --color-background-body: #FEF2F2;
+    --color-background-muted: #FCDDDD;
+    --color-background-subtle: #FFF7F7;
+    --color-accent: #B91C1C;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #B91C1C1C;
+    --color-text-accent: #991B1B;
+    --color-icon-accent: #B91C1C;
+    --primary: #B91C1C;
+    --primary-dark: #991B1B;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #FCD9D9 0%, #FEF2F2 54%, #FFFBEB 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #450A0A 0%, #881313 56%, #991B1B 100%);
-    --tamn-contrail: light-dark(rgba(185, 28, 28, 0.32), rgba(250, 204, 21, 0.48));
+    --tamn-contrail: rgba(185, 28, 28, 0.32);
   }
 
   [data-astryx-theme="aviation"][data-season="hungkings"] {
-    --color-background-body: light-dark(#FDF4EC, #170E08);
-    --color-background-muted: light-dark(#F8E3CE, #2B1A10);
-    --color-background-subtle: light-dark(#FFF9F3, #1F130B);
-    --color-accent: light-dark(#9A3412, #FB923C);
-    --color-on-accent: light-dark(#FFFFFF, #1F0D04);
-    --color-accent-muted: light-dark(#9A34121C, #FB923C26);
-    --color-text-accent: light-dark(#7C2D12, #FDBA74);
-    --color-icon-accent: light-dark(#9A3412, #FB923C);
-    --primary: light-dark(#9A3412, #9A3412);
-    --primary-dark: light-dark(#7C2D12, #7C2D12);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #F7DFC2 0%, #FDF4EC 54%, #FFFDF7 100%),
-      radial-gradient(110% 60% at 50% 0%, #3E1E0B 0%, #170E08 64%, #0E0805 100%)
-    );
+    --color-background-body: #FDF4EC;
+    --color-background-muted: #F8E3CE;
+    --color-background-subtle: #FFF9F3;
+    --color-accent: #9A3412;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #9A34121C;
+    --color-text-accent: #7C2D12;
+    --color-icon-accent: #9A3412;
+    --primary: #9A3412;
+    --primary-dark: #7C2D12;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #F7DFC2 0%, #FDF4EC 54%, #FFFDF7 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #2A1205 0%, #5B2409 56%, #7C2D12 100%);
-    --tamn-contrail: light-dark(rgba(154, 52, 18, 0.30), rgba(251, 146, 60, 0.48));
+    --tamn-contrail: rgba(154, 52, 18, 0.30);
   }
 
   [data-astryx-theme="aviation"][data-season="teachersday"] {
-    --color-background-body: light-dark(#EFFBF8, #071615);
-    --color-background-muted: light-dark(#D3F1EB, #102B29);
-    --color-background-subtle: light-dark(#F6FDFA, #0B1F1D);
-    --color-accent: light-dark(#0F766E, #2DD4BF);
-    --color-on-accent: light-dark(#FFFFFF, #04221E);
-    --color-accent-muted: light-dark(#0F766E1C, #2DD4BF26);
-    --color-text-accent: light-dark(#115E59, #5EEAD4);
-    --color-icon-accent: light-dark(#0F766E, #2DD4BF);
-    --primary: light-dark(#0F766E, #0F766E);
-    --primary-dark: light-dark(#115E59, #115E59);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #C9EFE8 0%, #EFFBF8 54%, #FFFFFF 100%),
-      radial-gradient(110% 60% at 50% 0%, #0D3633 0%, #071615 64%, #040E0D 100%)
-    );
+    --color-background-body: #EFFBF8;
+    --color-background-muted: #D3F1EB;
+    --color-background-subtle: #F6FDFA;
+    --color-accent: #0F766E;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #0F766E1C;
+    --color-text-accent: #115E59;
+    --color-icon-accent: #0F766E;
+    --primary: #0F766E;
+    --primary-dark: #115E59;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #C9EFE8 0%, #EFFBF8 54%, #FFFFFF 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #062422 0%, #0D4B46 56%, #115E59 100%);
-    --tamn-contrail: light-dark(rgba(15, 118, 110, 0.32), rgba(45, 212, 191, 0.46));
+    --tamn-contrail: rgba(15, 118, 110, 0.32);
   }
 
   [data-astryx-theme="aviation"][data-season="halloween"] {
-    --color-background-body: light-dark(#FBF5EE, #0C1418);
-    --color-background-muted: light-dark(#F3E2CF, #18252C);
-    --color-background-subtle: light-dark(#FFFBF6, #101A20);
-    --color-accent: light-dark(#C2410C, #FB923C);
-    --color-on-accent: light-dark(#FFFFFF, #240D02);
-    --color-accent-muted: light-dark(#C2410C1C, #FB923C26);
-    --color-text-accent: light-dark(#9A3412, #FDBA74);
-    --color-icon-accent: light-dark(#C2410C, #FB923C);
-    --primary: light-dark(#C2410C, #C2410C);
-    --primary-dark: light-dark(#9A3412, #9A3412);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #F7DBBD 0%, #FBF5EE 54%, #F4F7F9 100%),
-      radial-gradient(110% 60% at 50% 0%, #243138 0%, #0C1418 64%, #060B0E 100%)
-    );
+    --color-background-body: #FBF5EE;
+    --color-background-muted: #F3E2CF;
+    --color-background-subtle: #FFFBF6;
+    --color-accent: #C2410C;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #C2410C1C;
+    --color-text-accent: #9A3412;
+    --color-icon-accent: #C2410C;
+    --primary: #C2410C;
+    --primary-dark: #9A3412;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #F7DBBD 0%, #FBF5EE 54%, #F4F7F9 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #0A161D 0%, #1C2D36 56%, #7C2D12 100%);
-    --tamn-contrail: light-dark(rgba(194, 65, 12, 0.32), rgba(251, 146, 60, 0.50));
+    --tamn-contrail: rgba(194, 65, 12, 0.32);
   }
 
   [data-astryx-theme="aviation"][data-season="valentine"] {
-    --color-background-body: light-dark(#FDF2F4, #170C10);
-    --color-background-muted: light-dark(#F9DFE5, #2C171E);
-    --color-background-subtle: light-dark(#FFF8F9, #1E1015);
-    --color-accent: light-dark(#9F1239, #FB7185);
-    --color-on-accent: light-dark(#FFFFFF, #24060F);
-    --color-accent-muted: light-dark(#9F12391C, #FB718526);
-    --color-text-accent: light-dark(#881337, #FDA4AF);
-    --color-icon-accent: light-dark(#9F1239, #FB7185);
-    --primary: light-dark(#9F1239, #9F1239);
-    --primary-dark: light-dark(#881337, #881337);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #FBDCE4 0%, #FDF2F4 54%, #FFF9FA 100%),
-      radial-gradient(110% 60% at 50% 0%, #3E1220 0%, #170C10 64%, #0F070A 100%)
-    );
+    --color-background-body: #FDF2F4;
+    --color-background-muted: #F9DFE5;
+    --color-background-subtle: #FFF8F9;
+    --color-accent: #9F1239;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #9F12391C;
+    --color-text-accent: #881337;
+    --color-icon-accent: #9F1239;
+    --primary: #9F1239;
+    --primary-dark: #881337;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #FBDCE4 0%, #FDF2F4 54%, #FFF9FA 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #2E0916 0%, #68142E 56%, #881337 100%);
-    --tamn-contrail: light-dark(rgba(159, 18, 57, 0.30), rgba(251, 113, 133, 0.48));
+    --tamn-contrail: rgba(159, 18, 57, 0.30);
   }
 
   [data-astryx-theme="aviation"][data-season="newyear"] {
-    --color-background-body: light-dark(#EEF5FC, #08111E);
-    --color-background-muted: light-dark(#DAE7F6, #142338);
-    --color-background-subtle: light-dark(#F6FAFE, #0B1829);
-    --color-accent: light-dark(#0369A1, #FBBF24);
-    --color-on-accent: light-dark(#FFFFFF, #1C1102);
-    --color-accent-muted: light-dark(#0369A11C, #FBBF2426);
-    --color-text-accent: light-dark(#075985, #FDE047);
-    --color-icon-accent: light-dark(#0369A1, #FBBF24);
-    --primary: light-dark(#0369A1, #0369A1);
-    --primary-dark: light-dark(#075985, #075985);
-    --tamn-sky-wash: light-dark(
-      radial-gradient(120% 65% at 15% 0%, #D3E6FA 0%, #EEF5FC 54%, #FFFBEB 100%),
-      radial-gradient(110% 60% at 50% 0%, #112A4C 0%, #08111E 64%, #050B14 100%)
-    );
+    --color-background-body: #EEF5FC;
+    --color-background-muted: #DAE7F6;
+    --color-background-subtle: #F6FAFE;
+    --color-accent: #0369A1;
+    --color-on-accent: #FFFFFF;
+    --color-accent-muted: #0369A11C;
+    --color-text-accent: #075985;
+    --color-icon-accent: #0369A1;
+    --primary: #0369A1;
+    --primary-dark: #075985;
+    --tamn-sky-wash: radial-gradient(120% 65% at 15% 0%, #D3E6FA 0%, #EEF5FC 54%, #FFFBEB 100%);
     --tamn-hero-sky-bg: linear-gradient(135deg, #07152B 0%, #0D2D57 56%, #164E63 100%);
-    --tamn-contrail: light-dark(rgba(3, 105, 161, 0.30), rgba(251, 191, 36, 0.52));
+    --tamn-contrail: rgba(3, 105, 161, 0.30);
+  }
+
+
+  /* === Explicit Dark Mode (iOS 15+ / Safari / Chrome / Firefox) === */
+  :root[data-astryx-theme="aviation"][data-theme="dark"],
+  [data-astryx-theme="aviation"][data-theme="dark"] {
+    --color-background-body: #09111E;
+    --color-background-surface: #111B2B;
+    --color-background-card: #162235;
+    --color-background-popover: #1B293F;
+    --color-background-muted: #1B293F;
+    --color-background-subtle: #0E1726;
+    --color-background-inverted: #EDF4FB;
+    --color-accent: #38BDF8;
+    --color-on-accent: #071320;
+    --color-accent-muted: #38BDF829;
+    --color-neutral: #E2ECF71F;
+    --color-overlay: #040911B8;
+    --color-overlay-hover: #E2ECF70F;
+    --color-overlay-pressed: #E2ECF71C;
+    --color-text-primary: #EBF2FA;
+    --color-text-secondary: #9CB0C5;
+    --color-text-disabled: #5E7187;
+    --color-text-accent: #60CEFF;
+    --color-icon-primary: #EBF2FA;
+    --color-icon-secondary: #9CB0C5;
+    --color-icon-accent: #38BDF8;
+    --color-icon-disabled: #5E7187;
+    --color-border: #E2ECF71A;
+    --color-border-emphasized: #3E526A;
+    --color-border-control: #6E849C;
+    --color-skeleton: #2A3B54;
+    --color-track: #2A3B54;
+    --color-shadow: rgba(0, 0, 0, 0.42);
+    --color-info: #38BDF8;
+    --color-info-muted: #38BDF82B;
+    --color-on-info: #071320;
+    --color-text-info: #7DD3FC;
+    --color-success: #34D399;
+    --color-success-muted: #34D3992B;
+    --color-on-success: #052014;
+    --color-text-success: #6EE7B7;
+    --color-warning: #FBBF24;
+    --color-warning-muted: #FBBF242B;
+    --color-text-warning: #FDE047;
+    --color-error: #FB7185;
+    --color-error-muted: #FB71852B;
+    --color-on-error: #1C050A;
+    --color-text-error: #FDA4AF;
+    --shadow-low: 0 2px 4px rgba(0, 0, 0, 0.28),
+      0 4px 10px rgba(0, 0, 0, 0.42),
+      inset 0 0 0 1px rgba(226, 236, 247, 0.09);
+    --shadow-med: 0 2px 6px rgba(0, 0, 0, 0.36),
+      0 6px 16px rgba(0, 0, 0, 0.52),
+      inset 0 0 0 1px rgba(226, 236, 247, 0.12);
+    --shadow-high: 0 4px 8px rgba(0, 0, 0, 0.50),
+      0 14px 28px rgba(0, 0, 0, 0.70),
+      inset 0 0 0 1px rgba(226, 236, 247, 0.15);
+    --shadow-inset-hover: inset 0 0 0 2px rgba(56, 189, 248, 0.32);
+    --shadow-inset-selected: inset 0 0 0 2px rgba(56, 189, 248, 0.65);
+    --shadow-inset-success: inset 0 0 0 2px rgba(52, 211, 153, 0.42);
+    --shadow-inset-warning: inset 0 0 0 2px rgba(251, 191, 36, 0.42);
+    --shadow-inset-error: inset 0 0 0 2px rgba(251, 113, 133, 0.45);
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #0E223D 0%, #09111E 62%, #070D17 100%);
+    --tamn-cloud-fill: rgba(27, 45, 69, 0.82);
+    --tamn-cloud-shadow: #0F1B2D;
+    --tamn-cloud-rim: rgba(125, 211, 252, 0.18);
+    --tamn-contrail: rgba(56, 189, 248, 0.45);
+    --primary: #0D73CE;
+    --primary-dark: #0959A3;
+  }
+
+  [data-astryx-theme="aviation"][data-theme="dark"] :is(
+    .astryx-item[data-selected="selected"],
+    .astryx-segmented-control-item,
+    .astryx-card[data-variant]:not([data-variant="default"])
+  ) {
+    --color-text-secondary: #B8CAE0;
+  }
+
+  [data-astryx-theme="aviation"][data-season="spring"][data-theme="dark"] {
+    --color-background-body: #130E12;
+    --color-background-muted: #241820;
+    --color-background-subtle: #1A1217;
+    --color-accent: #FB7185;
+    --color-on-accent: #1C050D;
+    --color-accent-muted: #FB718526;
+    --color-text-accent: #FDA4AF;
+    --color-icon-accent: #FB7185;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #331320 0%, #130E12 64%, #0C090C 100%);
+    --tamn-contrail: rgba(251, 113, 133, 0.45);
+  }
+
+  [data-astryx-theme="aviation"][data-season="summer"][data-theme="dark"] {
+    --color-background-body: #07161B;
+    --color-background-muted: #112A33;
+    --color-background-subtle: #0B1E25;
+    --color-accent: #22D3EE;
+    --color-on-accent: #042029;
+    --color-accent-muted: #22D3EE26;
+    --color-text-accent: #67E8F9;
+    --color-icon-accent: #22D3EE;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #0D3542 0%, #07161B 64%, #050F13 100%);
+    --tamn-contrail: rgba(34, 211, 238, 0.45);
+  }
+
+  [data-astryx-theme="aviation"][data-season="autumn"][data-theme="dark"] {
+    --color-background-body: #161009;
+    --color-background-muted: #291D10;
+    --color-background-subtle: #1D150D;
+    --color-accent: #F59E0B;
+    --color-on-accent: #1C0F02;
+    --color-accent-muted: #F59E0B26;
+    --color-text-accent: #FCD34D;
+    --color-icon-accent: #F59E0B;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #3A220D 0%, #161009 64%, #0E0A06 100%);
+    --tamn-contrail: rgba(245, 158, 11, 0.45);
+  }
+
+  [data-astryx-theme="aviation"][data-season="winter"][data-theme="dark"] {
+    --color-background-body: #07111C;
+    --color-background-muted: #122436;
+    --color-background-subtle: #0B1927;
+    --color-accent: #7DD3FC;
+    --color-on-accent: #061A2B;
+    --color-accent-muted: #7DD3FC26;
+    --color-text-accent: #BAE6FD;
+    --color-icon-accent: #7DD3FC;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #102B47 0%, #07111C 64%, #040B13 100%);
+    --tamn-contrail: rgba(125, 211, 252, 0.48);
+  }
+
+  [data-astryx-theme="aviation"][data-season="tet"][data-theme="dark"] {
+    --color-background-body: #160B0B;
+    --color-background-muted: #2B1515;
+    --color-background-subtle: #1E0F0F;
+    --color-accent: #F87171;
+    --color-on-accent: #240707;
+    --color-accent-muted: #F8717126;
+    --color-text-accent: #FCA5A5;
+    --color-icon-accent: #F87171;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #421212 0%, #160B0B 64%, #0F0707 100%);
+    --tamn-contrail: rgba(250, 204, 21, 0.45);
+  }
+
+  [data-astryx-theme="aviation"][data-season="christmas"][data-theme="dark"] {
+    --color-background-body: #071510;
+    --color-background-muted: #102B21;
+    --color-background-subtle: #0B1E17;
+    --color-accent: #34D399;
+    --color-on-accent: #042116;
+    --color-accent-muted: #34D39926;
+    --color-text-accent: #6EE7B7;
+    --color-icon-accent: #34D399;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #0D3829 0%, #071510 64%, #040E0A 100%);
+    --tamn-contrail: rgba(251, 191, 36, 0.42);
+  }
+
+  [data-astryx-theme="aviation"][data-season="midautumn"][data-theme="dark"] {
+    --color-background-body: #09111F;
+    --color-background-muted: #15233B;
+    --color-background-subtle: #0D1729;
+    --color-accent: #FBBF24;
+    --color-on-accent: #1C1202;
+    --color-accent-muted: #FBBF2426;
+    --color-text-accent: #FCD34D;
+    --color-icon-accent: #FBBF24;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #162B4E 0%, #09111F 64%, #050A14 100%);
+    --tamn-contrail: rgba(251, 191, 36, 0.50);
+  }
+
+  [data-astryx-theme="aviation"][data-season="national"][data-theme="dark"] {
+    --color-background-body: #160B0B;
+    --color-background-muted: #2A1414;
+    --color-background-subtle: #1E0E0E;
+    --color-accent: #F87171;
+    --color-on-accent: #240707;
+    --color-accent-muted: #F8717126;
+    --color-text-accent: #FCA5A5;
+    --color-icon-accent: #F87171;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #470F0F 0%, #160B0B 64%, #0E0707 100%);
+    --tamn-contrail: rgba(250, 204, 21, 0.48);
+  }
+
+  [data-astryx-theme="aviation"][data-season="hungkings"][data-theme="dark"] {
+    --color-background-body: #170E08;
+    --color-background-muted: #2B1A10;
+    --color-background-subtle: #1F130B;
+    --color-accent: #FB923C;
+    --color-on-accent: #1F0D04;
+    --color-accent-muted: #FB923C26;
+    --color-text-accent: #FDBA74;
+    --color-icon-accent: #FB923C;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #3E1E0B 0%, #170E08 64%, #0E0805 100%);
+    --tamn-contrail: rgba(251, 146, 60, 0.48);
+  }
+
+  [data-astryx-theme="aviation"][data-season="teachersday"][data-theme="dark"] {
+    --color-background-body: #071615;
+    --color-background-muted: #102B29;
+    --color-background-subtle: #0B1F1D;
+    --color-accent: #2DD4BF;
+    --color-on-accent: #04221E;
+    --color-accent-muted: #2DD4BF26;
+    --color-text-accent: #5EEAD4;
+    --color-icon-accent: #2DD4BF;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #0D3633 0%, #071615 64%, #040E0D 100%);
+    --tamn-contrail: rgba(45, 212, 191, 0.46);
+  }
+
+  [data-astryx-theme="aviation"][data-season="halloween"][data-theme="dark"] {
+    --color-background-body: #0C1418;
+    --color-background-muted: #18252C;
+    --color-background-subtle: #101A20;
+    --color-accent: #FB923C;
+    --color-on-accent: #240D02;
+    --color-accent-muted: #FB923C26;
+    --color-text-accent: #FDBA74;
+    --color-icon-accent: #FB923C;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #243138 0%, #0C1418 64%, #060B0E 100%);
+    --tamn-contrail: rgba(251, 146, 60, 0.50);
+  }
+
+  [data-astryx-theme="aviation"][data-season="valentine"][data-theme="dark"] {
+    --color-background-body: #170C10;
+    --color-background-muted: #2C171E;
+    --color-background-subtle: #1E1015;
+    --color-accent: #FB7185;
+    --color-on-accent: #24060F;
+    --color-accent-muted: #FB718526;
+    --color-text-accent: #FDA4AF;
+    --color-icon-accent: #FB7185;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #3E1220 0%, #170C10 64%, #0F070A 100%);
+    --tamn-contrail: rgba(251, 113, 133, 0.48);
+  }
+
+  [data-astryx-theme="aviation"][data-season="newyear"][data-theme="dark"] {
+    --color-background-body: #08111E;
+    --color-background-muted: #142338;
+    --color-background-subtle: #0B1829;
+    --color-accent: #FBBF24;
+    --color-on-accent: #1C1102;
+    --color-accent-muted: #FBBF2426;
+    --color-text-accent: #FDE047;
+    --color-icon-accent: #FBBF24;
+    --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #112A4C 0%, #08111E 64%, #050B14 100%);
+    --tamn-contrail: rgba(251, 191, 36, 0.52);
+  }
+
+  /* === System Dark Mode (when themeMode = system) === */
+  @media (prefers-color-scheme: dark) {
+    :root[data-astryx-theme="aviation"]:not([data-theme="light"]),
+    [data-astryx-theme="aviation"]:not([data-theme="light"]) {
+      --color-background-body: #09111E;
+      --color-background-surface: #111B2B;
+      --color-background-card: #162235;
+      --color-background-popover: #1B293F;
+      --color-background-muted: #1B293F;
+      --color-background-subtle: #0E1726;
+      --color-background-inverted: #EDF4FB;
+      --color-accent: #38BDF8;
+      --color-on-accent: #071320;
+      --color-accent-muted: #38BDF829;
+      --color-neutral: #E2ECF71F;
+      --color-overlay: #040911B8;
+      --color-overlay-hover: #E2ECF70F;
+      --color-overlay-pressed: #E2ECF71C;
+      --color-text-primary: #EBF2FA;
+      --color-text-secondary: #9CB0C5;
+      --color-text-disabled: #5E7187;
+      --color-text-accent: #60CEFF;
+      --color-icon-primary: #EBF2FA;
+      --color-icon-secondary: #9CB0C5;
+      --color-icon-accent: #38BDF8;
+      --color-icon-disabled: #5E7187;
+      --color-border: #E2ECF71A;
+      --color-border-emphasized: #3E526A;
+      --color-border-control: #6E849C;
+      --color-skeleton: #2A3B54;
+      --color-track: #2A3B54;
+      --color-shadow: rgba(0, 0, 0, 0.42);
+      --color-info: #38BDF8;
+      --color-info-muted: #38BDF82B;
+      --color-on-info: #071320;
+      --color-text-info: #7DD3FC;
+      --color-success: #34D399;
+      --color-success-muted: #34D3992B;
+      --color-on-success: #052014;
+      --color-text-success: #6EE7B7;
+      --color-warning: #FBBF24;
+      --color-warning-muted: #FBBF242B;
+      --color-text-warning: #FDE047;
+      --color-error: #FB7185;
+      --color-error-muted: #FB71852B;
+      --color-on-error: #1C050A;
+      --color-text-error: #FDA4AF;
+      --shadow-low: 0 2px 4px rgba(0, 0, 0, 0.28),
+      0 4px 10px rgba(0, 0, 0, 0.42),
+      inset 0 0 0 1px rgba(226, 236, 247, 0.09);
+      --shadow-med: 0 2px 6px rgba(0, 0, 0, 0.36),
+      0 6px 16px rgba(0, 0, 0, 0.52),
+      inset 0 0 0 1px rgba(226, 236, 247, 0.12);
+      --shadow-high: 0 4px 8px rgba(0, 0, 0, 0.50),
+      0 14px 28px rgba(0, 0, 0, 0.70),
+      inset 0 0 0 1px rgba(226, 236, 247, 0.15);
+      --shadow-inset-hover: inset 0 0 0 2px rgba(56, 189, 248, 0.32);
+      --shadow-inset-selected: inset 0 0 0 2px rgba(56, 189, 248, 0.65);
+      --shadow-inset-success: inset 0 0 0 2px rgba(52, 211, 153, 0.42);
+      --shadow-inset-warning: inset 0 0 0 2px rgba(251, 191, 36, 0.42);
+      --shadow-inset-error: inset 0 0 0 2px rgba(251, 113, 133, 0.45);
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #0E223D 0%, #09111E 62%, #070D17 100%);
+      --tamn-cloud-fill: rgba(27, 45, 69, 0.82);
+      --tamn-cloud-shadow: #0F1B2D;
+      --tamn-cloud-rim: rgba(125, 211, 252, 0.18);
+      --tamn-contrail: rgba(56, 189, 248, 0.45);
+      --primary: #0D73CE;
+      --primary-dark: #0959A3;
+    }
+
+    [data-astryx-theme="aviation"]:not([data-theme="light"]) :is(
+    .astryx-item[data-selected="selected"],
+    .astryx-segmented-control-item,
+    .astryx-card[data-variant]:not([data-variant="default"])
+  ) {
+      --color-text-secondary: #B8CAE0;
+    }
+
+    [data-astryx-theme="aviation"][data-season="spring"]:not([data-theme="light"]) {
+      --color-background-body: #130E12;
+      --color-background-muted: #241820;
+      --color-background-subtle: #1A1217;
+      --color-accent: #FB7185;
+      --color-on-accent: #1C050D;
+      --color-accent-muted: #FB718526;
+      --color-text-accent: #FDA4AF;
+      --color-icon-accent: #FB7185;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #331320 0%, #130E12 64%, #0C090C 100%);
+      --tamn-contrail: rgba(251, 113, 133, 0.45);
+    }
+
+    [data-astryx-theme="aviation"][data-season="summer"]:not([data-theme="light"]) {
+      --color-background-body: #07161B;
+      --color-background-muted: #112A33;
+      --color-background-subtle: #0B1E25;
+      --color-accent: #22D3EE;
+      --color-on-accent: #042029;
+      --color-accent-muted: #22D3EE26;
+      --color-text-accent: #67E8F9;
+      --color-icon-accent: #22D3EE;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #0D3542 0%, #07161B 64%, #050F13 100%);
+      --tamn-contrail: rgba(34, 211, 238, 0.45);
+    }
+
+    [data-astryx-theme="aviation"][data-season="autumn"]:not([data-theme="light"]) {
+      --color-background-body: #161009;
+      --color-background-muted: #291D10;
+      --color-background-subtle: #1D150D;
+      --color-accent: #F59E0B;
+      --color-on-accent: #1C0F02;
+      --color-accent-muted: #F59E0B26;
+      --color-text-accent: #FCD34D;
+      --color-icon-accent: #F59E0B;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #3A220D 0%, #161009 64%, #0E0A06 100%);
+      --tamn-contrail: rgba(245, 158, 11, 0.45);
+    }
+
+    [data-astryx-theme="aviation"][data-season="winter"]:not([data-theme="light"]) {
+      --color-background-body: #07111C;
+      --color-background-muted: #122436;
+      --color-background-subtle: #0B1927;
+      --color-accent: #7DD3FC;
+      --color-on-accent: #061A2B;
+      --color-accent-muted: #7DD3FC26;
+      --color-text-accent: #BAE6FD;
+      --color-icon-accent: #7DD3FC;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #102B47 0%, #07111C 64%, #040B13 100%);
+      --tamn-contrail: rgba(125, 211, 252, 0.48);
+    }
+
+    [data-astryx-theme="aviation"][data-season="tet"]:not([data-theme="light"]) {
+      --color-background-body: #160B0B;
+      --color-background-muted: #2B1515;
+      --color-background-subtle: #1E0F0F;
+      --color-accent: #F87171;
+      --color-on-accent: #240707;
+      --color-accent-muted: #F8717126;
+      --color-text-accent: #FCA5A5;
+      --color-icon-accent: #F87171;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #421212 0%, #160B0B 64%, #0F0707 100%);
+      --tamn-contrail: rgba(250, 204, 21, 0.45);
+    }
+
+    [data-astryx-theme="aviation"][data-season="christmas"]:not([data-theme="light"]) {
+      --color-background-body: #071510;
+      --color-background-muted: #102B21;
+      --color-background-subtle: #0B1E17;
+      --color-accent: #34D399;
+      --color-on-accent: #042116;
+      --color-accent-muted: #34D39926;
+      --color-text-accent: #6EE7B7;
+      --color-icon-accent: #34D399;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #0D3829 0%, #071510 64%, #040E0A 100%);
+      --tamn-contrail: rgba(251, 191, 36, 0.42);
+    }
+
+    [data-astryx-theme="aviation"][data-season="midautumn"]:not([data-theme="light"]) {
+      --color-background-body: #09111F;
+      --color-background-muted: #15233B;
+      --color-background-subtle: #0D1729;
+      --color-accent: #FBBF24;
+      --color-on-accent: #1C1202;
+      --color-accent-muted: #FBBF2426;
+      --color-text-accent: #FCD34D;
+      --color-icon-accent: #FBBF24;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #162B4E 0%, #09111F 64%, #050A14 100%);
+      --tamn-contrail: rgba(251, 191, 36, 0.50);
+    }
+
+    [data-astryx-theme="aviation"][data-season="national"]:not([data-theme="light"]) {
+      --color-background-body: #160B0B;
+      --color-background-muted: #2A1414;
+      --color-background-subtle: #1E0E0E;
+      --color-accent: #F87171;
+      --color-on-accent: #240707;
+      --color-accent-muted: #F8717126;
+      --color-text-accent: #FCA5A5;
+      --color-icon-accent: #F87171;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #470F0F 0%, #160B0B 64%, #0E0707 100%);
+      --tamn-contrail: rgba(250, 204, 21, 0.48);
+    }
+
+    [data-astryx-theme="aviation"][data-season="hungkings"]:not([data-theme="light"]) {
+      --color-background-body: #170E08;
+      --color-background-muted: #2B1A10;
+      --color-background-subtle: #1F130B;
+      --color-accent: #FB923C;
+      --color-on-accent: #1F0D04;
+      --color-accent-muted: #FB923C26;
+      --color-text-accent: #FDBA74;
+      --color-icon-accent: #FB923C;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #3E1E0B 0%, #170E08 64%, #0E0805 100%);
+      --tamn-contrail: rgba(251, 146, 60, 0.48);
+    }
+
+    [data-astryx-theme="aviation"][data-season="teachersday"]:not([data-theme="light"]) {
+      --color-background-body: #071615;
+      --color-background-muted: #102B29;
+      --color-background-subtle: #0B1F1D;
+      --color-accent: #2DD4BF;
+      --color-on-accent: #04221E;
+      --color-accent-muted: #2DD4BF26;
+      --color-text-accent: #5EEAD4;
+      --color-icon-accent: #2DD4BF;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #0D3633 0%, #071615 64%, #040E0D 100%);
+      --tamn-contrail: rgba(45, 212, 191, 0.46);
+    }
+
+    [data-astryx-theme="aviation"][data-season="halloween"]:not([data-theme="light"]) {
+      --color-background-body: #0C1418;
+      --color-background-muted: #18252C;
+      --color-background-subtle: #101A20;
+      --color-accent: #FB923C;
+      --color-on-accent: #240D02;
+      --color-accent-muted: #FB923C26;
+      --color-text-accent: #FDBA74;
+      --color-icon-accent: #FB923C;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #243138 0%, #0C1418 64%, #060B0E 100%);
+      --tamn-contrail: rgba(251, 146, 60, 0.50);
+    }
+
+    [data-astryx-theme="aviation"][data-season="valentine"]:not([data-theme="light"]) {
+      --color-background-body: #170C10;
+      --color-background-muted: #2C171E;
+      --color-background-subtle: #1E1015;
+      --color-accent: #FB7185;
+      --color-on-accent: #24060F;
+      --color-accent-muted: #FB718526;
+      --color-text-accent: #FDA4AF;
+      --color-icon-accent: #FB7185;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #3E1220 0%, #170C10 64%, #0F070A 100%);
+      --tamn-contrail: rgba(251, 113, 133, 0.48);
+    }
+
+    [data-astryx-theme="aviation"][data-season="newyear"]:not([data-theme="light"]) {
+      --color-background-body: #08111E;
+      --color-background-muted: #142338;
+      --color-background-subtle: #0B1829;
+      --color-accent: #FBBF24;
+      --color-on-accent: #1C1102;
+      --color-accent-muted: #FBBF2426;
+      --color-text-accent: #FDE047;
+      --color-icon-accent: #FBBF24;
+      --tamn-sky-wash: radial-gradient(110% 60% at 50% 0%, #112A4C 0%, #08111E 64%, #050B14 100%);
+      --tamn-contrail: rgba(251, 191, 36, 0.52);
+    }
   }
 }
 
