@@ -97,6 +97,12 @@
     _autoPromptedOnce: false,
     _pollingBusy: false,
     _pendingRepoll: false,
+    _camBusy: false,
+    micSourceNode: null,
+    micAnalyserNode: null,
+    micMeterLastPaintMs: 0,
+    txAudioSource: null,
+    desktopChatCollapsed: false,
     // v15.6: Chế độ chất lượng HD 720p / Full HD 1080p @ 60 FPS
     hdMode: (function () { try { return localStorage.getItem('tamn_lounge_hd_v156') === '720p' ? '720p' : '1080p'; } catch { return '1080p'; } })(),
     camSettings: null
@@ -318,13 +324,18 @@
     }
   }
 
-  function startLocalMicMeter() {
+  function stopLocalMicMeter() {
     cancelAnimationFrame(lg.micMeterRaf);
-    if (!state.localStream || !state.loungeMicOn || !state.localStream.getAudioTracks().length) {
-      const bar = document.getElementById('lv15-mic-bar');
-      if (bar) bar.style.width = '0%';
-      return;
-    }
+    lg.micMeterRaf = null;
+    if (lg.micSourceNode) { try { lg.micSourceNode.disconnect(); } catch {} lg.micSourceNode = null; }
+    if (lg.micAnalyserNode) { try { lg.micAnalyserNode.disconnect(); } catch {} lg.micAnalyserNode = null; }
+    const bar = document.getElementById('lv15-mic-bar');
+    if (bar) bar.style.width = '0%';
+  }
+
+  function startLocalMicMeter() {
+    stopLocalMicMeter();
+    if (!state.localStream || !state.loungeMicOn || !state.localStream.getAudioTracks().length) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -334,18 +345,55 @@
       const analyser = lg.audioCtx.createAnalyser();
       analyser.fftSize = 64;
       src.connect(analyser);
+      lg.micSourceNode = src;
+      lg.micAnalyserNode = analyser;
       const data = new Uint8Array(analyser.frequencyBinCount);
-      const tick = () => {
-        if (state.nav !== 'lounge' || !state.loungeMicOn) return;
-        analyser.getByteFrequencyData(data);
-        let sum = 0;
-        for (let i = 0; i < data.length; i++) sum += data[i];
-        const pct = Math.min(100, Math.round((sum / Math.max(1, data.length)) * 1.8));
-        const bar = document.getElementById('lv15-mic-bar');
-        if (bar) bar.style.width = `${pct}%`;
+      lg.micMeterLastPaintMs = 0;
+      const tick = (nowMs) => {
+        if (state.nav !== 'lounge' || !state.loungeMicOn || lg.micAnalyserNode !== analyser) return;
+        if (!document.hidden && nowMs - lg.micMeterLastPaintMs >= 65) {
+          lg.micMeterLastPaintMs = nowMs;
+          analyser.getByteFrequencyData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i++) sum += data[i];
+          const pct = Math.min(100, Math.round((sum / Math.max(1, data.length)) * 1.8));
+          const bar = document.getElementById('lv15-mic-bar');
+          if (bar) bar.style.width = `${pct}%`;
+        }
         lg.micMeterRaf = requestAnimationFrame(tick);
       };
       lg.micMeterRaf = requestAnimationFrame(tick);
+    } catch {}
+  }
+
+  function setCamControlsBusy(busy) {
+    ['lv15-switch-cam-btn', 'lv15-hd-btn', 'lv15-cam-btn'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.disabled = Boolean(busy);
+      el.classList.toggle('opacity-60', Boolean(busy));
+    });
+  }
+
+  function syncOutgoingTracksToPeer(stream) {
+    if (!lg.activeCall || !lg.activeCall.peerConnection || !stream) return;
+    try {
+      const pc = lg.activeCall.peerConnection;
+      const vTrack = stream.getVideoTracks()[0] || null;
+      const aTrack = stream.getAudioTracks()[0] || null;
+      const senders = pc.getSenders ? pc.getSenders() : [];
+      const transceivers = pc.getTransceivers ? pc.getTransceivers() : [];
+      const kindOfSender = (s) => {
+        if (s.track && s.track.kind) return s.track.kind;
+        const tr = transceivers.find(t => t && t.sender === s);
+        return (tr && tr.receiver && tr.receiver.track && tr.receiver.track.kind) || '';
+      };
+      senders.forEach(s => {
+        const kind = kindOfSender(s);
+        if (kind === 'video' && vTrack) s.replaceTrack(vTrack).catch(() => {});
+        if (kind === 'audio' && aTrack) s.replaceTrack(aTrack).catch(() => {});
+      });
+      tuneWebRtcPeerConnectionBitrate(pc);
     } catch {}
   }
 
@@ -373,15 +421,37 @@
     } catch {}
   }
 
-  // Bật Camera ở mức 60 FPS (frameRate ideal: 60, contentHint: 'motion') + Micro khử vọng
+  function readCamSettings(stream) {
+    lg.camSettings = null;
+    if (!stream) return;
+    stream.getVideoTracks().forEach(vt => {
+      try { vt.contentHint = 'motion'; } catch {}
+      try {
+        const s = vt.getSettings ? vt.getSettings() : {};
+        lg.camSettings = { width: Number(s.width || 0), height: Number(s.height || 0), frameRate: Math.round(Number(s.frameRate || 0)) };
+      } catch {}
+    });
+  }
+
+  function buildSoftVideoConstraint(facing) {
+    return lg.hdMode === '1080p'
+      ? { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 60 } }
+      : { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 60 } };
+  }
+
+  // Bật Camera nhanh bằng constraint mềm (không ép min cứng gây OverconstrainedError & đơ 2–4s)
   window.ensureLoungeCamMicOn = async function (wantVideo = true, wantAudio = true) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       notify('⚠️ Trình duyệt yêu cầu mở qua HTTPS để bật Camera & Micro!');
       return false;
     }
+    if (lg._camBusy) return false;
+    lg._camBusy = true;
+    setCamControlsBusy(true);
     try {
-      if (state.localStream) {
-        state.localStream.getTracks().forEach(t => { try { t.stop(); } catch {} });
+      const oldStream = state.localStream;
+      if (oldStream) {
+        oldStream.getTracks().forEach(t => { try { t.stop(); } catch {} });
         state.localStream = null;
       }
 
@@ -391,28 +461,20 @@
         autoGainControl: true,
         channelCount: 1
       } : false;
-      // v15.6: Chuỗi độ phân giải Full HD 1080p / HD 720p @ 60 FPS (không ép min cứng để tránh tụt xuống 480p trên cam 29.97fps)
-      const hdChain = lg.hdMode === '1080p'
-        ? [
-            { width: { ideal: 1920, min: 1280 }, height: { ideal: 1080, min: 720 }, frameRate: { ideal: 60, max: 60 } },
-            { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } },
-            { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } }
-          ]
-        : [
-            { width: { ideal: 1280, min: 960 }, height: { ideal: 720, min: 540 }, frameRate: { ideal: 60, max: 60 } },
-            { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } }
-          ];
-      hdChain.push({ frameRate: { ideal: 60 } });
 
       let stream = null;
       if (wantVideo) {
-        for (const v of hdChain) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: buildSoftVideoConstraint(lg.facingMode),
+            audio: audioCfg
+          });
+        } catch {
           try {
             stream = await navigator.mediaDevices.getUserMedia({
-              video: Object.assign({ facingMode: lg.facingMode }, v),
+              video: { facingMode: lg.facingMode },
               audio: audioCfg
             });
-            if (stream) break;
           } catch {}
         }
       } else {
@@ -437,16 +499,7 @@
         return false;
       }
 
-      // Ưu tiên chuyển động mượt 60 FPS trên toàn bộ video track + đọc độ phân giải thực tế
-      lg.camSettings = null;
-      stream.getVideoTracks().forEach(vt => {
-        try { vt.contentHint = 'motion'; } catch {}
-        try {
-          const s = vt.getSettings ? vt.getSettings() : {};
-          lg.camSettings = { width: Number(s.width || 0), height: Number(s.height || 0), frameRate: Math.round(Number(s.frameRate || 0)) };
-        } catch {}
-      });
-
+      readCamSettings(stream);
       state.localStream = stream;
       state.loungeCamOn = stream.getVideoTracks().some(t => t.enabled);
       state.loungeMicOn = stream.getAudioTracks().some(t => t.enabled);
@@ -454,17 +507,7 @@
       state.deviceMicOk = state.loungeMicOn || state.deviceMicOk;
       if (typeof updateDeviceGateUi === 'function') updateDeviceGateUi();
 
-      if (lg.activeCall && lg.activeCall.peerConnection) {
-        const senders = lg.activeCall.peerConnection.getSenders();
-        const vTrack = stream.getVideoTracks()[0];
-        const aTrack = stream.getAudioTracks()[0];
-        senders.forEach(s => {
-          if (s.track && s.track.kind === 'video' && vTrack) s.replaceTrack(vTrack).catch(() => {});
-          if (s.track && s.track.kind === 'audio' && aTrack) s.replaceTrack(aTrack).catch(() => {});
-        });
-        tuneWebRtcPeerConnectionBitrate(lg.activeCall.peerConnection);
-      }
-
+      syncOutgoingTracksToPeer(stream);
       if (lg.connected && !lg.webrtcMediaActive && lg.mqttAud && lg.mqttAud.connected) {
         startWssVoiceCapture();
       }
@@ -476,6 +519,9 @@
     } catch {
       notify('⚠️ Vui lòng cho phép quyền Camera & Micro trên trình duyệt!');
       return false;
+    } finally {
+      lg._camBusy = false;
+      setCamControlsBusy(false);
     }
   };
 
@@ -524,10 +570,78 @@
   };
 
   window.switchLoungeCameraFacing = async function () {
-    lg.facingMode = lg.facingMode === 'user' ? 'environment' : 'user';
-    attachStreamsToVideoTags();
-    await window.ensureLoungeCamMicOn(true, state.loungeMicOn !== false);
-    notify(lg.facingMode === 'user' ? '📱 Đã chuyển sang Camera trước' : '📷 Đã chuyển sang Camera sau');
+    if (lg._camBusy) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      notify('⚠️ Trình duyệt yêu cầu mở qua HTTPS để đổi Camera!');
+      return;
+    }
+    const prevFacing = lg.facingMode;
+    const prevStream = state.localStream;
+    const hasLiveVid = Boolean(prevStream && prevStream.getVideoTracks().some(t => t.readyState === 'live'));
+    if (!hasLiveVid) {
+      lg.facingMode = prevFacing === 'user' ? 'environment' : 'user';
+      attachStreamsToVideoTags();
+      await window.ensureLoungeCamMicOn(true, state.loungeMicOn !== false);
+      notify(lg.facingMode === 'user' ? '📱 Đã chuyển sang Camera trước' : '📷 Đã chuyển sang Camera sau');
+      return;
+    }
+    lg._camBusy = true;
+    setCamControlsBusy(true);
+    try {
+      if (typeof navigator.mediaDevices.enumerateDevices === 'function') {
+        const devs = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+        const videoInputs = devs.filter(d => d && d.kind === 'videoinput');
+        const labelsExposed = videoInputs.some(d => d.label);
+        if (labelsExposed && videoInputs.length === 1) {
+          notify('ℹ️ Thiết bị này chỉ có 1 camera');
+          return;
+        }
+      }
+      const nextFacing = prevFacing === 'user' ? 'environment' : 'user';
+      const keptAudio = prevStream.getAudioTracks().filter(t => t.readyState === 'live');
+      prevStream.getVideoTracks().forEach(t => { try { t.stop(); } catch {} });
+
+      let vidStream = null;
+      try {
+        vidStream = await navigator.mediaDevices.getUserMedia({ video: buildSoftVideoConstraint(nextFacing), audio: false });
+      } catch {
+        try {
+          vidStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: nextFacing }, audio: false });
+        } catch {
+          // Restore previous camera if switching failed
+          lg.facingMode = prevFacing;
+          vidStream = await navigator.mediaDevices.getUserMedia({ video: buildSoftVideoConstraint(prevFacing), audio: false }).catch(() => null);
+          if (!vidStream) {
+            notify('⚠️ Không đổi được camera trên thiết bị này.');
+            return;
+          }
+          notify('⚠️ Không tìm thấy camera khác — đã giữ camera hiện tại.');
+        }
+      }
+      if (vidStream) {
+        const actualFacing = (vidStream.getVideoTracks()[0]?.getSettings?.().facingMode) || nextFacing;
+        lg.facingMode = (actualFacing === 'environment' || actualFacing === 'user') ? actualFacing : nextFacing;
+        const nextTracks = [...vidStream.getVideoTracks(), ...keptAudio];
+        const nextStream = new MediaStream(nextTracks);
+        readCamSettings(nextStream);
+        state.localStream = nextStream;
+        state.loungeCamOn = nextStream.getVideoTracks().some(t => t.enabled);
+        state.loungeMicOn = keptAudio.length ? keptAudio.some(t => t.enabled) : state.loungeMicOn;
+        syncOutgoingTracksToPeer(nextStream);
+        attachStreamsToVideoTags();
+        sendDualSignal({ type: 'media_state', camOn: state.loungeCamOn, micOn: state.loungeMicOn, facingMode: lg.facingMode, mirrored: lg.facingMode === 'user' });
+        updateLoungeSurgicalUi();
+        if (lg.facingMode !== prevFacing) {
+          notify(lg.facingMode === 'user' ? '📱 Đã chuyển sang Camera trước' : '📷 Đã chuyển sang Camera sau');
+        }
+      }
+    } catch {
+      lg.facingMode = prevFacing;
+      notify('⚠️ Không đổi được camera lúc này.');
+    } finally {
+      lg._camBusy = false;
+      setCamControlsBusy(false);
+    }
   };
 
   function loadScriptWithFallbacks(globalCheckFn, urls) {
@@ -745,6 +859,10 @@
   // Độ trễ âm thanh ~0.15s không đứt quãng, hình ảnh 12 khung/giây mượt mà trên mạng 5G!
   // =========================================================================
   function stopWssVoiceCapture() {
+    if (lg.txAudioSource) {
+      try { lg.txAudioSource.disconnect(); } catch {}
+      lg.txAudioSource = null;
+    }
     if (lg.txScriptNode) {
       try { lg.txScriptNode.onaudioprocess = null; lg.txScriptNode.disconnect(); } catch {}
       lg.txScriptNode = null;
@@ -809,6 +927,7 @@
       micSrc.connect(proc);
       proc.connect(zeroGain);
       zeroGain.connect(lg.txAudioCtx.destination);
+      lg.txAudioSource = micSrc;
       lg.txScriptNode = proc;
       lg.txMuteGain = zeroGain;
     } catch {}
@@ -1038,7 +1157,7 @@
         stopWssRealtimeStreamEngine();
         return;
       }
-      if (lg.wsVidEncoding || !state.loungeCamOn || !state.localStream) return;
+      if (document.hidden || lg.wsVidEncoding || !state.loungeCamOn || !state.localStream) return;
 
       // Luân phiên đẩy khung chẵn/lẻ qua 2 ống WebSocket độc lập để gấp đôi tốc độ truyền thực!
       const useSecond = (lg.wsTxSeq & 1) === 1;
@@ -1062,7 +1181,6 @@
         const sx = (vw - side) >> 1;
         const sy = (vh - side) >> 1;
         txCtx.imageSmoothingEnabled = true;
-        try { txCtx.imageSmoothingQuality = 'high'; } catch {}
         txCtx.drawImage(localVid, sx, sy, side, side, 0, 0, TX_SIDE, TX_SIDE);
         txCvs.toBlob((blob) => {
           if (!blob || !lg.connected || lg.webrtcMediaActive || !sock.connected) {
@@ -1086,7 +1204,7 @@
       }
     };
 
-    lg.wsVidTimer = setInterval(sendVideoFrame, 32); // Bơm song song qua 2 kênh + Bộ dựng GPU 60 FPS!
+    lg.wsVidTimer = setInterval(sendVideoFrame, 66); // ~15 FPS capture, blended at 60 FPS on receiver GPU
   }
 
   // v15.6: Nhãn độ phân giải thực tế của camera bản thân (đọc từ track.getSettings())
@@ -1555,7 +1673,7 @@
       state.localStream = null;
       state.loungeCamOn = false;
       state.loungeMicOn = false;
-      cancelAnimationFrame(lg.micMeterRaf);
+      stopLocalMicMeter();
     }
     updateLoungeSurgicalUi();
     updateQualityPillUi();
@@ -1576,14 +1694,31 @@
   };
 
   window.toggleLoungeMobileChat = function (forceOpen) {
-    lg.mobileChatOpen = typeof forceOpen === 'boolean' ? forceOpen : !lg.mobileChatOpen;
     const panel = document.getElementById('lv15-chat-panel');
-    if (panel) panel.classList.toggle('is-open', lg.mobileChatOpen);
+    const isDesk = window.innerWidth >= 768;
+    if (isDesk) {
+      const nextOpen = typeof forceOpen === 'boolean' ? forceOpen : lg.desktopChatCollapsed;
+      lg.desktopChatCollapsed = !nextOpen;
+      if (panel) {
+        panel.classList.toggle('is-collapsed', lg.desktopChatCollapsed);
+        panel.classList.remove('is-open');
+      }
+      if (nextOpen) {
+        lg.unreadMsgs = 0;
+        updateUnreadBadge();
+        const inp = document.getElementById('lv15-chat-inp');
+        if (inp) inp.focus();
+      }
+      return;
+    }
+    lg.mobileChatOpen = typeof forceOpen === 'boolean' ? forceOpen : !lg.mobileChatOpen;
+    if (panel) {
+      panel.classList.toggle('is-open', lg.mobileChatOpen);
+      panel.classList.remove('is-collapsed');
+    }
     if (lg.mobileChatOpen) {
       lg.unreadMsgs = 0;
       updateUnreadBadge();
-      const inp = document.getElementById('lv15-chat-inp');
-      if (inp && window.innerWidth >= 768) inp.focus();
     }
   };
 
@@ -1591,6 +1726,7 @@
     lg._autoPromptedOnce = false;
     lg.pipSwapped = false;
     lg.mobileChatOpen = false;
+    lg.desktopChatCollapsed = false;
     lg.unreadMsgs = 0;
     window.stopLoungeMatch(true);
     if (lg.sse) { try { lg.sse.close(); } catch {} lg.sse = null; }
@@ -1774,23 +1910,23 @@
                 <span class="truncate">Đối phương (2/2)</span>
               </span>
               <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
-                <button type="button" onclick="event.stopPropagation();switchLoungeCameraFacing()" title="Đổi Camera Trước / Sau" aria-label="Đổi Camera Trước / Sau" class="w-9 h-9 rounded-full bg-slate-950/70 hover:bg-slate-800 backdrop-blur-md border border-white/20 text-white text-sm flex items-center justify-center cursor-pointer">🔄</button>
-                <button id="lv15-hd-btn" type="button" onclick="event.stopPropagation();toggleLoungeHdMode()" title="Chuyển chất lượng Full HD 1080p / HD 720p" class="h-9 px-2.5 rounded-full bg-slate-950/70 hover:bg-sky-700 backdrop-blur-md border border-white/20 text-white text-[11px] font-black cursor-pointer whitespace-nowrap">${lg.hdMode === '1080p' ? '1080p' : '720p'}</button>
-                <span id="lv15-quality-pill" class="hidden sm:inline-flex px-2 py-1 rounded-full bg-slate-950/65 backdrop-blur-md border border-white/20 text-sky-100 text-[10px] font-black whitespace-nowrap">60FPS</span>
+                <button id="lv15-switch-cam-btn" type="button" onclick="event.stopPropagation();switchLoungeCameraFacing()" title="Đổi Camera Trước / Sau" aria-label="Đổi Camera Trước / Sau" class="w-9 h-9 rounded-full bg-slate-950/75 hover:bg-slate-800 border border-white/20 text-white text-sm flex items-center justify-center cursor-pointer transition">🔄</button>
+                <button id="lv15-hd-btn" type="button" onclick="event.stopPropagation();toggleLoungeHdMode()" title="Chuyển chất lượng Full HD 1080p / HD 720p" class="h-9 px-2.5 rounded-full bg-slate-950/75 hover:bg-sky-700 border border-white/20 text-white text-[11px] font-black cursor-pointer whitespace-nowrap transition">${lg.hdMode === '1080p' ? '1080p' : '720p'}</button>
+                <span id="lv15-quality-pill" class="hidden sm:inline-flex px-2 py-1 rounded-full bg-slate-950/70 border border-white/20 text-sky-100 text-[10px] font-black whitespace-nowrap">60FPS</span>
               </div>
             </div>
           </div>
 
-          <!-- KHUNG BẢN THÂN (Nổi góc phải trên điện thoại - chạm để đổi chỗ, bên trái trên máy tính) -->
+          <!-- KHUNG BẢN THÂN (Nổi góc phải trên mọi thiết bị — chạm để đổi chỗ với đối phương) -->
           <div id="lv15-self-box" data-astryx-media="dark" onclick="toggleLoungePipSwap()" role="button" tabindex="0" aria-label="Chạm để đổi khung hình bản thân và đối phương" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleLoungePipSwap();}" class="lv15-self-tile overflow-hidden bg-slate-950 flex items-center justify-center cursor-pointer">
             <video id="lv15-local-vid" autoplay muted playsinline webkit-playsinline class="w-full h-full object-cover ${lg.facingMode === 'user' ? 'mirror-vid ' : ''}hidden"></video>
             <div id="lv15-local-placeholder" class="w-full h-full flex items-center justify-center"></div>
 
             <div class="lv15-self-hud absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
-              <span id="lv15-self-tag" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/15 text-white text-[11px] font-extrabold shadow">
+              <span id="lv15-self-tag" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-950/75 border border-white/15 text-white text-[11px] font-extrabold shadow">
                 ${smallBadgeAvatarHtmlV19(state.currentUser, '🙋')} <span class="truncate max-w-[120px] sm:max-w-[180px]">${escapeHtml(myName)}</span>
               </span>
-              <span id="lv15-self-res-pill" class="hidden px-2 py-1 rounded-full bg-sky-600/80 backdrop-blur-md border border-sky-300/40 text-white text-[10px] font-black shadow"></span>
+              <span id="lv15-self-res-pill" class="hidden px-2 py-1 rounded-full bg-sky-600/85 border border-sky-300/40 text-white text-[10px] font-black shadow"></span>
             </div>
             <div class="lv15-mic-strip absolute left-2 right-2 bottom-2 h-1.5 rounded-full bg-slate-900/75 overflow-hidden pointer-events-none">
               <div id="lv15-mic-bar" class="h-full bg-emerald-400 transition-all duration-75" style="width:0%"></div>
@@ -1808,7 +1944,7 @@
             <button id="lv15-start-btn" type="button" onclick="startLoungeRandomMatch()" class="lv15-dock-start">
               <span>🎲</span><span>Ghép</span>
             </button>
-            <button id="lv15-chat-toggle-btn" type="button" onclick="toggleLoungeMobileChat()" class="lv15-dock-btn is-neutral md:hidden relative" aria-label="Mở khung trò chuyện">
+            <button id="lv15-chat-toggle-btn" type="button" onclick="toggleLoungeMobileChat()" class="lv15-dock-btn is-neutral relative" aria-label="Đóng mở khung trò chuyện">
               <span>💬</span>
               <span id="lv15-chat-unread" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">0</span>
             </button>
@@ -1817,9 +1953,9 @@
             </button>
           </div>
 
-          <!-- KHUNG TRÒ CHUYỆN (Trượt nổi trên điện thoại, nằm dưới video trên máy tính) -->
-          <div id="lv15-chat-panel" class="lv15-chat-panel${lg.mobileChatOpen ? ' is-open' : ''} bg-[var(--card)] border border-[var(--border)] p-3 sm:p-4 shadow-sm text-xs">
-            <div class="flex items-center justify-between gap-2 pb-2 md:hidden">
+          <!-- KHUNG TRÒ CHUYỆN NỔI (Trượt đóng/mở đồng nhất trên mọi thiết bị) -->
+          <div id="lv15-chat-panel" class="lv15-chat-panel${lg.mobileChatOpen ? ' is-open' : ''}${lg.desktopChatCollapsed ? ' is-collapsed' : ''} bg-[var(--card)] border border-[var(--border)] p-3 shadow-sm text-xs">
+            <div class="flex items-center justify-between gap-2 pb-2">
               <strong class="text-xs font-black text-[var(--foreground)]">💬 Trò chuyện trực tiếp</strong>
               <button type="button" onclick="toggleLoungeMobileChat(false)" aria-label="Đóng khung chat" class="w-8 h-8 rounded-full bg-[var(--content)] text-[var(--foreground)] font-bold cursor-pointer">✕</button>
             </div>
